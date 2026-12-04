@@ -391,9 +391,32 @@ TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature 
   }
   const originals = new WeakMap();
   const attrs = new WeakMap();
+  // Curated translations for bundled demo content. Never rewrite database values.
+  const contentCatalog = new Map([
+    ['一起走进山野 · 白云山轻徒步','Into the hills · Baiyun Mountain hike'],
+    ['湖畔晨行 · 发现城市另一面','Lakeside morning walk · A different side of the city'],
+    ['山脊上的风 · 周末进阶计划','Ridge breeze · Weekend challenge'],
+    ['南门 → 蒲谷 → 摩星岭 → 西门','South Gate → Pugu Valley → Moxing Summit → West Gate'],
+    ['大学城绿道环线，全程 8 公里','University Town greenway loop · 8 km'],
+    ['火炉山南坡 → 山顶 → 森林公园','Huolu Mountain south slope → Summit → Forest Park'],
+    ['白云山南门游客中心','Baiyun Mountain South Gate Visitor Centre'],
+    ['中心湖地铁站 B 出口','Central Lake Metro Station, Exit B'],
+    ['火炉山森林公园南门','Huolu Mountain Forest Park South Gate'],
+    ['把周末交给自然。跟随领队放慢脚步，结识一起出发的伙伴。','Spend your weekend in nature. Slow down with your leader and meet fellow explorers.'],
+    ['请穿防滑鞋、自备饮水；雷雨天气取消，听从领队安排。','Wear non-slip shoes and bring drinking water. Activities are cancelled during thunderstorms. Follow your leader’s instructions.'],
+    ['轻量登山杖 · 双杖','Lightweight trekking poles · Pair'],
+    ['30L 轻徒步背包','30L hiking backpack'],
+    ['户外充电头灯','Rechargeable outdoor headlamp'],
+    ['碳纤维登山杖','Carbon-fibre trekking poles'],
+    ['出发前由领队检查，使用后请清洁并线下归还。','Inspected by the leader before departure. Please clean after use and return in person.'],
+    ['白云山南门装备交接点','Baiyun Mountain South Gate equipment handover point'],
+    ['登山杖','Trekking poles'],['背包','Backpack'],['照明','Lighting'],
+    ['林管理员','Administrator Lin'],['陈领队','Leader Chen'],['李同学','Member Li']
+  ]);
   function t(value) {
     if (language !== 'en') return value;
     if (catalog.has(value)) return catalog.get(value);
+    if (contentCatalog.has(value)) return contentCatalog.get(value);
     if (value.includes('\n')) return value.split('\n').map(t).join('\n');
     let match;
     if ((match=value.match(/^违规记录 #(\d+)：([^，]+)，状态 ([^，]+)，可在7天内申诉$/)))
@@ -428,7 +451,9 @@ TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature 
     if (!originals.has(node)) originals.set(node, node.nodeValue);
     const original = originals.get(node);
     const trimmed = original.trim();
-    const translated = t(trimmed);
+    const translated = node.parentElement?.closest('[data-user-content]')
+      ? (language === 'en' ? contentCatalog.get(trimmed) || trimmed : trimmed)
+      : t(trimmed);
     if (node.nodeValue !== original.replace(trimmed, translated)) node.nodeValue = original.replace(trimmed, translated);
   }
   function apply(root = document.body) {
@@ -441,7 +466,7 @@ TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature 
       }
     }
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {acceptNode(node) {
-      return node.parentElement?.closest('script,style,textarea,[data-user-content]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+      return node.parentElement?.closest('script,style,textarea') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
     }});
     while (walker.nextNode()) translateNode(walker.currentNode);
     for (const element of root.querySelectorAll('[placeholder],[aria-label],[title]')) {

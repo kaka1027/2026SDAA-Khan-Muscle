@@ -108,7 +108,7 @@ function render() {
 }
 function heading(english,title,subtitle,extra=''){return `<div class="page-title"><div><div class="eyebrow">${english}</div><h1>${title}</h1><p class="muted">${subtitle}</p></div>${extra}</div>`;}
 function activityCard(a,index){
-  return `<article class="card"><div class="card-art art${index%3}"><span class="art-caption">EXPLORE THE OUTDOORS / 0${index+1}</span></div><div class="card-body"><div>${badge(a.status)} &nbsp; <span class="small muted">${text(a.difficulty)} · ${userText(a.owner_name)}</span></div><h3>${userText(a.title)}</h3><div class="meta">◷ &nbsp; ${date(a.start)} — ${date(a.end)}<br>⌖ &nbsp; ${userText(a.place)}</div><div class="card-footer"><small>${a.enrolled} / ${a.capacity} 人已报名</small>${button('activity',a.id,'查看活动 →')}</div></div></article>`;
+  return `<article class="card"><div class="card-art art${index%3}"><span class="art-caption">EXPLORE THE OUTDOORS / 0${index+1}</span></div><div class="card-body"><div>${badge(a.status)} &nbsp; <span class="small muted"><span>${text(a.difficulty)}</span> · ${userText(a.owner_name)}</span></div><h3>${userText(a.title)}</h3><div class="meta">◷ &nbsp; ${date(a.start)} — ${date(a.end)}<br>⌖ &nbsp; ${userText(a.place)}</div><div class="card-footer"><small>${a.enrolled} / ${a.capacity} 人已报名</small>${button('activity',a.id,'查看活动 →')}</div></div></article>`;
 }
 function activitiesView(){
   const published=state.activities.filter(a=>a.status==='published');
@@ -143,7 +143,7 @@ function auditView(){return heading('TRACEABLE OPERATIONS','审计与业务统�
 function showActivity(id){
   const a=state.activities.find(a=>a.id===id);
   const registration=state.registrations.find(r=>r.activity_id===id&&r.user_id===state.user.id&&r.status!=='cancelled');
-  dialog(a.title,`${badge(a.status)}<dl class="detail-list"><dt>活动说明</dt><dd>${userText(a.description)}</dd><dt>路线</dt><dd>${userText(a.route)}</dd><dt>集合地点</dt><dd>${userText(a.place)}</dd><dt>时间（北京时间）</dt><dd>${date(a.start)} → ${date(a.end)}</dd><dt>报名截止</dt><dd>${date(a.deadline)}</dd><dt>难度 / 名额 / 负责人</dt><dd>${text(a.difficulty)} · ${a.enrolled}/${a.capacity} · ${userText(a.owner_name)}</dd><dt>安全须知</dt><dd>${userText(a.safety)}</dd></dl><p class="notice warning">普通取消须距开始至少24小时；不足24小时请联系活动领队办理例外。报名成功后仍须单独预约装备。</p>${registration?'<p>你已报名，前往“我的行程”预约关联装备。</p>':''}`,a.status==='published'&&!registration?()=>command('register',{id}):null,'确认报名');
+  dialog(a.title,`${badge(a.status)}<dl class="detail-list"><dt>活动说明</dt><dd>${userText(a.description)}</dd><dt>路线</dt><dd>${userText(a.route)}</dd><dt>集合地点</dt><dd>${userText(a.place)}</dd><dt>时间（北京时间）</dt><dd>${date(a.start)} → ${date(a.end)}</dd><dt>报名截止</dt><dd>${date(a.deadline)}</dd><dt>难度 / 名额 / 负责人</dt><dd><span>${text(a.difficulty)}</span> · ${a.enrolled}/${a.capacity} · ${userText(a.owner_name)}</dd><dt>安全须知</dt><dd>${userText(a.safety)}</dd></dl><p class="notice warning">普通取消须距开始至少24小时；不足24小时请联系活动领队办理例外。报名成功后仍须单独预约装备。</p>${registration?'<p>你已报名，前往“我的行程”预约关联装备。</p>':''}`,a.status==='published'&&!registration?()=>command('register',{id}):null,'确认报名');
 }
 function editActivity(id,copy=false){
   const a=state.activities.find(a=>a.id===id)||{};
