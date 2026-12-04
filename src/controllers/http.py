@@ -1,0 +1,126 @@
+"""HTTP controller: protocol, authentication, input limits and error mapping."""
+import csv
+import io
+import json
+import logging
+import secrets
+import threading
+import time
+from http.cookies import SimpleCookie
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+from models.platform import DomainError, require, row, stamp
+
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self, address, model, demo=False):
+        super().__init__(address, Controller)
+        self.model = model
+        self.demo = demo
+        self.attempts = {}
+        self.limit_lock = threading.Lock()
+
+
+class Controller(BaseHTTPRequestHandler):
+    server_version = 'TrailTogether/1.0'
+
+    def log_message(self, format, *args):
+        # Never log credentials, query strings, request bodies or session cookies.
+        logging.info('%s %s', self.command, urlparse(self.path).path)
+
+    def reply(self, value, status=200, content_type='application/json; charset=utf-8', cookie=None):
+        body = value if isinstance(value, bytes) else json.dumps(value, ensure_ascii=False).encode()
+        self.send_response(status)
+        self.send_header('Content-Type', content_type)
+        self.send_header('Content-Length', str(len(body)))
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('X-Frame-Options', 'DENY')
+        self.send_header('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+        if cookie:
+            self.send_header('Set-Cookie', cookie)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        self.dispatch(False)
+
+    def do_POST(self):
+        self.dispatch(True)
+
+    def rate_limit(self, category):
+        key=(self.client_address[0],category)
+        with self.server.limit_lock:
+            current=time.monotonic()
+            # Bounded retention; old IP entries are removed on every auth request.
+            self.server.attempts={k:[t for t in v if current-t<300] for k,v in self.server.attempts.items() if v and current-v[-1]<300}
+            entries=self.server.attempts.setdefault(key,[])
+            require(len(entries)<20,'请求过于频繁，请5分钟后重试','RATE_LIMITED',429)
+            entries.append(current)
+
+    def dispatch(self, post):
+        request=secrets.token_hex(8)
+        try:
+            path=urlparse(self.path).path
+            if not post and path in ('/','/app.js','/style.css'):
+                name={'/':'index.html','/app.js':'app.js','/style.css':'style.css'}[path]
+                content_type={'/':'text/html; charset=utf-8','/app.js':'text/javascript; charset=utf-8','/style.css':'text/css; charset=utf-8'}[path]
+                return self.reply((Path(__file__).resolve().parents[1]/'views'/name).read_bytes(),content_type=content_type)
+            data={}
+            if post:
+                # Custom JSON content type/header plus no CORS support blocks cross-site forms.
+                require(self.headers.get('Content-Type','').split(';')[0]=='application/json' and self.headers.get('X-Requested-With')=='TrailTogether','请求格式或CSRF检查失败','FORBIDDEN',403)
+                length=int(self.headers.get('Content-Length','0'))
+                require(0<length<=65536,'请求体须小于64KB','INVALID',413)
+                data=json.loads(self.rfile.read(length))
+                require(isinstance(data,dict),'请求须为JSON对象')
+            model=self.server.model
+            if post and path in ('/api/login','/api/signup','/api/reset-request','/api/reset'):
+                self.rate_limit('authentication')
+                if path=='/api/login':
+                    result=model.login(data)
+                    secure='; Secure' if not self.server.demo else ''
+                    return self.reply({'data':{'name':result['name']},'request_id':request},cookie='session='+result['token']+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200'+secure)
+                if path=='/api/signup': result=model.signup(data)
+                elif path=='/api/reset-request': result=model.reset_request(data,self.server.demo)
+                else: result=model.reset(data)
+                return self.reply({'data':result,'request_id':request})
+            cookies=SimpleCookie(self.headers.get('Cookie',''))
+            token=cookies['session'].value if 'session' in cookies else ''
+            user=model.authenticate(token)
+            if post and path=='/api/logout':
+                with model.database.transaction() as db:
+                    db.execute('DELETE FROM sessions WHERE token=?',(token,))
+                return self.reply({'data':{'message':'已退出'},'request_id':request},cookie='session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0')
+            model.tick()
+            query={k:v[0] for k,v in parse_qs(urlparse(self.path).query).items()}
+            if not post and path=='/api/state': result=model.snapshot(user)
+            elif not post and path=='/api/audit': result=model.audits(user,query)
+            elif not post and path=='/api/statistics': result=model.statistics(user,query.get('start'),query.get('end'))
+            elif not post and path=='/api/roster':
+                with model.database.transaction() as db:
+                    a=row(db,'activities',query.get('id')); model.owner(user,a)
+                    rows=db.execute("SELECT u.name,u.account,r.status FROM registrations r JOIN users u ON u.id=r.user_id WHERE r.activity_id=? AND r.status!='cancelled'",(a['id'],)).fetchall()
+                    stream=io.StringIO(); writer=csv.writer(stream); writer.writerow(['姓名','脱敏联系方式','状态'])
+                    for r in rows:
+                        account=r['account']; masked=account[:2]+'***'+(('@'+account.split('@')[-1]) if '@' in account else account[-2:])
+                        # Prevent spreadsheet formula injection in exported user-controlled names.
+                        name=r['name']; name="'"+name if name.startswith(('=','+','-','@','\t','\r')) else name
+                        writer.writerow([name,masked,r['status']])
+                    model.audit(db,user,'export_roster','activities',a['id'],'导出脱敏名单',request)
+                return self.reply(('\ufeff'+stream.getvalue()).encode('utf-8'),content_type='text/csv; charset=utf-8')
+            elif post and path.startswith('/api/commands/'):
+                result=model.command(user,path.rsplit('/',1)[-1],data,request)
+            else: raise DomainError('NOT_FOUND','接口不存在',404)
+            self.reply({'data':result,'request_id':request})
+        except DomainError as error:
+            self.reply({'error':{'code':error.code,'message':error.message},'request_id':request},error.status)
+        except (ValueError, TypeError, KeyError, OverflowError):
+            self.reply({'error':{'code':'INVALID','message':'参数格式有误，请检查输入'},'request_id':request},400)
+        except Exception:
+            logging.exception('Request %s failed',request)
+            self.reply({'error':{'code':'INTERNAL','message':'服务暂时异常，请凭请求编号联系管理员'},'request_id':request},500)

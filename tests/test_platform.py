@@ -1,0 +1,252 @@
+"""SRS acceptance rules through the real SQLite model and HTTP controller."""
+import concurrent.futures
+import http.cookiejar
+import json
+import sqlite3
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from datetime import timedelta
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'src'))
+from app import seed
+from controllers.http import Server
+from models.database import Database
+from models.platform import DomainError, Platform, now, row, stamp
+
+
+class PlatformTests(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory()
+        self.database=Database(Path(self.temp.name)/'test.sqlite3')
+        seed(self.database)
+        self.model=Platform(self.database)
+        with self.database.transaction() as db:
+            self.admin=row(db,'users',1);self.leader=row(db,'users',2);self.user=row(db,'users',3)
+            db.execute("INSERT INTO users(account,name,password,role,created) VALUES('second@example.test','第二位',?,'user',?)",(self.user['password'],stamp()))
+            self.second=row(db,'users',4)
+            self.activity=row(db,'activities',1)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def cmd(self,action,data,user=None):
+        return self.model.command(user or self.user,action,data,'test-request')
+
+    def reserve(self,ids=(1,),user=None,**extra):
+        return self.cmd('reserve',{'equipment_ids':list(ids),'start':self.activity['start'],'end':self.activity['end'],**extra},user)
+
+    def fetch(self,table):
+        with self.database.transaction() as db:
+            return [dict(x) for x in db.execute('SELECT * FROM '+table)]
+
+    def test_role_and_object_boundaries(self):
+        for action,data in [('review_activity',{'id':1,'approve':True}),('equipment_state',{'id':1,'status':'maintenance','reason':'x'}),('manage_user',{'id':4,'role':'leader','password':'TrailDemo2026!'})]:
+            with self.assertRaises(DomainError) as caught:self.cmd(action,data)
+            self.assertEqual(caught.exception.status,403)
+        rid=self.reserve()['ids'][0]
+        with self.assertRaises(DomainError): self.cmd('cancel_reservation',{'id':rid},self.second)
+        self.assertEqual(self.model.snapshot(self.second)['reservations'],[])
+
+    def test_activity_workflow(self):
+        data={k:self.activity[k] for k in ('title','description','route','place','start','end','deadline','difficulty','capacity','safety')}
+        key=self.cmd('save_activity',data,self.leader)['id']
+        with self.assertRaises(DomainError):self.cmd('register',{'id':key})
+        self.cmd('submit_activity',{'id':key},self.leader)
+        self.cmd('review_activity',{'id':key,'approve':False,'reason':'需要补充路线'},self.admin)
+        self.assertEqual(self.fetch('activities')[-1]['status'],'draft')
+        self.cmd('submit_activity',{'id':key},self.leader)
+        self.cmd('review_activity',{'id':key,'approve':True},self.admin)
+        self.cmd('register',{'id':key})
+        with self.assertRaises(DomainError):self.cmd('save_activity',{**data,'id':key},self.leader)
+        self.model.deliver_notifications()
+        self.assertTrue(self.fetch('notifications'))
+
+    def test_concurrent_last_place_and_registration_retry(self):
+        with self.database.transaction() as db:db.execute('UPDATE activities SET capacity=1 WHERE id=1')
+        def attempt(user):
+            try:return self.cmd('register',{'id':1},user)
+            except DomainError as e:return e.code
+        with concurrent.futures.ThreadPoolExecutor(2) as pool:results=list(pool.map(attempt,[self.user,self.second]))
+        self.assertEqual(sum(isinstance(x,dict) for x in results),1)
+        winner=self.user if isinstance(results[0],dict) else self.second
+        self.cmd('register',{'id':1},winner)
+        self.assertEqual(len(self.fetch('registrations')),1)
+
+    def test_half_open_intervals_and_atomic_batch(self):
+        self.reserve()
+        self.reserve(user=self.second,start=self.activity['end'],end=stamp(now()+timedelta(days=4)))
+        with self.assertRaises(DomainError):self.reserve((2,1),self.second)
+        self.assertEqual(len(self.fetch('reservations')),2)
+        self.assertFalse(any(r['equipment_id']==2 for r in self.fetch('reservations')))
+
+    def test_concurrent_reservations(self):
+        def attempt(user):
+            try:return self.reserve(user=user)
+            except DomainError as e:return e.code
+        with concurrent.futures.ThreadPoolExecutor(2) as pool:results=list(pool.map(attempt,[self.user,self.second]))
+        self.assertEqual(sum(isinstance(x,dict) for x in results),1)
+        self.assertEqual(len(self.fetch('reservations')),1)
+
+    def test_reservation_retry_and_changed_payload(self):
+        first=self.reserve(operation_id='retry-1')
+        self.assertEqual(first,self.reserve(operation_id='retry-1'))
+        with self.assertRaises(DomainError):self.reserve((2,),operation_id='retry-1')
+        self.assertEqual(len(self.fetch('reservations')),1)
+
+    def test_linked_requires_own_registration_and_coverage(self):
+        reg=self.cmd('register',{'id':1})['id']
+        with self.assertRaises(DomainError):self.reserve(user=self.second,registration_id=reg)
+        with self.assertRaises(DomainError):self.reserve(registration_id=reg,end=stamp(now()+timedelta(days=1)))
+        self.reserve(registration_id=reg)
+
+    def test_cancel_cascade_preserves_borrowed_and_independent(self):
+        reg=self.cmd('register',{'id':1})['id']
+        rid=self.reserve((1,2),registration_id=reg)['ids']
+        self.reserve((3,))
+        with self.database.transaction() as db:db.execute("UPDATE reservations SET status='borrowed' WHERE id=?",(rid[0],))
+        self.cmd('cancel_registration',{'id':reg})
+        self.assertEqual([r['status'] for r in self.fetch('reservations')],['borrowed','cancelled','reserved'])
+
+    def test_cancellation_rolls_back_if_notification_storage_fails(self):
+        reg=self.cmd('register',{'id':1})['id'];self.reserve(registration_id=reg)
+        with patch.object(self.model,'notify',side_effect=sqlite3.OperationalError('disk failure')):
+            with self.assertRaises(sqlite3.OperationalError):self.cmd('cancel_registration',{'id':reg})
+        self.assertEqual(self.fetch('registrations')[0]['status'],'registered')
+        self.assertEqual(self.fetch('reservations')[0]['status'],'reserved')
+
+    def test_notification_delivery_failure_retries_without_business_rollback(self):
+        reg=self.cmd('register',{'id':1})['id'];self.reserve(registration_id=reg)
+        self.cmd('cancel_registration',{'id':reg})
+        with patch.object(self.model,'deliver_notification',side_effect=sqlite3.OperationalError('delivery down')):
+            with self.assertLogs(level='ERROR'):self.model.tick()
+        self.assertEqual(self.fetch('reservations')[0]['status'],'cancelled')
+        self.assertEqual(self.fetch('notifications'),[])
+        self.model.tick();self.model.tick()
+        self.assertEqual(len(self.fetch('notifications')),len(self.fetch('notification_outbox')))
+        self.assertTrue(all(n['delivered'] for n in self.fetch('notification_outbox')))
+
+    def test_24_hour_boundary_and_leader_exception(self):
+        reg=self.cmd('register',{'id':1})['id']
+        t=now().replace(microsecond=0)
+        with self.database.transaction() as db:db.execute('UPDATE activities SET start=? WHERE id=1',(stamp(t+timedelta(hours=24)),))
+        with patch('models.platform.now',return_value=t):self.cmd('cancel_registration',{'id':reg})
+        reg=self.cmd('register',{'id':1})['id']
+        with patch('models.platform.now',return_value=t+timedelta(seconds=1)):
+            with self.assertRaises(DomainError):self.cmd('cancel_registration',{'id':reg})
+            self.cmd('cancel_registration',{'id':reg,'reason':'突发情况'},self.leader)
+
+    def test_maintenance_blocks_new_reservations_and_flags_existing(self):
+        self.reserve()
+        self.cmd('equipment_state',{'id':1,'status':'maintenance','reason':'检查维修'},self.leader)
+        with self.assertRaises(DomainError):self.reserve(user=self.second)
+        self.assertTrue(self.fetch('reservations')[0]['risk'])
+
+    def test_overdue_is_unique_and_blocks_future_delivery(self):
+        self.reserve()
+        with self.database.transaction() as db:
+            db.execute("UPDATE reservations SET status='borrowed',start=?,end=?",(stamp(now()-timedelta(hours=3)),stamp(now()-timedelta(hours=1))))
+        self.model.tick();self.model.tick()
+        self.assertEqual(len(self.fetch('violations')),1)
+        with self.assertRaises(DomainError):self.reserve(user=self.second)
+
+    def test_handover_and_return_are_idempotent(self):
+        rid=self.reserve()['ids'][0]
+        with self.database.transaction() as db:db.execute('UPDATE reservations SET start=?,end=? WHERE id=?',(stamp(now()-timedelta(minutes=1)),stamp(now()+timedelta(hours=3)),rid))
+        self.cmd('borrow',{'id':rid,'note':'本人及实物已核验'},self.leader)
+        self.cmd('borrow',{'id':rid,'note':'重试'},self.leader)
+        self.cmd('return',{'id':rid,'note':'完好','condition':'good'},self.leader)
+        self.cmd('return',{'id':rid,'note':'重试','condition':'good'},self.leader)
+        audits=[a for a in self.fetch('audit') if a['action'] in ('borrow','return')]
+        self.assertEqual(len(audits),2)
+        self.assertEqual(self.fetch('reservations')[0]['status'],'completed')
+
+    def test_timeout_and_activity_clock_are_idempotent(self):
+        rid=self.reserve()['ids'][0]
+        with self.database.transaction() as db:
+            db.execute('UPDATE reservations SET start=?,end=? WHERE id=?',(stamp(now()-timedelta(hours=3)),stamp(now()+timedelta(hours=1)),rid))
+            db.execute('UPDATE activities SET start=?,end=? WHERE id=1',(stamp(now()-timedelta(hours=3)),stamp(now()-timedelta(hours=1))))
+        self.model.tick();self.model.tick()
+        self.assertEqual(self.fetch('reservations')[0]['status'],'cancelled')
+        self.assertEqual(self.fetch('activities')[0]['status'],'ended')
+        self.assertEqual(len(self.fetch('notifications')),1)
+        self.assertEqual(len(self.fetch('violations')),0)
+
+    def test_restriction_appeal_and_no_old_retrigger(self):
+        with self.database.transaction() as db:
+            for i in range(3):self.model.violation(db,3,'overdue',100+i,stamp(),'证据','effective')
+        with self.assertRaises(DomainError):self.cmd('register',{'id':1})
+        appeal=self.cmd('appeal',{'id':1,'reason':'归还记录有误'})['id']
+        self.cmd('review_appeal',{'id':appeal,'approve':True,'reason':'证据核实','password':'TrailDemo2026!'},self.admin)
+        self.cmd('register',{'id':1})
+        with self.database.transaction() as db:self.model.restrict(db,3)
+        self.assertEqual(len(self.fetch('restrictions')),1)
+        self.assertTrue(self.fetch('restrictions')[0]['revoked'])
+
+    def test_restriction_expires_without_retriggering_old_records(self):
+        t=now()
+        with self.database.transaction() as db:
+            for i in range(3):self.model.violation(db,3,'overdue',100+i,stamp(),'证据','effective')
+        with patch('models.platform.now',return_value=t+timedelta(days=31)):
+            with self.database.transaction() as db:
+                self.model.restrict(db,3);self.model.eligible(db,self.user)
+        self.assertEqual(len(self.fetch('restrictions')),1)
+
+    def test_statistics_count_cancelled_registration_and_first_publish(self):
+        reg=self.cmd('register',{'id':1})['id'];self.cmd('register',{'id':1});self.cmd('cancel_registration',{'id':reg})
+        values=self.model.statistics(self.admin,stamp(now()-timedelta(days=1)),stamp(now()+timedelta(days=1)))
+        self.assertEqual(values['成功报名人次'],1)
+        self.assertEqual(values['其中已取消报名'],1)
+        self.assertEqual(values['首次发布活动'],3)
+
+    def test_demotion_requires_transfer_and_sensitive_reauth(self):
+        with self.assertRaises(DomainError):self.cmd('manage_user',{'id':2,'role':'user','password':'wrong'},self.admin)
+        with self.assertRaises(DomainError):self.cmd('manage_user',{'id':2,'role':'user','password':'TrailDemo2026!'},self.admin)
+        self.cmd('manage_user',{'id':4,'role':'leader','password':'TrailDemo2026!'},self.admin)
+        self.cmd('transfer',{'type':'equipment','id':1,'owner_id':4,'password':'TrailDemo2026!'},self.admin)
+        self.assertEqual(self.fetch('equipment')[0]['owner_id'],4)
+
+    def test_password_reset_invalidates_session(self):
+        login=self.model.login({'account':self.user['account'],'password':'TrailDemo2026!'})
+        token=self.model.reset_request({'account':self.user['account']},True)['reset_token']
+        self.model.reset({'token':token,'password':'AnotherStrong123!'})
+        with self.assertRaises(DomainError):self.model.authenticate(login['token'])
+        with self.assertRaises(DomainError):self.model.reset({'token':token,'password':'AnotherStrong123!'})
+
+
+class HTTPTests(unittest.TestCase):
+    setUp = PlatformTests.setUp
+    tearDown = PlatformTests.tearDown
+    def test_http_auth_csrf_escaping_and_logout(self):
+        server=Server(('127.0.0.1',0),self.model,True)
+        thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+        base='http://127.0.0.1:'+str(server.server_port)
+        opener=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        def post(path,data,header=True):
+            headers={'Content-Type':'application/json'}
+            if header:headers['X-Requested-With']='TrailTogether'
+            return opener.open(urllib.request.Request(base+path,data=json.dumps(data).encode(),headers=headers))
+        try:
+            with self.assertRaises(urllib.error.HTTPError) as caught:opener.open(base+'/api/state')
+            self.assertEqual(caught.exception.code,401)
+            with self.assertRaises(urllib.error.HTTPError) as caught:post('/api/login',{'account':'user@example.test','password':'TrailDemo2026!'},False)
+            self.assertEqual(caught.exception.code,403)
+            response=post('/api/login',{'account':'user@example.test','password':'TrailDemo2026!'})
+            self.assertIn('HttpOnly',response.headers['Set-Cookie'])
+            payload=json.load(opener.open(base+'/api/state'))
+            self.assertEqual(payload['data']['user']['role'],'user')
+            self.assertNotIn('password',payload['data']['user'])
+            response=opener.open(base+'/')
+            self.assertIn("script-src 'self'",response.headers['Content-Security-Policy'])
+            post('/api/logout',{})
+            with self.assertRaises(urllib.error.HTTPError):opener.open(base+'/api/state')
+        finally:
+            server.shutdown();server.server_close();thread.join()
+
+
+if __name__=='__main__':unittest.main()
