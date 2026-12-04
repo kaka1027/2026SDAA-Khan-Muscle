@@ -36,3 +36,12 @@ html[lang=en] .aside-note{line-height:1.7}
 html[lang=en] .card-footer{flex-wrap:wrap}
 html[lang=en] .hero h2{letter-spacing:0}
 @media(max-width:760px){html[lang=en] .brand{font-size:16px}html[lang=en] .profile{max-width:43%;font-size:12px}html[lang=en] header .right{gap:8px}html[lang=en] .hero h2{font-size:25px}}
+
+/* Keep short pages at the same top edge as full lists. */
+.main{align-self:start;margin:0 auto}
+.grid{align-content:start}
+.card-body{padding:24px}
+.card h3{margin:18px 0 16px;line-height:1.65;overflow-wrap:anywhere}
+.card-body>.badge{margin-bottom:2px}
+.row strong>.badge{margin-inline-start:8px;vertical-align:middle}
+@media(max-width:760px){.card-body{padding:22px}.card h3{margin:18px 0 16px}}
