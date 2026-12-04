@@ -28,3 +28,11 @@ dialog[open]::backdrop{animation:backdrop-in 260ms ease-out}
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
   .card:hover,.card:active,button:active:not(:disabled){transform:none}
 }
+
+.language-toggle{font-weight:600;letter-spacing:.03em;min-width:48px;flex-shrink:0}
+.auth-tabs .language-toggle{margin-left:auto;order:1}
+html[lang=en] .brand{font-size:18px;letter-spacing:0}
+html[lang=en] .aside-note{line-height:1.7}
+html[lang=en] .card-footer{flex-wrap:wrap}
+html[lang=en] .hero h2{letter-spacing:0}
+@media(max-width:760px){html[lang=en] .brand{font-size:16px}html[lang=en] .profile{max-width:43%;font-size:12px}html[lang=en] header .right{gap:8px}html[lang=en] .hero h2{font-size:25px}}

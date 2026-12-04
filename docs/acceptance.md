@@ -30,6 +30,7 @@ python -m unittest discover -s tests -v
 - Python 3.14 / Windows：21项业务与 HTTP 测试通过，耗时14.103秒。
 - `python -m compileall -q src` 与 `node --check src/views/app.js` 通过。
 - Microsoft Edge 无头浏览器：普通用户报名、关联预约、取消联动、领队创建与提交活动、管理员审核、统计与审计查询通过；无 JavaScript 页面异常；390px视口未横向溢出。
+- 2026-12-04 双语检查：登录页及系统顶部切换、刷新保留偏好、切换保留输入、英文登录错误、英文管理员页面与表单、英文手机布局通过；原有业务浏览器流程通过。
 - 浏览器测试使用独立 `.tmp/ui-*.sqlite3`，桌面和手机截图位于 `.tmp/desktop.png`、`.tmp/mobile.png`，均不提交版本库。
 
 可选浏览器测试需要 Node.js 和已安装的 Microsoft Edge：

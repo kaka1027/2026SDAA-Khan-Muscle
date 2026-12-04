@@ -1,0 +1,472 @@
+'use strict';
+// Presentation translations only: IDs, option values and user input remain unchanged.
+const I18n = (() => {
+  let language = 'zh-CN';
+  try { language = localStorage.getItem('trail-language') === 'en' ? 'en' : 'zh-CN'; } catch {}
+  const catalog = new Map();
+  const pairs = `
+山野同行|Trail Together
+普通用户|Member
+活动领队|Activity leader
+公司管理员|Administrator
+管理员|Administrator
+草稿|Draft
+待审核|Pending review
+已发布|Published
+进行中|In progress
+已结束|Ended
+已取消|Cancelled
+已报名|Registered
+已签到|Checked in
+已完成|Completed
+在役|Available for service
+维修中|Under maintenance
+维修|Maintenance
+已停用|Retired
+待取用|Awaiting pickup
+借用中|On loan
+逾期未还|Overdue
+已生效|Effective
+已撤销|Revoked
+已支持|Upheld
+已驳回|Rejected
+缺席|Absence
+损坏|Damaged
+完好|Good condition
+发现活动|Discover activities
+共享装备|Shared equipment
+我的行程|My plans
+消息与信用|Messages & standing
+领队工作台|Leader workspace
+管理控制台|Admin console
+审计与统计|Audit & statistics
+退出|Sign out
+关闭|Close
+下一段旅程，随时出发|Ready for your next adventure
+每一件装备，都有下一段旅程。|Every piece of gear has another journey ahead.
+每一次出发，都值得认真准备。|Every adventure deserves thoughtful preparation.
+时间统一显示为北京时间 UTC+8|All times are Beijing time (UTC+8)
+TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature lovers together
+线下交接 · 线上协同|In-person handover · Online coordination
+把周末，交给山野|Make room for the outdoors
+找到合适的路线，与志同道合的伙伴一起出发。|Find your route and explore with like-minded people.
+山野有约，|The outdoors is calling.
+轻装一起出发。|Travel light, together.
+从城市绿道到山间小径，专业领队带队，共享装备随行。下一段好风景，等你加入。|From urban greenways to mountain trails, explore with a leader and shared gear. Your next adventure awaits.
+探索共享装备|Explore shared gear
+正在招募的活动|Open activities
+发现下一段旅程 ↗|Find your next adventure ↗
+在役共享装备|Equipment in service
+按件预约 · 轻装出行|Reserve individual items · Travel light
+我的有效报名|My active registrations
+把期待写进行程|Put adventure on your calendar
+我的待取用装备|My upcoming pickups
+线下交接 · 出发有备|In-person handover · Adventure ready
+精选户外活动|Featured activities
+一起走，风景更有意义|Better views, shared together
+全部|All
+入门|Beginner
+轻松|Easy
+进阶|Intermediate
+搜索活动|Search activities
+搜索感兴趣的活动…|Search for an activity…
+人已报名|registered
+查看活动 →|View activity →
+暂时没有符合条件的活动，换个条件试试。|No matching activities. Try another filter.
+少一点负担，多一点远方|Less baggage, more adventure
+按实物资产预约；以提交时的时段校验结果为准。|Reserve individual items. Availability is confirmed when you submit.
+预约装备|Reserve equipment
+装备采用线下交接，无支付和押金。不同预约可首尾衔接；逾期未还的装备暂停新增预约。|Equipment is handed over in person, with no payment or deposit. Back-to-back bookings are allowed; overdue items cannot accept new bookings.
+负责人：|Leader:
+按实例 · 按时段预约|Individual items · Scheduled bookings
+选择时段 →|Choose dates →
+暂时没有在役装备|No equipment currently in service
+我的行程与装备|My plans & equipment
+报名不自动占用装备；请为你的行程单独完成装备预约。|Registration does not reserve equipment. Book gear separately for your trip.
+活动报名|Activity registrations
+报名 #|Registration #
+活动详情|Activity details
+取消报名|Cancel registration
+关联装备|Book linked equipment
+还没有报名记录，去发现一场活动吧。|No registrations yet. Discover an activity to get started.
+装备预约与借还|Equipment bookings & loans
+还没有装备预约|No equipment bookings yet
+预约 #|Booking #
+关联报名 #|Linked registration #
+独立预约|Independent booking
+取消预约|Cancel booking
+确认借出|Confirm handover
+归还验收|Inspect return
+每个进展，都有回音|Stay in the loop
+查看站内通知、违规依据与申诉处理结果。|View notifications, violation evidence and appeal decisions.
+新增报名与预约受限：|New registrations and bookings restricted:
+。归还、查询和申诉不受影响。|. Returns, record access and appeals remain available.
+站内通知|Notifications
+已读|Read
+未读|Unread
+暂时没有新消息|No messages yet
+信用与申诉|Standing & appeals
+发生于|Occurred on
+申诉：|Appeal:
+提交申诉|Submit appeal
+暂无违规记录，请继续文明参与。|No violations recorded. Thank you for participating responsibly.
+把每一次出发，安排妥当|Plan every adventure with care
+活动组织、参与者管理与装备交接，集中处理。|Manage activities, participants and equipment handovers in one place.
+创建活动|Create activity
+我负责的活动|My activities
+处理意见：|Review notes:
+名单 / 签到|Roster / check-in
+编辑|Edit
+提交审核|Submit for review
+下架修改|Unpublish & edit
+取消 / 中止|Cancel / end early
+复制为新草稿|Copy as new draft
+先创建你的第一场活动|Create your first activity
+我管辖的装备|My managed equipment
+登记装备|Register equipment
+修改重提|Edit & resubmit
+更新状态|Update status
+暂无管辖装备|No equipment assigned
+装备交接队列|Equipment handovers
+暂无交接记录|No handover records
+有序协同，安心出发|Coordinate with confidence
+审核发布内容，处理违规申诉，管理人员与责任移交。|Review submissions, resolve appeals and manage people and responsibilities.
+待审核活动|Activities awaiting review
+完整详情|Full details
+审核|Review
+当前没有待审核活动|No activities awaiting review
+待审核装备|Equipment awaiting review
+当前没有待审核装备|No equipment awaiting review
+违规核定|Violation review
+用户 #|User #
+核定|Review
+没有待核定违规|No violations awaiting review
+申诉处理|Appeal review
+申诉 #|Appeal #
+违规 #|Violation #
+裁定|Decide
+没有待处理申诉|No pending appeals
+人员与权限|People & permissions
+启用|Enabled
+停用|Disabled
+管理权限|Manage access
+调度异常与责任管理|Scheduling risks & responsibilities
+移交活动 / 装备责任|Transfer activity / equipment responsibility
+取消 / 中止活动|Cancel / end activity early
+取消异常预约|Cancel at-risk booking
+审计与业务统计|Audit & business statistics
+按事件发生时间核对业务；周为周一至周日，月为自然月。|Statistics use event dates. Weeks run Monday–Sunday; months are calendar months.
+查看本周统计|This week
+查看本月统计|This month
+查询操作审计|Search audit log
+请选择统计周期，或按操作人、对象和时间查询审计。|Choose a reporting period, or search the audit log by actor, object and time.
+活动说明|Description
+路线|Route
+集合地点|Meeting point
+时间（北京时间）|Time (Beijing, UTC+8)
+报名截止|Registration deadline
+难度 / 名额 / 负责人|Difficulty / Capacity / Leader
+安全须知|Safety information
+普通取消须距开始至少24小时；不足24小时请联系活动领队办理例外。报名成功后仍须单独预约装备。|Cancel at least 24 hours before the start. For later cancellations, contact the activity leader. Equipment must be booked separately.
+你已报名，前往“我的行程”预约关联装备。|You are registered. Go to My plans to book linked equipment.
+确认报名|Confirm registration
+复制为新活动草稿|Copy as new activity draft
+编辑活动草稿|Edit activity draft
+创建活动草稿|Create activity draft
+活动标题|Activity title
+开始时间 · 北京时间|Start · Beijing time
+结束时间 · 北京时间|End · Beijing time
+报名截止 · 北京时间|Registration deadline · Beijing time
+人数上限|Capacity
+难度|Difficulty
+安全提示|Safety notes
+保存草稿|Save draft
+修改装备并重新待审|Edit equipment & resubmit
+唯一资产编号|Unique asset number
+装备名称|Equipment name
+装备类型|Equipment type
+描述|Description
+交接地点|Handover location
+可服务开始 · 北京时间|Service starts · Beijing time
+可服务结束 · 北京时间|Service ends · Beijing time
+为活动预约装备|Book gear for activity
+预约共享装备|Book shared equipment
+关联活动：|Linked activity:
+。时间须覆盖整个活动。|. The booking must cover the full activity.
+取用时间 · 北京时间|Pickup · Beijing time
+应还时间 · 北京时间|Return due · Beijing time
+可多选；任一装备冲突时全部失败，不产生部分占用。|Select multiple items. If any item conflicts, none will be booked.
+参与名单 ·|Participant roster ·
+导出脱敏名单 CSV ↗|Export masked roster CSV ↗
+登记签到|Check in
+例外取消|Exception cancellation
+更正签到|Correct check-in
+确认完成|Confirm completion
+提交缺席证据|Report absence
+暂无报名|No registrations
+关联装备准备情况|Linked equipment readiness
+暂无关联装备预约|No linked equipment bookings
+审核与处理|Review & decision
+处理结果|Decision
+批准 / 支持 / 生效|Approve / Uphold / Confirm
+驳回 / 撤销|Reject / Revoke
+处理理由|Decision reason
+重新验证管理员密码|Confirm administrator password
+签到记录|Check-in record
+取消理由（不足24小时须由活动领队办理）|Cancellation reason (within 24 hours, the leader must process it)
+操作说明 / 理由|Notes / reason
+证据说明（由管理员核定后生效）|Evidence (effective after administrator review)
+线下交接 · 确认借出|In-person handover · Confirm loan
+借用人、实物核验与出借状态|Borrower verification, item inspection and loan condition
+实物完好情况|Item condition
+损坏（转维修并提交核定）|Damaged (maintenance and review required)
+验收说明 / 损坏证据|Inspection notes / damage evidence
+更新装备状态|Update equipment status
+装备状态|Equipment status
+状态说明|Status notes
+管理用户 ·|Manage user ·
+角色|Role
+账号状态|Account status
+责任移交|Transfer responsibility
+对象类型|Object type
+活动|Activity
+装备|Equipment
+对象 ID|Object ID
+新领队|New leader
+北京时间|Beijing time
+至|to
+（不含终点）|(end exclusive)
+发布按首次发布时间；报名按成功记录（含后来取消）；借还按完成时间；违规按发生时间且当前生效。|Activities use first publication; registrations include later cancellations; loans use completion time; violations use event time and current effective status.
+首次发布活动|First-published activities
+成功报名人次|Successful registrations
+其中已取消报名|Of which cancelled
+完成借还|Completed loans
+有效违规|Effective violations
+新增用户|New users
+查询审计|Search audit log
+操作人 ID（可选）|Actor ID (optional)
+预约|Booking
+报名|Registration
+申诉裁定|Appeal decision
+对象 ID（可选）|Object ID (optional)
+起始时间（可选，北京时间）|From (optional, Beijing time)
+结束时间（可选，北京时间）|Until (optional, Beijing time)
+最多显示最近500条匹配记录|Showing up to 500 most recent matching records
+时间|Time
+操作人|Actor
+动作|Action
+对象|Object
+摘要|Summary
+请求编号|Request ID
+请求编号：|Request ID:
+确认提交|Submit
+操作成功|Operation successful
+走进自然，|Step into nature.
+让每一次出发|Every adventure,
+都有伙伴。|better together.
+发现户外活动 · 共享专业装备 · 安心结伴同行|Discover activities · Share gear · Explore together
+户外健身活动与共享装备协同调度平台|Outdoor activities & shared equipment platform
+加入山野同行|Join Trail Together
+找回密码|Recover password
+欢迎回来|Welcome back
+教学环境支持一次性重置令牌。|The demo supports one-time password reset tokens.
+登录后即可报名活动、预约装备，管理你的户外计划。|Sign in to join activities, book equipment and manage your outdoor plans.
+登录|Sign in
+注册|Sign up
+你的姓名|Your name
+邮箱 / 手机号|Email / phone number
+密码（10–128位）|Password (10–128 characters)
+创建账号|Create account
+获取教学重置令牌|Get demo reset token
+登录并探索|Sign in & explore
+忘记密码|Forgot password
+本机教学账号（须以 --demo 启动）|Local demo accounts (start with --demo)
+注册成功，请登录|Account created. Please sign in.
+重置密码|Reset password
+本机教学验证通道，不代表已发送邮件或短信。|Local demo verification only. No email or SMS has been sent.
+新密码（10–128位）|New password (10–128 characters)
+时间必须包含时区|Times must include a timezone.
+密码须为 10–128 位|Password must contain 10–128 characters.
+记录不存在|Record not found.
+账号已停用|This account is disabled.
+信用受限期间不能新增报名、预约或取用；仍可归还及申诉|Your account is restricted from new registrations, bookings and pickups. Returns and appeals remain available.
+仅负责此记录的领队可操作|Only the responsible leader can perform this action.
+需要管理员权限|Administrator access required.
+请重新验证管理员密码|Please confirm your administrator password.
+请先登录|Please sign in first.
+请输入邮箱或中国大陆手机号|Enter an email address or mainland Chinese phone number.
+请输入姓名（最多40字）|Enter your name (up to 40 characters).
+账号已存在|This account already exists.
+账号或密码错误|Incorrect account or password.
+当前未配置邮件通道，请联系管理员|Email delivery is not configured. Contact an administrator.
+重置令牌无效或已过期|The reset token is invalid or expired.
+需要领队权限|Leader access required.
+请填写完整活动信息|Complete all activity fields.
+活动须在未来开始，结束晚于开始，截止不晚于开始|The activity must start in the future, end after its start and close registration no later than its start.
+人数上限须为1–10000|Capacity must be between 1 and 10,000.
+仅草稿可编辑；发布后请先下架或取消重建|Only drafts can be edited. Unpublish or cancel and recreate a published activity.
+不能审核本人活动|You cannot review your own activity.
+仅可审核待审核活动|Only pending activities can be reviewed.
+驳回须填写理由|Provide a reason for rejection.
+活动开始时间已过，请驳回后修改|The start time has passed. Reject the activity so it can be updated.
+仅未来活动草稿可提交|Only drafts with a future start time can be submitted.
+仅无报名历史的已发布活动可下架修改|Only published activities with no registration history can be unpublished.
+取消或中止须填写原因|Provide a reason for cancellation or early termination.
+活动已结束或取消|The activity has ended or been cancelled.
+活动尚未发布或报名已截止|The activity is not published or registration has closed.
+活动已满员|The activity is full.
+不足24小时，请联系活动领队办理例外取消|Less than 24 hours remain. Contact the activity leader for an exception cancellation.
+例外取消须记录理由|Exception cancellations require a reason.
+当前状态不能取消|Cancellation is not allowed in the current state.
+已取消报名不可操作|Cancelled registrations cannot be changed.
+活动开始后才可签到|Check-in is available after the activity starts.
+签到或更正须填写说明|Provide a note for check-in or corrections.
+活动当前不可签到|Check-in is not available for this activity.
+当前状态不可签到|Check-in is not allowed in the current state.
+活动结束后才可确认结果|Results can be confirmed after the activity ends.
+仅签到者可确认完成|Only checked-in participants can be marked complete.
+须提供未签到者的缺席证据|Provide absence evidence for a participant who has not checked in.
+请填写完整装备信息|Complete all equipment fields.
+服务开始须早于结束|The service start must precede its end.
+资产编号重复|This asset number already exists.
+仅待审核装备可编辑|Only equipment pending review can be edited.
+请填写审核/状态变更说明|Provide review or status-change notes.
+不可审核本人装备或非待审装备|You cannot review your own equipment or equipment not pending review.
+装备状态无效|Invalid equipment status.
+待审或停用装备不可变更|Pending or retired equipment cannot be changed.
+重试标识格式无效|Invalid retry identifier.
+同一重试标识不可用于不同请求|A retry identifier cannot be reused for a different request.
+取用时间须在未来且早于归还时间|Pickup must be in the future and precede the return deadline.
+请选择不重复的装备实例|Select equipment items without duplicates.
+关联报名无效或不属于本人|The linked registration is invalid or belongs to another user.
+预约区间须覆盖整个活动|The booking must cover the full activity.
+装备未在役或超出服务时段|The item is not in service or the booking is outside its service window.
+装备时段冲突或逾期未归还|The equipment has a conflicting booking or an overdue loan.
+只能取消本人预约|You can only cancel your own bookings.
+已借出装备须归还|Equipment already on loan must be returned.
+不在可取用时段或预约已取消|Outside the pickup window, or the booking was cancelled.
+装备不在役|The equipment is not in service.
+实物尚未归还|The physical item has not been returned.
+请记录实物及借用人核验说明|Record borrower verification and item inspection notes.
+仅借用中的装备可归还|Only equipment on loan can be returned.
+请填写完好情况与验收说明|Provide the item condition and inspection notes.
+仅可核定待处理违规，须填写理由|Only pending violations can be reviewed. Provide a reason.
+只能申诉本人违规|You can only appeal your own violations.
+须在生效通知7天内填写申诉理由|Provide an appeal reason within seven days of the effective notice.
+已提交申诉|An appeal has already been submitted.
+须填写待处理申诉的裁定理由|Provide a decision reason for this pending appeal.
+不可修改自己或其他管理员|You cannot modify your own account or another administrator.
+角色或状态无效|Invalid role or account status.
+领队尚有活动或装备责任，须先移交|Transfer the leader's activity and equipment responsibilities first.
+移交类型无效|Invalid transfer type.
+新负责人须为有效领队|The new owner must be an active leader.
+无权限|Permission denied.
+未知操作|Unknown operation.
+统计区间无效|Invalid reporting period.
+请求过于频繁，请5分钟后重试|Too many requests. Please try again in five minutes.
+请求格式或CSRF检查失败|Invalid request format or failed CSRF check.
+请求体须小于64KB|The request body must be smaller than 64 KB.
+请求须为JSON对象|The request must be a JSON object.
+接口不存在|Endpoint not found.
+参数格式有误，请检查输入|Invalid parameters. Please check your input.
+服务暂时异常，请凭请求编号联系管理员|The service is temporarily unavailable. Contact an administrator with the request ID.
+密码已重置，所有旧会话已失效|Password reset. All previous sessions have been revoked.
+教学通道：有效账号将返回一次性重置令牌|Demo channel: valid accounts receive a one-time reset token.
+前序借用逾期，存在交付风险|A previous loan is overdue. Delivery may be affected.
+装备维修或停用，请联系管理员取消；替换须另行征得同意|Equipment is under maintenance or retired. Contact an administrator to cancel; replacements require consent.
+装备归还报损，等待维修|Damage reported on return. Awaiting maintenance.
+取用超时自动取消|Automatically cancelled: pickup window expired.
+关联报名取消|Linked registration cancelled.
+30天内有效违规达到3次，暂停新增业务30天|Three effective violations within 30 days: new registrations and bookings are suspended for 30 days.
+管理员更新了你的角色或账号状态|An administrator updated your role or account status.
+已借出|Handed over
+已验收归还|Return inspected and completed
+取用超时已取消|Cancelled: pickup window expired
+已取消/中止|Cancelled / ended early
+用户取消|Cancelled by user
+`;
+  for (const line of pairs.trim().split('\n')) {
+    const [zh, en] = line.split('|');
+    catalog.set(zh, en);
+  }
+  const originals = new WeakMap();
+  const attrs = new WeakMap();
+  function t(value) {
+    if (language !== 'en') return value;
+    if (catalog.has(value)) return catalog.get(value);
+    if (value.includes('\n')) return value.split('\n').map(t).join('\n');
+    let match;
+    if ((match=value.match(/^违规记录 #(\d+)：([^，]+)，状态 ([^，]+)，可在7天内申诉$/)))
+      return `Violation #${match[1]}: ${t({overdue:'逾期未还',absence:'缺席',damage:'损坏'}[match[2]]||match[2])}, ${t({pending:'待审核',effective:'已生效',revoked:'已撤销'}[match[3]]||match[3])}. You may appeal within seven days.`;
+    if ((match=value.match(/^关联报名取消：预约 #(\d+) (.*)$/)))
+      return `Linked registration cancelled: booking #${match[1]} ${match[2]==='已取消'?'cancelled':'is on loan; it must still be returned'}.`;
+    if ((match=value.match(/^预约 #(\d+)(?:：| )(.*)$/)))
+      return `Booking #${match[1]}: ${t(match[2])}`;
+    if ((match=value.match(/^活动 #(\d+) 审核(通过|驳回：)(.*)$/)))
+      return `Activity #${match[1]} ${match[2]==='通过'?'approved':'rejected: '+match[3]}`;
+    if ((match=value.match(/^(活动|报名) #(\d+) (已取消\/中止|已取消)：(.*)$/)))
+      return `${match[1]==='活动'?'Activity':'Registration'} #${match[2]} ${t(match[3])}: ${t(match[4])}`;
+    if ((match=value.match(/^装备 #(\d+)：([^，]+)，(.*)$/)))
+      return `Equipment #${match[1]}: ${match[2]}, ${match[3]}`;
+    if ((match=value.match(/^违规 #(\d+) 核定为 ([^：]+)：(.*)$/)))
+      return `Violation #${match[1]} reviewed: ${match[2]}. ${match[3]}`;
+    if ((match=value.match(/^申诉 #(\d+) (已支持|已驳回)：(.*)$/)))
+      return `Appeal #${match[1]} ${t(match[2])}: ${match[3]}`;
+    if ((match=value.match(/^收到责任移交：(activities|equipment) #(\d+)$/)))
+      return `Responsibility transferred to you: ${match[1]} #${match[2]}`;
+    // Only UI-generated numeric fragments; do not translate arbitrary user prose.
+    return value.replace(/^(\d+\s*\/\s*\d+) 人已报名$/, '$1 registered')
+      .replace(/^(报名|预约|用户|违规|申诉) #/, (_,kind)=>({报名:'Registration',预约:'Booking',用户:'User',违规:'Violation',申诉:'Appeal'}[kind])+' #')
+      .replace(/^关联报名 #/, 'Linked registration #')
+      .replace(/^发生于 /, 'Occurred on ')
+      .replace(/^参与名单 · /, 'Participant roster · ')
+      .replace(/^管理用户 · /, 'Manage user · ')
+      .replace(/^请求编号：/, 'Request ID: ')
+      .replace(/^统一密码：/, 'Shared password: ');
+  }
+  function translateNode(node) {
+    if (!originals.has(node)) originals.set(node, node.nodeValue);
+    const original = originals.get(node);
+    const trimmed = original.trim();
+    const translated = t(trimmed);
+    if (node.nodeValue !== original.replace(trimmed, translated)) node.nodeValue = original.replace(trimmed, translated);
+  }
+  function apply(root = document.body) {
+    observer.disconnect();
+    for (const host of document.querySelectorAll('header .right,.auth-tabs')) {
+      if (!host.querySelector('[data-language]')) {
+        const toggle = document.createElement('button');
+        toggle.type = 'button'; toggle.dataset.language = ''; toggle.className = 'language-toggle';
+        host.prepend(toggle);
+      }
+    }
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {acceptNode(node) {
+      return node.parentElement?.closest('script,style,textarea,[data-user-content]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+    }});
+    while (walker.nextNode()) translateNode(walker.currentNode);
+    for (const element of root.querySelectorAll('[placeholder],[aria-label],[title]')) {
+      if (!attrs.has(element)) attrs.set(element, Object.fromEntries(['placeholder','aria-label','title'].filter(a=>element.hasAttribute(a)).map(a=>[a,element.getAttribute(a)])));
+      for (const [name, value] of Object.entries(attrs.get(element))) element.setAttribute(name,t(value));
+    }
+    document.documentElement.lang = language;
+    document.title = language === 'en' ? 'Trail Together · Outdoor Activities & Equipment' : '山野同行 · 户外活动与共享装备';
+    for (const toggle of document.querySelectorAll('[data-language]')) {
+      toggle.textContent = language === 'en' ? '中文' : 'EN';
+      toggle.setAttribute('aria-label',language === 'en' ? 'Switch to Chinese' : '切换为英文');
+    }
+    observer.observe(document.body,{childList:true,subtree:true,characterData:true});
+  }
+  const observer = new MutationObserver(records=>{
+    // A changed text node may be reused for a new toast/error.
+    for (const record of records) if (record.type === 'characterData') originals.delete(record.target);
+    apply();
+  });
+  document.addEventListener('click',event=>{
+    if (!event.target.closest('[data-language]')) return;
+    language = language === 'en' ? 'zh-CN' : 'en';
+    try { localStorage.setItem('trail-language',language); } catch {}
+    apply();
+  });
+  apply();
+  return {t, get language(){return language;}};
+})();
