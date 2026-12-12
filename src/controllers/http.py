@@ -103,6 +103,7 @@ class Controller(BaseHTTPRequestHandler):
                 result=recommend(model,user,data)
             elif post and path=='/api/contact': result=model.contact(user,data.get('id'),data.get('reason'),request,data.get('reservation_id'))
             elif not post and path=='/api/state': result=model.snapshot(user,query)
+            elif not post and path=='/api/activity': result=model.activity_detail(user,query.get('id'))
             elif not post and path=='/api/availability': result=model.availability(user,query)
             elif not post and path=='/api/audit': result=model.audits(user,query)
             elif not post and path=='/api/statistics': result=model.statistics(user,query.get('start'),query.get('end'))

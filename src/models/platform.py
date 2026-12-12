@@ -235,21 +235,29 @@ class Platform:
             uid = user['id']
             admin = user['role'] == 'admin' and bool(user['active'])
             manager = uid if user['role'] == 'leader' and user['active'] else -1
-            activities = [dict(x) for x in db.execute("SELECT a.*,u.name AS owner_name,(SELECT COUNT(*) FROM registrations r WHERE r.activity_id=a.id AND r.status!='cancelled') AS enrolled FROM activities a JOIN users u ON u.id=a.owner_id WHERE a.status NOT IN ('draft','pending') OR a.owner_id=? OR ?", (manager, admin))]
-            equipment = [dict(x) for x in db.execute('SELECT e.*,u.name AS owner_name FROM equipment e JOIN users u ON u.id=e.owner_id WHERE e.status!=? OR e.owner_id=? OR ?', ('pending', manager, admin))]
-            registrations = [dict(x) for x in db.execute('SELECT r.*,u.name AS user_name,a.title FROM registrations r JOIN users u ON u.id=r.user_id JOIN activities a ON a.id=r.activity_id WHERE r.user_id=? OR a.owner_id=? OR ?', (uid, manager, admin))]
+            page_limit=int(paging.get('limit',50));require(1<=page_limit<=500,'分页大小须为1至500')
+            offsets={name:int(paging.get(name+'_offset',0)) for name in ('activities','equipment','registrations','reservations','violations','appeals','notifications','restrictions','users')}
+            require(all(v>=0 for v in offsets.values()),'分页位置无效')
+            activity_clause="a.status NOT IN ('draft','pending') OR a.owner_id=? OR ?"
+            activity_params=(manager,admin)
+            activity_total=db.execute('SELECT COUNT(*) FROM activities a WHERE '+activity_clause,activity_params).fetchone()[0]
+            activities = [dict(x) for x in db.execute("SELECT a.*,u.name AS owner_name,(SELECT COUNT(*) FROM registrations r WHERE r.activity_id=a.id AND r.status!='cancelled') AS enrolled FROM activities a JOIN users u ON u.id=a.owner_id WHERE "+activity_clause+' ORDER BY a.id LIMIT ? OFFSET ?',(*activity_params,page_limit,offsets['activities']))]
+            equipment_clause='e.status!=? OR e.owner_id=? OR ?';equipment_params=('pending',manager,admin)
+            equipment_total=db.execute('SELECT COUNT(*) FROM equipment e WHERE '+equipment_clause,equipment_params).fetchone()[0]
+            equipment = [dict(x) for x in db.execute('SELECT e.*,u.name AS owner_name FROM equipment e JOIN users u ON u.id=e.owner_id WHERE '+equipment_clause+' ORDER BY e.id LIMIT ? OFFSET ?',(*equipment_params,page_limit,offsets['equipment']))]
+            registration_clause='r.user_id=? OR a.owner_id=? OR ?';registration_params=(uid,manager,admin)
+            registration_total=db.execute('SELECT COUNT(*) FROM registrations r JOIN activities a ON a.id=r.activity_id WHERE '+registration_clause,registration_params).fetchone()[0]
+            registrations = [dict(x) for x in db.execute('SELECT r.*,u.name AS user_name,a.title FROM registrations r JOIN users u ON u.id=r.user_id JOIN activities a ON a.id=r.activity_id WHERE '+registration_clause+' ORDER BY r.id DESC LIMIT ? OFFSET ?',(*registration_params,page_limit,offsets['registrations']))]
             reservation_filter='1' if admin else 'r.user_id=?'
             reservation_params=[] if admin else [uid]
             if manager!=-1:
                 reservation_filter="r.id IN (SELECT id FROM reservations WHERE user_id=? UNION SELECT r3.id FROM reservations r3 JOIN equipment e3 ON e3.id=r3.equipment_id WHERE e3.owner_id=? UNION SELECT r4.id FROM reservations r4 JOIN registrations g ON g.id=r4.registration_id JOIN activities a ON a.id=g.activity_id WHERE a.owner_id=?)"
                 reservation_params=[uid,manager,manager]
             reservation_offset=int(paging.get('reservations_offset',0))
-            page_limit=int(paging.get('limit',200))
-            require(0<=reservation_offset and 1<=page_limit<=500,'分页位置无效')
+            require(0<=reservation_offset,'分页位置无效')
             reservation_total=db.execute('SELECT COUNT(*) FROM reservations r WHERE '+reservation_filter,reservation_params).fetchone()[0]
             reservations=[dict(x) for x in db.execute('SELECT r.*,u.name AS user_name,e.name AS equipment_name,e.owner_id FROM reservations r JOIN users u ON u.id=r.user_id JOIN equipment e ON e.id=r.equipment_id WHERE '+reservation_filter+' ORDER BY r.id LIMIT ? OFFSET ?',(*reservation_params,page_limit,reservation_offset))]
 
-            registrations = [r for r in registrations if r['user_id']==uid or admin or (manager!=-1 and next((a['owner_id'] for a in activities if a['id']==r['activity_id']),None)==manager)]
             visible=[]
             for r in reservations:
                 if r['user_id']==uid or admin or r['owner_id']==manager:
@@ -258,25 +266,35 @@ class Platform:
                     visible.append({k:r[k] for k in ('id','registration_id','equipment_id','equipment_name','status','risk','start','end')})
             reservations=visible
             result = {'user': {k:user[k] for k in ('id','name','account','role','active')}, 'activities': activities, 'equipment': equipment, 'registrations': registrations, 'reservations': reservations}
+            result_totals={'activities':activity_total,'equipment':equipment_total,'registrations':registration_total,'reservations':reservation_total}
             for table in ('violations','appeals','notifications','restrictions'):
-                result[table] = [dict(x) for x in db.execute(f'SELECT * FROM {table}'+('' if admin and table!='notifications' else ' WHERE user_id=?')+' ORDER BY id DESC',() if admin and table!='notifications' else (uid,))]
+                where='' if admin and table!='notifications' else ' WHERE user_id=?'
+                params=() if not where else (uid,)
+                result_totals[table]=db.execute(f'SELECT COUNT(*) FROM {table}'+where,params).fetchone()[0]
+                result[table] = [dict(x) for x in db.execute(f'SELECT * FROM {table}'+where+' ORDER BY id DESC LIMIT ? OFFSET ?',(*params,page_limit,offsets[table]))]
             if admin:
-                result['users'] = [dict(x) for x in db.execute('SELECT id,name,role,active,created FROM users')]
-            limit=int(paging.get('limit',200))
-            require(1<=limit<=500,'分页大小须为1至500')
+                result_totals['users']=db.execute('SELECT COUNT(*) FROM users').fetchone()[0]
+                result['users'] = [dict(x) for x in db.execute('SELECT id,name,role,active,created FROM users ORDER BY id DESC LIMIT ? OFFSET ?',(page_limit,offsets['users']))]
             pagination={}
             for name,records in list(result.items()):
                 if not isinstance(records,list):continue
-                offset=int(paging.get(name+'_offset',0));require(offset>=0,'分页位置无效')
-                total=reservation_total if name=='reservations' else len(records)
-                pagination[name]={'offset':offset,'limit':limit,'total':total,'has_more':offset+limit<total}
-                result[name]=records if name=='reservations' else records[offset:offset+limit]
+                offset=offsets.get(name,0)
+                total=result_totals.get(name,len(records))
+                pagination[name]={'offset':offset,'limit':page_limit,'total':total,'has_more':offset+page_limit<total}
             result['pagination']=pagination
             return result
 
     def logout(self, token):
         with self.database.transaction() as db:
             db.execute('DELETE FROM sessions WHERE token=?', (token,))
+
+    def activity_detail(self, user, activity_id):
+        with self.database.read() as db:
+            user=row(db,'users',user['id']);activity=row(db,'activities',activity_id)
+            require(activity['status'] not in ('draft','pending') or (user['active'] and (user['role']=='admin' or activity['owner_id']==user['id'])),'无权限','FORBIDDEN',403)
+            activity['owner_name']=row(db,'users',activity['owner_id'])['name']
+            activity['enrolled']=db.execute("SELECT COUNT(*) FROM registrations WHERE activity_id=? AND status!='cancelled'",(activity_id,)).fetchone()[0]
+            return activity
 
     def initialize_admin(self, account, name, password):
         account=account.strip().lower()

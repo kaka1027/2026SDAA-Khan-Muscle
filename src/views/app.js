@@ -255,11 +255,18 @@ async function handle(action,id){
     return;
   }
   if(action==='logout'){await api('logout',{});state=null;page='activities';filter='全部';search='';renderAuth();return;}
-  if(action==='activity')return showActivity(id);
+  if(action==='activity'){
+    if(!state.activities.some(a=>a.id===id))state.activities.push(await api('activity?id='+id));
+    return showActivity(id);
+  }
   if(action==='new_activity'||action==='edit_activity'||action==='copy_activity')return editActivity(id,action==='copy_activity');
   if(action==='new_equipment'||action==='edit_equipment')return editEquipment(id);
   if(action==='reserve')return reserve(id);
-  if(action==='linked_reserve')return reserve(undefined,id);
+  if(action==='linked_reserve'){
+    const registration=state.registrations.find(r=>r.id===id);
+    if(!state.activities.some(a=>a.id===registration.activity_id))state.activities.push(await api('activity?id='+registration.activity_id));
+    return reserve(undefined,id);
+  }
   if(action==='roster')return roster(id);
   if(['view_contact','reservation_contact'].includes(action))return dialog('查看业务联系方式',area('reason','业务联系理由'),async data=>{const result=await api('contact',{...(action==='reservation_contact'?{reservation_id:id}:{id}),...data});return {afterRefresh:()=>dialog('业务联系方式',`<p data-user-content>${text(result.account)}</p>`,null)};});
   if(action==='checkin'){

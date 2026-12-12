@@ -1,0 +1,30 @@
+{
+  "started": "2026-12-12T12:17:39+00:00",
+  "finished": "2026-12-12T12:27:50+00:00",
+  "elapsed_seconds": 610.4864736001473,
+  "environment": "Windows-11-10.0.26300-SP0",
+  "python": "3.14.7 (tags/v3.14.7:823f032, Aug  5 2026, 10:51:32) [MSC v.1944 64 bit (AMD64)]",
+  "virtual_users": 100,
+  "initial_activities": 100,
+  "initial_equipment": 200,
+  "initial_history": 10000,
+  "mix": "70/15/15, deterministic 20-request cycles",
+  "pacing": "1 request/user/second; 4 users/10seconds after first 600s",
+  "performance_seconds": 600,
+  "p95": {
+    "browse": 3.846761,
+    "register": 0.032775,
+    "reserve": 0.034288
+  },
+  "error_fraction": 0.0,
+  "integrity": "ok",
+  "foreign_key_errors": [],
+  "overlaps": 0,
+  "over_capacity": 0,
+  "requests": 26092,
+  "performance_pass": false,
+  "stability_pass": false,
+  "cpu": "AMD Ryzen 7 6800HS Creator Edition, 8 cores / 16 logical processors",
+  "network": "127.0.0.1 loopback HTTP; client/server on the same Windows host",
+  "limitations": "Pre-created authenticated sessions exclude password-hashing/login latency; no external services. Other acceptance tasks ran concurrently on this host. Stability is tracked separately."
+}

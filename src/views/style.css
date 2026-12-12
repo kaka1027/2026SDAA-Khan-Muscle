@@ -172,3 +172,91 @@ select:hover{background-color:#edf1e6;border-color:#cbd6bc}select:focus{outline:
 .coach-layout{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:28px;align-items:start}.coach-training{min-width:0}.coach-side{position:sticky;top:120px;min-width:0}.coach-side .coach-welcome{display:flex;flex-direction:column;gap:0;padding:20px 18px;margin:0;border-radius:24px}.coach-side .coach-character{width:210px;height:245px}.coach-side .coach-name{font-size:7px;padding-bottom:0}.coach-side .coach-bubble{padding:20px;margin:20px 0 0;width:100%}.coach-side .coach-bubble:before{left:calc(50% - 10px);top:-10px}.coach-side .coach-bubble h2{font-size:21px;margin:13px 0 10px}.coach-side .coach-bubble p{font-size:12px}.coach-side .coach-bubble .eyebrow{font-size:7px;line-height:1.8}.coach-side .coach-identity{font-size:9px;line-height:1.7;margin-top:14px}.coach-training .stats{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:1050px) and (min-width:761px){.coach-layout{grid-template-columns:minmax(0,1fr) 230px;gap:20px}.coach-side{top:155px}.coach-side .coach-character{width:175px;height:210px}.coach-side .coach-welcome{padding:15px 12px}.coach-side .coach-bubble{padding:15px}.coach-training .stats{grid-template-columns:1fr}}
 @media(max-width:760px){.coach-layout{display:block}.coach-side{position:fixed;right:4px;bottom:77px;top:auto;width:70px;z-index:12;pointer-events:none}.coach-side .coach-welcome{padding:0;background:transparent;border:0;border-radius:0;overflow:visible}.coach-side .coach-character{width:70px;height:85px;filter:drop-shadow(0 3px 5px #20301618)}.coach-side .coach-name,.coach-side .coach-bubble{display:none}.coach-training .stats{grid-template-columns:1fr}}
+
+/* K's Muscle high-contrast training palette: carbon black, deep green, electric lime. */
+:root{color-scheme:dark;--forest:#d9fa55;--ink:#f0f6e8;--muted:#a3ad9d;--paper:#0c100d;--line:#303a30;--accent:#d9fa55;background:#0c100d;color:#f0f6e8}
+body{background:radial-gradient(ellipse at 88% 0%,#24341d 0,transparent 38%),#0c100d;color:#f0f6e8}
+.topbar{background:#0d120eeb;border-bottom:1px solid #d9fa5526;box-shadow:0 8px 30px #0005}
+.topbar .brand-mark,.brand-mark{background:#d9fa55;color:#11160e}
+.topbar nav button{color:#b2bcaa}
+.topbar nav button.active{background:#d9fa55;color:#14190f;box-shadow:0 0 22px #d9fa5528}
+.topbar nav button:hover{background:#d9fa5521;color:#e5f4c5}
+.topbar-tools button,.topbar .profile button,.language-toggle{color:#e8f2db}
+.topbar .profile{background:#1e281d;border-color:#54663d}
+.topbar .avatar{background:#d9fa55;color:#12170d}
+.topbar .language-toggle,.topbar .message-shortcut{background:#25311f;color:#e9f7ce;border:1px solid #52673b}
+.avatar{background:#d9fa55;color:#12170d}
+.main{color:var(--ink)}
+.workspace-header{border-color:#d9fa5521}
+.workspace-header .crumb,.muted,.meta,.small,.live,.eyebrow,.footer{color:var(--muted)}
+.live:before{color:#d9fa55;text-shadow:0 0 12px #d9fa55}
+h1,h2,h3,strong{color:#f3f8eb}
+.accent-text{color:#d9fa55}
+.panel,.card,.stat,.auth-content,.coach-guide{background:linear-gradient(145deg,#1b231c,#141a15);border-color:#364235;color:#eaf2df;box-shadow:0 14px 38px #0003}
+.card{border-color:#354232}
+.card:hover{border-color:#d9fa55;box-shadow:0 18px 48px #0008,0 0 0 1px #d9fa552b}
+.card-art,.equipment-symbol{background:radial-gradient(ellipse at 50% 100%,#385122 0,#19231a 65%);color:#d9fa55}
+.card-art:before,.card-art.art1:before,.card-art.art2:before{background:#25351f}
+.card-art:after,.card-art.art1:after,.card-art.art2:after{background:#354c25}
+.art-caption{color:#d9fa55}
+.card-footer,.row,.session-overview .stats{border-color:#344031}
+.badge{background:#d9fa5520;color:#d9fa55;border:1px solid #d9fa5540}
+.badge.warn{background:#ffb64819;color:#ffd08a;border-color:#ffb64855}
+.empty{background:#141a15;border-color:#536548;color:#b7c3ad}
+.notice{background:#19251a;border-color:#d9fa55;color:#dfe9d4}
+.warning{background:#30251a;border-color:#ffba58;color:#ffe0af}
+button{background:#202920;color:#eef5e7;border-color:#465342}
+button:hover{background:#2b3828;border-color:#d9fa55;color:#f4f9ec}
+.primary,.filters button.selected{background:#d9fa55;border-color:#d9fa55;color:#13180d;font-weight:750;box-shadow:0 5px 20px #d9fa5523}
+.primary:hover,.hero-actions .primary:hover{background:#e7ff91;border-color:#e7ff91;color:#11160d}
+.subtle,.topbar .profile button{background:transparent}
+.danger,.form-error{color:#ff9b83}
+a{color:#d9fa55}
+label{color:#d0dcc8}
+input,textarea,select,.record-controls input{background:#111712;color:#eef5e7;border-color:#465342;color-scheme:dark}
+input::placeholder,textarea::placeholder{color:#8b9787}
+input:focus,textarea:focus,select:focus{outline-color:#d9fa55}
+.demo{background:#19251a;color:#dfe9d4;border:1px solid #3d512f}
+dialog{background:#141b15;color:#eff5e8;border-color:#546448;box-shadow:0 28px 90px #000b}
+dialog::backdrop{background:#030603b8;backdrop-filter:blur(8px)}
+.dialog-head button{background:transparent;color:#d9fa55}
+.check-row{background:#171f18;border-color:#465342}
+.detail-list dt,.stat small,th{color:#a4b09d}
+th,td{border-color:#344031}
+#toast{background:#d9fa55;color:#11160d;font-weight:650;box-shadow:0 12px 35px #0009}
+.picker-trigger{background:#161d17;border-color:#495745;color:#f0f6e8}
+.picker-trigger:hover,.picker-trigger[aria-expanded=true]{background:#1e291b;border-color:#d9fa55;box-shadow:0 0 0 4px #d9fa5525}
+.picker-chevron{color:#d9fa55}
+.picker-menu{background:#151c16f5;border-color:#556448;box-shadow:0 20px 60px #000b}
+.picker-option{color:#edf5e4}
+.picker-option[aria-selected=true],.picker-option:hover,.picker-option:focus-visible{background:#d9fa55;color:#15190f}
+.picker-option>span:last-child{color:#80a33a}
+.coach-welcome{background:radial-gradient(ellipse at 15% 70%,#384823,transparent 65%),#171e18;border-color:#384a2e}
+.coach-bubble{background:#202a20eF;border-color:#4b5d3d;color:#f0f5e8}
+.coach-bubble:before{background:#202a20}
+.coach-bubble h2,.coach-explanation strong{color:#eaf5d9}
+.coach-bubble p,.coach-explanation p{color:#bdc9b4}
+.coach-name,.coach-identity{color:#c1d49d}
+.coach-explanation{background:#202c1c;border:1px solid #455839}
+.coach-mini{background:#d9fa55;color:#14190f}
+.flow-tab{border-color:#354032;color:#a8b49d}
+.flow-tab.selected{color:#eff7e2}
+.flow-tab.selected .step-number,.step-arrow{color:#d9fa55}
+.flow-tab.selected strong{color:#f0f6e8}
+.flow-tab.selected small{color:#b8c6aa}
+.flow-stage{background:linear-gradient(145deg,#202d1b,#151d16);border-color:#4b6039;color:#edf5e3}
+.flow-stage>p,.flow-intro>p,.flow-tab small,.closing-section p{color:#b7c4ab}
+.guide-preview li{border-color:#435238;color:#dbe8cd}
+.guide-preview b{color:#d9fa55}
+.stage-meta,.stage-gear{color:#c8e28f}
+.flow-stage h3{color:#f1f7e8}
+.auth-story{background:#101512;color:#f1f7e8}
+.auth-story p{color:#bfccb4}
+.auth-story .brand-mark{background:#d9fa55;color:#101512}
+.auth-content{box-shadow:none;background:transparent}
+.session-overview .stat{box-shadow:none;color:#f0f6e8}
+.gear-card .equipment-symbol{border-bottom:1px solid #d9fa5523}
+.record-controls,.record-controls button{color:#eaf2df}
+.footer .brand-mark{background:#d9fa55}
+@media(max-width:760px){.topbar{background:#0d120ef5}.coach-orb{background:#d9fa55;color:#11160d;border-color:#d9fa55;box-shadow:0 8px 25px #0009}}
+@media(prefers-reduced-motion:reduce){.card,.topbar,.panel,.picker-menu{scroll-behavior:auto}}

@@ -38,7 +38,7 @@
 | POST `/api/reset` | token, password | 更新密码并销毁所有旧会话 |
 | GET `/api/state` | 无 | 按当前身份投影活动、装备、个人/负责业务、通知与信用 |
 | GET `/api/roster?id=1` | 活动 ID | 本活动领队；脱敏 CSV；导出审计 |
-| GET `/api/audit` | 可选 actor_id, type, id, start, end | 管理员；最多最近500条匹配结果 |
+| GET `/api/audit` | 可选 actor_id, type, id, start, end | 管理员；每页100条，offset选择下一页 |
 | GET `/api/statistics` | start, end | 管理员；按半开时间区间计数；页面生成周/月边界 |
 
 认证类接口按客户端地址合计限20次/5分钟。演示服务器直接监听本机，不从不可信的 X-Forwarded-For 读取地址。
@@ -95,7 +95,7 @@
 | 方法/路径 | 参数与返回 | 权限/语义 |
 | --- | --- | --- |
 | GET /api/availability | start/end 为带时区时间，type可选；返回当前可预约实例 | 排除非在役、服务窗口外、重叠及未归还逾期；查询不锁库存 |
-| GET /api/state | limit 1～500，默认200；各集合用 `{collection}_offset`；返回pagination元数据 | 所有集合限制传输数量；角色及active使用数据库实时值 |
+| GET /api/state | limit 1～500，默认50；各集合用 `{collection}_offset`；返回pagination元数据 | 所有集合限制传输数量；角色及active使用数据库实时值 |
 | GET /api/roster | id活动；lang=en可选 | Model执行权限、脱敏、导出审计；Controller仅CSV序列化/公式防护 |
 | POST /api/contact | id报名或reservation_id预约、reason 3～200字 | 活动负责人/装备负责人/有效管理员；仅当前有效业务范围，查看留痕 |
 | POST /api/commands/checkin | id、status=checked_in或registered、checkin可选、reason必填 | 本活动有效领队；时间不得早于活动开始或晚于当前；记录前后值 |
@@ -103,3 +103,5 @@
 snapshot中非管辖活动领队收到的关联预约只有id、registration_id、equipment_id、equipment_name、status、risk、start、end；无借用人ID、交接备注、完好状况或实际交接时间。完整记录仅对本人、现管辖领队、有效管理员可见。停用账号保留本人查询/申诉，不保留管理查询。
 
 失败管理HTTP请求用相同request_id写入failure审计，只保存路径及固定错误码，不保存请求体、密码、Cookie或令牌。系统任务使用system角色、任务请求号和具体对象审计。查询不再触发tick，独立线程每15秒推进；预约和借出基于实际时间校验。
+
+GET /api/activity?id=：按对象授权加载活动详情，支持记录跨分页打开活动；草稿/待审仍仅本人领队和有效管理员可见。
