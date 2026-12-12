@@ -68,9 +68,9 @@ class Controller(BaseHTTPRequestHandler):
         user=None
         try:
             path=urlparse(self.path).path
-            if not post and path in ('/','/app.js','/i18n.js','/style.css'):
-                name={'/':'index.html','/app.js':'app.js','/i18n.js':'i18n.js','/style.css':'style.css'}[path]
-                content_type={'/':'text/html; charset=utf-8','/app.js':'text/javascript; charset=utf-8','/i18n.js':'text/javascript; charset=utf-8','/style.css':'text/css; charset=utf-8'}[path]
+            if not post and path in ('/','/app.js','/i18n.js','/theme.js','/style.css'):
+                name={'/':'index.html','/app.js':'app.js','/i18n.js':'i18n.js','/theme.js':'theme.js','/style.css':'style.css'}[path]
+                content_type={'/':'text/html; charset=utf-8','/app.js':'text/javascript; charset=utf-8','/i18n.js':'text/javascript; charset=utf-8','/theme.js':'text/javascript; charset=utf-8','/style.css':'text/css; charset=utf-8'}[path]
                 return self.reply((Path(__file__).resolve().parents[1]/'views'/name).read_bytes(),content_type=content_type)
             data={}
             if post:

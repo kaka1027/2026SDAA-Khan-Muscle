@@ -262,3 +262,96 @@ th,td{border-color:#344031}
 .footer .brand-mark{background:#d9fa55}
 @media(max-width:760px){.topbar{background:#0d120ef5}.coach-orb{background:#d9fa55;color:#11160d;border-color:#d9fa55;box-shadow:0 8px 25px #0009}}
 @media(prefers-reduced-motion:reduce){.card,.topbar,.panel,.picker-menu{scroll-behavior:auto}}
+
+/* Bright mode keeps the electric-lime training accents while lifting every surface. */
+html[data-theme=light]{color-scheme:light;--forest:#263a20;--ink:#192119;--muted:#59665a;--paper:#f6f8f1;--line:#d8dfd2;--accent:#bde83b;background:#f6f8f1;color:#192119}
+html[data-theme=light] body{background:radial-gradient(ellipse at 88% 0%,#dfeac8 0,transparent 38%),#f6f8f1;color:#192119}
+html[data-theme=light] .topbar{background:#f9fbf2eb;border-bottom-color:#82916b42;box-shadow:0 8px 30px #26351b0c}
+html[data-theme=light] .topbar nav button{color:#596653}
+html[data-theme=light] .topbar nav button.active{background:#d9fa55;color:#17200f;box-shadow:0 0 18px #9abf3833}
+html[data-theme=light] .topbar nav button:hover{background:#d9fa5540;color:#17200f}
+html[data-theme=light] .topbar-tools button,html[data-theme=light] .topbar .profile button,html[data-theme=light] .language-toggle{color:#293426}
+html[data-theme=light] .topbar .profile{background:#fff;border-color:#d3ddca;box-shadow:0 4px 18px #29391a0b}
+html[data-theme=light] .topbar .avatar{background:#d9fa55;color:#17200f}
+html[data-theme=light] .topbar .language-toggle,html[data-theme=light] .topbar .message-shortcut{background:#edf3e2;color:#293426;border-color:#d6dfcb}
+html[data-theme=light] .main{color:#192119}
+html[data-theme=light] .workspace-header{border-color:#25371d1b}
+html[data-theme=light] .workspace-header .crumb,html[data-theme=light] .muted,html[data-theme=light] .meta,html[data-theme=light] .small,html[data-theme=light] .live,html[data-theme=light] .eyebrow,html[data-theme=light] .footer{color:#59665a}
+html[data-theme=light] .live:before{color:#64941d}
+html[data-theme=light] h1,html[data-theme=light] h2,html[data-theme=light] h3,html[data-theme=light] strong{color:#172016}
+html[data-theme=light] .accent-text{color:#8ab624}
+html[data-theme=light] .panel,html[data-theme=light] .card,html[data-theme=light] .stat,html[data-theme=light] .auth-content,html[data-theme=light] .coach-guide{background:#fff;border-color:#d8dfd2;color:#192119;box-shadow:0 12px 34px #26351b10}
+html[data-theme=light] .card:hover{border-color:#9dbb54;box-shadow:0 18px 42px #26351b18,0 0 0 1px #d9fa5570}
+html[data-theme=light] .card-art,html[data-theme=light] .equipment-symbol{background:radial-gradient(ellipse at 50% 100%,#dceabf 0,#eef3e7 68%);color:#314527}
+html[data-theme=light] .card-art:before,html[data-theme=light] .card-art.art1:before,html[data-theme=light] .card-art.art2:before{background:#cadbb8}
+html[data-theme=light] .card-art:after,html[data-theme=light] .card-art.art1:after,html[data-theme=light] .card-art.art2:after{background:#8eaa78}
+html[data-theme=light] .art-caption{color:#40583a}
+html[data-theme=light] .card-footer,html[data-theme=light] .row,html[data-theme=light] .session-overview .stats{border-color:#d8dfd2}
+html[data-theme=light] .badge{background:#e6f0d7;color:#355422;border-color:#d4e5b8}
+html[data-theme=light] .badge.warn{background:#fff0d9;color:#78511c;border-color:#f0d4a7}
+html[data-theme=light] .empty{background:#fafcf7;border-color:#cbd8c0;color:#53614f}
+html[data-theme=light] .notice{background:#edf4e3;border-color:#8ba83f;color:#293723}
+html[data-theme=light] .warning{background:#fff2e3;border-color:#c28c47;color:#583c1e}
+html[data-theme=light] button{background:#fff;color:#1e281c;border-color:#cfd8c8}
+html[data-theme=light] button:hover{background:#eff5e7;border-color:#809a55;color:#1b2615}
+html[data-theme=light] .primary,html[data-theme=light] .filters button.selected{background:#d9fa55;border-color:#c2e440;color:#18200f;box-shadow:0 5px 20px #91b53220}
+html[data-theme=light] .primary:hover,html[data-theme=light] .hero-actions .primary:hover{background:#c9f14a;border-color:#b5dd36;color:#17200f}
+html[data-theme=light] .danger,html[data-theme=light] .form-error{color:#b24432}
+html[data-theme=light] a{color:#385a25}
+html[data-theme=light] label{color:#3e4c3a}
+html[data-theme=light] input,html[data-theme=light] textarea,html[data-theme=light] select,html[data-theme=light] .record-controls input{background:#fff;color:#192119;border-color:#cbd6c3;color-scheme:light}
+html[data-theme=light] input::placeholder,html[data-theme=light] textarea::placeholder{color:#73806d}
+html[data-theme=light] input:focus,html[data-theme=light] textarea:focus,html[data-theme=light] select:focus{outline-color:#7c9f38}
+html[data-theme=light] .demo{background:#edf4e4;color:#34442d;border-color:#d2dfc5}
+html[data-theme=light] dialog{background:#fff;color:#192119;border-color:#d3ddca;box-shadow:0 28px 90px #18220e40}
+html[data-theme=light] dialog::backdrop{background:#1b261780;backdrop-filter:blur(6px)}
+html[data-theme=light] .dialog-head button{background:transparent;color:#33452b}
+html[data-theme=light] .dialog-head .language-toggle{background:#edf3e4;color:#293426}
+html[data-theme=light] .check-row{background:#f8faf4;border-color:#d7dfd0}
+html[data-theme=light] .detail-list dt,html[data-theme=light] .stat small,html[data-theme=light] th{color:#59665a}
+html[data-theme=light] th,html[data-theme=light] td{border-color:#d8dfd2}
+html[data-theme=light] #toast{background:#d9fa55;color:#17200f}
+html[data-theme=light] .picker-trigger{background:#fff;border-color:#d1dac9;color:#192119}
+html[data-theme=light] .picker-trigger:hover,html[data-theme=light] .picker-trigger[aria-expanded=true]{background:#f5faed;border-color:#9cbd48;box-shadow:0 0 0 4px #b8d95d2e}
+html[data-theme=light] .picker-chevron{color:#56732d}
+html[data-theme=light] .picker-menu{background:#fffffffa;border-color:#d4ddcd;box-shadow:0 20px 60px #26351b30}
+html[data-theme=light] .picker-option{color:#1c261a}
+html[data-theme=light] .picker-option[aria-selected=true],html[data-theme=light] .picker-option:hover,html[data-theme=light] .picker-option:focus-visible{background:#e7f2d4;color:#203419}
+html[data-theme=light] .coach-welcome{background:radial-gradient(ellipse at 15% 70%,#d9e8bb,transparent 65%),#eff4e8;border-color:#d8e2cc}
+html[data-theme=light] .coach-bubble{background:#ffffffec;border-color:#e2e9dc;color:#172016}
+html[data-theme=light] .coach-bubble:before{background:#fff}
+html[data-theme=light] .coach-bubble h2,html[data-theme=light] .coach-explanation strong{color:#263322}
+html[data-theme=light] .coach-bubble p,html[data-theme=light] .coach-explanation p{color:#55644e}
+html[data-theme=light] .coach-name,html[data-theme=light] .coach-identity{color:#5d7049}
+html[data-theme=light] .coach-explanation{background:#edf4e2;border-color:#dae5ce}
+html[data-theme=light] .coach-mini{background:#d9fa55;color:#17200f}
+html[data-theme=light] .flow-tab{border-color:#d5dfca;color:#66715f}
+html[data-theme=light] .flow-tab.selected{color:#192119}
+html[data-theme=light] .flow-tab.selected .step-number,html[data-theme=light] .step-arrow{color:#688c31}
+html[data-theme=light] .flow-tab.selected strong{color:#192119}
+html[data-theme=light] .flow-tab.selected small{color:#5b6954}
+html[data-theme=light] .flow-stage{background:linear-gradient(145deg,#eaf2dd,#f5f8ee);border-color:#d3dfc4;color:#263321}
+html[data-theme=light] .flow-stage>p,html[data-theme=light] .flow-intro>p,html[data-theme=light] .flow-tab small,html[data-theme=light] .closing-section p{color:#586652}
+html[data-theme=light] .guide-preview li{border-color:#d3dfc8;color:#34432f}
+html[data-theme=light] .guide-preview b{color:#668b2d}
+html[data-theme=light] .stage-meta,html[data-theme=light] .stage-gear{color:#506e32}
+html[data-theme=light] .flow-stage h3{color:#1d291a}
+html[data-theme=light] .auth-story{background:#101512;color:#f1f7e8}
+html[data-theme=light] .auth-story p{color:#bfccb4}
+html[data-theme=light] .auth-story .brand-mark{background:#d9fa55;color:#101512}
+html[data-theme=light] .auth-content{box-shadow:none;background:transparent}
+html[data-theme=light] .session-overview .stat{box-shadow:none;color:#f0f6e8}
+html[data-theme=light] .coach-orb{background:#d9fa55;color:#17200f;border-color:#c6e647}
+.theme-toggle{display:grid;place-items:center;width:40px;height:40px;min-width:40px;padding:9px;border-radius:50%;background:#25311f;color:#d9fa55;border:1px solid #52673b}
+.theme-toggle svg{width:19px;height:19px}
+.auth-tabs .theme-toggle,.dialog-head .theme-toggle{order:1;margin-left:auto}
+.dialog-head .theme-toggle{margin-left:0;margin-right:10px}
+html[data-theme=light] .theme-toggle{background:#eff4e7;color:#334826;border-color:#d5dfca}
+html[data-theme=light] .auth-tabs .theme-toggle,html[data-theme=light] .dialog-head .theme-toggle{background:#eff4e7}
+html[data-theme=light] .flow-hero h2,html[data-theme=light] .auth-story h1,html[data-theme=light] .auth-story .brand{color:#f1f7e8}
+html[data-theme=light] .flow-hero .accent-text{color:#d9fa55}
+html[data-theme=light] .flow-hero h1,html[data-theme=light] .flow-hero .eyebrow{color:#aebfa4}
+html[data-theme=light] .hero-actions .ghost{background:transparent;border-color:#ffffff40;color:#e9f2df}
+html[data-theme=light] .closing-section .hero-actions .ghost{border-color:#bdcbb1;color:#25351e}
+html[data-theme=light] .session-overview .stat{color:#192119}
+@media(max-width:760px){.theme-toggle{width:36px;height:36px;min-width:36px;padding:8px}.topbar-tools{gap:5px}}

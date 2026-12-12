@@ -694,6 +694,7 @@ TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature 
       toggle.textContent = language === 'en' ? '中文' : 'EN';
       toggle.setAttribute('aria-label',language === 'en' ? 'Switch to Chinese' : '切换为英文');
     }
+    window.Theme?.mount();
     observer.observe(document.body,{childList:true,subtree:true,characterData:true});
   }
   const observer = new MutationObserver(records=>{
