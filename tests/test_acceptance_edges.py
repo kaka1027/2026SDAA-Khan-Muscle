@@ -41,6 +41,19 @@ class AcceptanceEdges(unittest.TestCase):
         self.assertEqual(record['message_params'],'{"id": "42"}')
         self.assertEqual(record['read'],0)
 
+    def test_momentum_metrics_are_accurate_beyond_first_page(self):
+        with self.database.transaction() as db:
+            for i in range(60):
+                activity=db.execute("INSERT INTO activities(owner_id,title,start,end,deadline,status,capacity,created,first_published) VALUES(2,?,?,?,?, 'published',10,?,?)",(f'Extra {i}',self.activity['start'],self.activity['end'],self.activity['deadline'],stamp(),stamp())).lastrowid
+                equipment=db.execute("INSERT INTO equipment(owner_id,asset,name,type,place,available_from,available_to,status) VALUES(2,?,?, 'test','test',?,?,'active')",(f'EXTRA-{i}',f'Extra {i}',self.activity['start'],self.activity['end'])).lastrowid
+                db.execute("INSERT INTO registrations(user_id,activity_id,status,created) VALUES(3,?,'registered',?)",(activity,stamp()))
+                db.execute("INSERT INTO reservations(user_id,equipment_id,start,end,status,created) VALUES(3,?,?,?,'reserved',?)",(equipment,self.activity['start'],self.activity['end'],stamp()))
+        snapshot=self.model.snapshot(self.user)
+        self.assertEqual(len(snapshot['registrations']),50)
+        self.assertEqual(len(snapshot['reservations']),50)
+        self.assertEqual(snapshot['momentum']['active_registrations'],60)
+        self.assertEqual(snapshot['momentum']['pickup_reservations'],60)
+
     def test_activity_cancel_preserves_independent_and_borrowed(self):
         reg=self.cmd('register',{'id':1})['id']
         ids=self.reserve((1,2),registration_id=reg)['ids']

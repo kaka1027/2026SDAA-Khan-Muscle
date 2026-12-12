@@ -5,6 +5,14 @@ const I18n = (() => {
   try { language = localStorage.getItem('trail-language') === 'en' ? 'en' : 'zh-CN'; } catch {}
   const catalog = new Map();
   const pairs = `
+浏览正在招募的活动|Browse open activities
+探索在役共享装备|Explore equipment in service
+查看我的有效报名|View my active registrations
+查看我的待取用装备|View my upcoming pickups
+找一场活动|Find an activity
+看看有什么|Explore the gear
+打开我的行程|Open my plans
+查看预约|View bookings
 检查所选器械可用性|Check selected equipment availability
 所选器械当前可预约；提交时仍会重新校验。|The selected equipment is available now. Availability is checked again on submission.
 所选器械有冲突或不在服务时段，请调整时间或更换器械。|Some selected equipment is unavailable. Change the times or equipment.

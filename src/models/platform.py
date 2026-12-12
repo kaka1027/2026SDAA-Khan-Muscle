@@ -270,6 +270,12 @@ class Platform:
                     visible.append({k:r[k] for k in ('id','registration_id','equipment_id','equipment_name','status','risk','start','end')})
             reservations=visible
             result = {'user': {k:user[k] for k in ('id','name','account','role','active')}, 'activities': activities, 'equipment': equipment, 'registrations': registrations, 'reservations': reservations}
+            result['momentum']={
+                'open_activities':db.execute("SELECT COUNT(*) FROM activities WHERE status='published' AND start>?",(stamp(),)).fetchone()[0],
+                'active_equipment':db.execute("SELECT COUNT(*) FROM equipment WHERE status='active'").fetchone()[0],
+                'active_registrations':db.execute("SELECT COUNT(*) FROM registrations WHERE user_id=? AND status IN ('registered','checked_in')",(uid,)).fetchone()[0],
+                'pickup_reservations':db.execute("SELECT COUNT(*) FROM reservations WHERE user_id=? AND status='reserved'",(uid,)).fetchone()[0]
+            }
             result_totals={'activities':activity_total,'equipment':equipment_total,'registrations':registration_total,'reservations':reservation_total}
             for table in ('violations','appeals','notifications','restrictions'):
                 where='' if admin and table!='notifications' else ' WHERE user_id=?'
