@@ -5,6 +5,36 @@ const I18n = (() => {
   try { language = localStorage.getItem('trail-language') === 'en' ? 'en' : 'zh-CN'; } catch {}
   const catalog = new Map();
   const pairs = `
+欢迎加入 K’s Muscle！这些带“教学演示”的行程与消息展示完整借还流程，均为虚构数据。|Welcome to K’s Muscle! Demo records illustrate the full booking and return process. All are fictional.
+教学演示：核心稳定课程已完成，弹力带已验收归还。|Demo: core stability session completed; resistance band inspected and returned.
+教学演示：周末循环训练已取消，未借出的关联器材预约同步取消。|Demo: weekend circuit cancelled; linked equipment awaiting pickup has also been cancelled.
+教学演示：申诉已支持。核实按时归还，相关违规已撤销，不计入有效违规。|Demo: appeal upheld. On-time return verified; the revoked violation no longer counts against your standing.
+
+
+加入 K’s Muscle|Join K’s Muscle
+K's Muscle · 让每一份力量被共享|K's Muscle · Strength is better shared
+借到好器材，|Gear up.
+练出你的|Build your
+下一步。|next chapter.
+共享健身器材 · 预约运动活动 · 一起变强|Share equipment · Join activities · Get stronger together
+你的力量，从这里开始|Your strength starts here
+借用合适的器材，加入运动计划，让每一次训练更有动力。|Find your gear, join an activity and bring fresh energy to every session.
+器材共享。|Share the gear.
+力量，不设限。|Own your strength.
+不必拥有所有器材，也能开始认真训练。按时预约、线下取用，和伙伴一起把热爱练成日常。|You don’t need to own it all to give it your all. Reserve your gear, pick it up in person and build a stronger routine together.
+探索健身器材|Explore fitness gear
+选好器材，开始你的训练|Find your gear. Start your session.
+一起动起来|Move together
+找到你的节奏，也找到你的伙伴|Find your rhythm. Find your people.
+今天，也要比昨天更强一点|A little stronger, every day
+健身器材|Fitness equipment
+好器材，值得一起用。|Good gear is meant to be shared.
+每一份努力，都在积累力量。|Every effort builds strength.
+器材就位，你来开练|The gear is ready. Are you?
+查看全部器材|View all equipment
+按件预约 · 线下交接|Book by item · Pick up in person
+预约器材 →|Reserve gear →
+
 山野同行|Trail Together
 普通用户|Member
 活动领队|Activity leader
@@ -386,6 +416,7 @@ TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature 
 用户取消|Cancelled by user
 `;
   for (const line of pairs.trim().split('\n')) {
+    if (!line.trim()) continue;
     const [zh, en] = line.split('|');
     catalog.set(zh, en);
   }
@@ -393,6 +424,27 @@ TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature 
   const attrs = new WeakMap();
   // Curated translations for bundled demo content. Never rewrite database values.
   const contentCatalog = new Map([
+    ['力量入门 · 全身基础训练','Strength basics · Full-body session'],
+    ['核心稳定 · 周中训练课','Core stability · Midweek session'],
+    ['周末循环训练 · 已取消示例','Weekend circuit · Cancellation example'],
+    ['教学演示：领队指导热身、分组训练与拉伸放松。','Demo: leader-guided warm-up, group training and cool-down stretches.'],
+    ['热身区 → 力量训练区 → 拉伸区','Warm-up area → Strength zone → Stretching area'],
+    ['校园运动中心 · 综合训练区','Campus Sports Centre · Training zone'],
+    ['校园运动中心 · 器材借还处','Campus Sports Centre · Equipment desk'],
+    ['请按自身能力选择重量，先热身；不适时立即停止并联系领队。','Warm up and choose weights appropriate to your ability. Stop and contact the leader if you feel unwell.'],
+    ['可调节哑铃 · 2–10 kg','Adjustable dumbbell · 2–10 kg'],
+    ['防滑训练垫','Non-slip exercise mat'],['力量训练弹力带','Strength resistance band'],
+    ['哑铃','Dumbbell'],['训练垫','Exercise mat'],['弹力带','Resistance band'],
+    ['教学演示：使用前检查，使用后清洁并由领队验收。','Demo: inspect before use, clean after use and return for leader inspection.'],
+    ['教学演示：请携带预约记录到器材借还处取用。','Demo: bring your booking record to the equipment desk for pickup.'],
+    ['教学演示：关联训练课程预约。','Demo: equipment booked for the linked training session.'],
+    ['教学演示：已清洁，完好归还。','Demo: cleaned and returned in good condition.'],
+    ['教学演示：活动取消，关联器材预约同步释放。','Demo: activity cancelled and linked equipment released.'],
+    ['教学演示：迟还30分钟，实物完好。','Demo: returned 30 minutes late, in good condition.'],
+    ['教学演示：已按时归还，原交接时间录入有误。','Demo: returned on time; the original handover time was entered incorrectly.'],
+    ['教学演示：应还后30分钟归还，交接记录已核实。','Demo: returned 30 minutes late, verified against handover records.'],
+    ['教学演示：系统原归还时间录入错误，申诉后撤销。','Demo: incorrect recorded return time; violation revoked following appeal.'],
+    ['教学演示：核对签收记录确认按时归还，撤销本次违规。','Demo: receipt confirms an on-time return. This violation has been revoked.'],
     ['一起走进山野 · 白云山轻徒步','Into the hills · Baiyun Mountain hike'],
     ['湖畔晨行 · 发现城市另一面','Lakeside morning walk · A different side of the city'],
     ['山脊上的风 · 周末进阶计划','Ridge breeze · Weekend challenge'],
@@ -474,7 +526,7 @@ TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature 
       for (const [name, value] of Object.entries(attrs.get(element))) element.setAttribute(name,t(value));
     }
     document.documentElement.lang = language;
-    document.title = language === 'en' ? 'Trail Together · Outdoor Activities & Equipment' : '山野同行 · 户外活动与共享装备';
+    document.title = language === 'en' ? "K's Muscle · Fitness Equipment & Activities" : "K's Muscle · 健身器材借用与运动活动";
     for (const toggle of document.querySelectorAll('[data-language]')) {
       toggle.textContent = language === 'en' ? '中文' : 'EN';
       toggle.setAttribute('aria-label',language === 'en' ? 'Switch to Chinese' : '切换为英文');

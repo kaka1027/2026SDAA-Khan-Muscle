@@ -49,3 +49,33 @@ html[lang=en] .hero h2{letter-spacing:0}
 .card-body>.badge{margin-bottom:2px}
 .row strong>.badge{margin-inline-start:8px;vertical-align:middle}
 @media(max-width:760px){.card-body{padding:22px}.card h3{margin:18px 0 16px}}
+
+/* K's Muscle: strength-club identity with a clear equipment-first entry point. */
+:root{--forest:#24272d;--ink:#24272d;--muted:#7c7f83;--paper:#f5f5f3;--line:#e5e5e0;--accent:#d9fa55}
+.brand,html[lang=en] .brand{font-family:Arial,"Microsoft YaHei",sans-serif;font-size:22px;letter-spacing:-1px;font-weight:900;white-space:nowrap;gap:9px}
+.brand small{font-size:8px;letter-spacing:1.6px;color:#858887;margin-top:6px}
+.brand-mark{width:40px;height:43px;padding:3px;background:#24272d;color:var(--accent);border-radius:11px;flex-shrink:0;display:grid;place-items:center}
+.brand-mark svg{width:38px;height:38px}
+aside{padding-left:17px;padding-right:17px}.nav-label{letter-spacing:1.4px}
+nav button.active{background:#edf3d7;color:#24272d}nav button:hover{background:#f2f4e9}
+.primary{background:#26292e;border-color:#26292e}.primary:hover{background:#40452d}
+.hero{background:#202329;min-height:340px;border-radius:22px;isolation:isolate}
+.hero-copy{padding:38px 40px;width:61%}.hero h2{font-size:44px;line-height:1.3;letter-spacing:-1px;font-weight:900}.hero p{color:#bec2c1;max-width:400px;margin-top:18px}.hero .eyebrow{letter-spacing:2px;color:var(--accent)}
+.hero button{padding:13px 21px;border-radius:10px;color:#202329;background:var(--accent)}.hero button:hover{background:#e5ff8c}
+.strength-art{position:absolute;right:0;top:0;width:42%;height:100%;color:var(--accent);overflow:hidden;background:linear-gradient(135deg,transparent,#33382a66)}
+.strength-art>svg{position:absolute;width:95%;height:90%;right:3%;top:2%;transform:rotate(-9deg);filter:drop-shadow(12px 20px 0 #0002)}
+.orbit{position:absolute;width:270px;height:270px;right:10%;top:20px;border:1px solid #d9fa5530;border-radius:50%}.orbit:after{content:'';position:absolute;inset:24px;border:1px dashed #d9fa5520;border-radius:50%}
+.strength-number{position:absolute;top:20px;right:25px;font-size:9px;letter-spacing:2px;color:#c3c8b4}
+.strength-caption{position:absolute;right:25px;bottom:20px;font:900 19px/1.15 Arial,sans-serif;letter-spacing:-.4px;text-align:right;color:#f2f5e8}
+.stats{gap:14px}.stat{border-radius:14px}.stat b{font-family:Arial,sans-serif;font-size:32px;font-weight:800}.stat:first-child{border-top:3px solid #b9d736}
+.badge{color:#535e26;background:#f0f4df}.avatar{background:#eaf1ce;color:#343c21}.live:before{color:#a0b93a}.notice{background:#f2f4e9;border-color:#bfce7b}
+.gear-preview{margin:34px 0 40px}.gear-preview .section-heading{align-items:center}.gear-preview h2{font-size:23px;letter-spacing:-.5px}
+.equipment-symbol{height:180px;background:radial-gradient(ellipse at 50% 90%,#d9ddd0,transparent 65%),#f0f1eb;position:relative;color:#414839;letter-spacing:normal}
+.equipment-symbol svg{width:75%;height:155px;transition:transform 400ms var(--motion-ease)}.card:hover .equipment-symbol svg{transform:rotate(-3deg) scale(1.035)}
+.asset-tag{position:absolute;left:18px;top:16px;font-size:10px;letter-spacing:1px;color:#858b7b}.gear-card .card-body{padding:22px}.gear-card h3{font-size:17px}
+.card-art{height:120px;background:#ebeee4!important}.card-art:before{background:#d5ddbf}.card-art:after{background:#9ca97d}.art-caption{color:#65704d}
+.auth-story{background:#202329;isolation:isolate}.auth-story:after{content:'💪';position:absolute;right:-35px;bottom:-50px;font-size:270px;opacity:.12;transform:rotate(-16deg);z-index:-1}.auth-story .brand{color:white;font-size:30px}.auth-story .brand-mark{background:var(--accent);color:#24272d;width:53px;height:53px}.auth-story .brand-mark svg{width:48px;height:48px}.auth-story h1{font-size:52px;line-height:1.3;letter-spacing:-2px}.auth-story p{color:#bfc5b6}.demo{background:#f0f3e5}
+input:focus,textarea:focus,select:focus{outline-color:#b7ca6b}.empty{background:#f1f2eb38;border-color:#b7c0a347}
+@media(max-width:1100px) and (min-width:761px){.brand,html[lang=en] .brand{font-size:18px}.brand-mark{width:32px;height:36px}.brand-mark svg{width:31px;height:31px}.brand small{font-size:6px}.hero-copy{width:65%;padding:32px}.hero h2{font-size:36px}.strength-art{width:40%}}
+@media(max-width:760px){.brand,html[lang=en] .brand{font-size:21px}.brand small{font-size:7px}.brand-mark{width:36px;height:38px}.brand-mark svg{width:34px;height:34px}.hero{min-height:380px}.hero-copy{width:100%;padding:28px;z-index:2}.hero h2,html[lang=en] .hero h2{font-size:34px;max-width:100%;line-height:1.25}.hero p{max-width:75%;font-size:12px}.hero button{margin-top:16px}.strength-art{width:51%;top:auto;bottom:0;height:58%;opacity:.48;z-index:0}.strength-number,.strength-caption{display:none}.orbit{width:175px;height:175px;right:-20px}.strength-art>svg{width:110%;right:-18%;height:100%;top:10%}.gear-preview .section-heading{gap:12px}.gear-preview h2{font-size:20px}.gear-preview .section-heading button{font-size:11px;padding:9px;white-space:nowrap}.equipment-symbol{height:160px}.auth-story{min-height:340px}.auth-story h1{font-size:38px;margin-top:30px}.auth-story:after{font-size:200px}.auth-story .brand{font-size:25px}}
+@media(prefers-reduced-motion:reduce){.card:hover .equipment-symbol svg{transform:none}}
