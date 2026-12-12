@@ -98,7 +98,10 @@ class Controller(BaseHTTPRequestHandler):
                 return self.reply({'data':{'message':'已退出'},'request_id':request},cookie='session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0')
             model.tick()
             query={k:v[0] for k,v in parse_qs(urlparse(self.path).query).items()}
-            if not post and path=='/api/state': result=model.snapshot(user)
+            if post and path=='/api/coach':
+                from models.coach import recommend
+                result=recommend(model,user,data)
+            elif not post and path=='/api/state': result=model.snapshot(user)
             elif not post and path=='/api/audit': result=model.audits(user,query)
             elif not post and path=='/api/statistics': result=model.statistics(user,query.get('start'),query.get('end'))
             elif not post and path=='/api/roster':

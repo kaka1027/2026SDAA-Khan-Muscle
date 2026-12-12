@@ -51,6 +51,7 @@ html[lang=en] .hero h2{letter-spacing:0}
 @media(max-width:760px){.card-body{padding:22px}.card h3{margin:18px 0 16px}}
 
 /* K's Muscle: strength-club identity with a clear equipment-first entry point. */
+.coach-guide{padding:18px 0;border-bottom:1px solid var(--line)}.coach-guide:last-child{border:0}.coach-guide ol{padding-left:22px;line-height:1.9}.coach-guide li{padding:5px 0}.coach-guide .panel-head{flex-wrap:wrap}
 :root{--forest:#24272d;--ink:#24272d;--muted:#7c7f83;--paper:#f5f5f3;--line:#e5e5e0;--accent:#d9fa55}
 .brand,html[lang=en] .brand{font-family:Arial,"Microsoft YaHei",sans-serif;font-size:22px;letter-spacing:-1px;font-weight:900;white-space:nowrap;gap:9px}
 .brand small{font-size:8px;letter-spacing:1.6px;color:#858887;margin-top:6px}

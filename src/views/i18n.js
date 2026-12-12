@@ -5,6 +5,30 @@ const I18n = (() => {
   try { language = localStorage.getItem('trail-language') === 'en' ? 'en' : 'zh-CN'; } catch {}
   const catalog = new Map();
   const pairs = `
+运动助手|Fitness coach
+训练时间须为15–120分钟|Session duration must be 15–120 minutes.
+请选择有效训练目标和经验|Choose a valid training goal and experience level.
+今天，怎么练？|What shall we train today?
+选择目标和经验，获取活动、器材与使用指南。|Choose your goal and experience for activity recommendations and equipment guidance.
+本地推荐助手：使用精选训练知识与系统实际库存，无需 API Key。|Local coach: curated exercise guidance and real inventory, with no API key required.
+训练目标|Training goal
+基础力量|Basic strength
+户外有氧|Outdoor cardio
+灵活与核心|Mobility & core
+运动经验|Experience
+刚刚开始|Just starting
+规律运动|Regular exercise
+可用时间（分钟）|Available time (minutes)
+生成我的建议|Get my recommendations
+选好目标，开始你的第一份运动计划。|Choose your goal to build your first exercise plan.
+你的训练安排|Your session plan
+热身|Warm-up
+训练|Training
+放松|Cool-down
+推荐器材与使用指南|Recommended equipment & how to use it
+可以参加的活动|Activities you can join
+当前没有匹配的在役器材，可先进行轻松步行和徒手热身。|No matching equipment is in service. Consider gentle walking and an unloaded warm-up.
+当前没有符合条件的开放活动，请稍后查看。|No matching activities are currently open. Check again later.
 欢迎加入 K’s Muscle！这些带“教学演示”的行程与消息展示完整借还流程，均为虚构数据。|Welcome to K’s Muscle! Demo records illustrate the full booking and return process. All are fictional.
 教学演示：核心稳定课程已完成，弹力带已验收归还。|Demo: core stability session completed; resistance band inspected and returned.
 教学演示：周末循环训练已取消，未借出的关联器材预约同步取消。|Demo: weekend circuit cancelled; linked equipment awaiting pickup has also been cancelled.

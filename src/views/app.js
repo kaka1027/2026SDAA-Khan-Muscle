@@ -109,16 +109,23 @@ function requireReset(result) {
   dialog('重置密码',`<p class="notice">本机教学验证通道，不代表已发送邮件或短信。</p>${field('password','新密码（10–128位）','password')}`,data=>api('reset',{...data,token:result.reset_token}));
 }
 function render() {
-  const nav=[['activities','⌁','发现活动'],['equipment','♧','健身器材'],['records','▤','我的行程'],['messages','◇','消息与信用']];
+  const nav=[['activities','⌁','发现活动'],['equipment','♧','健身器材'],['coach','✦','运动助手'],['records','▤','我的行程'],['messages','◇','消息与信用']];
   if(state.user.role==='leader')nav.push(['leader','⚑','领队工作台']);
   if(state.user.role==='admin')nav.push(['admin','▦','管理控制台'],['audit','≡','审计与统计']);
   app.innerHTML=`<div class="shell"><aside>${brand()}<div class="nav-label">TRAIN / SHARE / REPEAT</div><nav>${nav.map(([id,icon,name])=>`<button data-page="${id}" class="${page===id?'active':''}"><span class="icon">${icon}</span>${name}</button>`).join('')}</nav><div class="aside-note">好器材，值得一起用。<br>每一份努力，都在积累力量。<br><br>时间统一显示为北京时间 UTC+8</div><div class="profile"><span class="avatar">${text(state.user.name[0])}</span><div>${userText(state.user.name)}<small>${label(state.user.role)}</small></div><button data-action="logout" title="退出">↗</button></div></aside><main class="main"><header><span class="crumb">K's Muscle &nbsp; / &nbsp; ${nav.find(n=>n[0]===page)?.[2]||''}</span><div class="right"><span class="live">今天，也要比昨天更强一点</span><button data-page="messages">◇ &nbsp; ${state.notifications.filter(n=>!n.read).length}</button></div></header><div id="content"></div><footer class="footer"><span>K's Muscle · 让每一份力量被共享</span><span>线下交接 · 线上协同</span></footer></main></div>`;
-  const renderers={activities:activitiesView,equipment:equipmentView,records:recordsView,messages:messagesView,leader:leaderView,admin:adminView,audit:auditView};
+  const renderers={activities:activitiesView,equipment:equipmentView,coach:coachView,records:recordsView,messages:messagesView,leader:leaderView,admin:adminView,audit:auditView};
   document.querySelector('#content').innerHTML=(renderers[page]||activitiesView)();
   const searchInput=document.querySelector('#search');
   if(searchInput)searchInput.oninput=event=>{search=event.target.value;const pos=event.target.selectionStart;render();const input=document.querySelector('#search');input.focus();input.setSelectionRange(pos,pos);};
 }
 function heading(english,title,subtitle,extra=''){return `<div class="page-title"><div><div class="eyebrow">${english}</div><h1>${title}</h1><p class="muted">${subtitle}</p></div>${extra}</div>`;}
+let coachResult=null;
+function coachView(){
+  return heading('YOUR LOCAL FITNESS COACH','今天，怎么练？','选择目标和经验，获取活动、器材与使用指南。')+`<div class="notice">本地推荐助手：使用精选训练知识与系统实际库存，无需 API Key。</div><section class="panel"><div class="form-grid">${select('coach_goal','训练目标',[['strength','基础力量'],['cardio','户外有氧'],['mobility','灵活与核心']])}${select('coach_level','运动经验',[['beginner','刚刚开始'],['regular','规律运动']])}${field('coach_minutes','可用时间（分钟）','number',30)}</div>${button('coach_recommend','','生成我的建议','primary')}</section><div id="coach-result">${coachResult?coachResultView(coachResult):empty('选好目标，开始你的第一份运动计划。')}</div>`;
+}
+function coachResultView(result){
+  return `<section class="panel"><h2>你的训练安排</h2><p class="muted">${text(result.summary)}</p><p>${text(result.focus)}</p><div class="stats">${Object.entries(result.plan).map(([key,value])=>`<div class="stat"><small>${{warmup:'热身',training:'训练',cooldown:'放松'}[key]}</small><p>${text(value)}</p></div>`).join('')}</div><p class="notice warning">${text(result.safety)}</p></section><section class="panel"><h2>推荐器材与使用指南</h2>${result.equipment.map(e=>`<div class="coach-guide"><div class="panel-head"><h3>${userText(e.name)}</h3>${button('reserve',e.id,'预约器材 →')}</div><p class="meta">${text(e.asset)} · ${text(e.title)}</p><p>${text(e.preparation)}</p><ol>${e.steps.map(step=>`<li>${text(step)}</li>`).join('')}</ol><p class="notice">${text(e.caution)}</p></div>`).join('')||empty('当前没有匹配的在役器材，可先进行轻松步行和徒手热身。')}</section><section class="panel"><h2>可以参加的活动</h2>${result.activities.map(a=>`<div class="row"><div><strong>${userText(a.title)}</strong><span>${text(a.difficulty)}</span> · ${date(a.start)}</div>${button('activity',a.id,'活动详情')}</div>`).join('')||empty('当前没有符合条件的开放活动，请稍后查看。')}</section>`;
+}
 function activityCard(a,index){
   return `<article class="card"><div class="card-art art${index%3}"><span class="art-caption">EXPLORE THE OUTDOORS / 0${index+1}</span></div><div class="card-body"><div>${badge(a.status)} &nbsp; <span class="small muted"><span>${text(a.difficulty)}</span> · ${userText(a.owner_name)}</span></div><h3>${userText(a.title)}</h3><div class="meta">◷ &nbsp; ${date(a.start)} — ${date(a.end)}<br>⌖ &nbsp; ${userText(a.place)}</div><div class="card-footer"><small>${a.enrolled} / ${a.capacity} 人已报名</small>${button('activity',a.id,'查看活动 →')}</div></div></article>`;
 }
@@ -180,6 +187,14 @@ function roster(id){
   dialog('参与名单 · '+a.title,`<a href="/api/roster?id=${id}" download="roster-${id}.csv">导出脱敏名单 CSV ↗</a>${rows.map(r=>`<div class="row"><div><strong>${userText(r.user_name)} ${badge(r.status)}</strong><span class="meta">报名 #${r.id}</span></div><div class="actions">${r.status==='registered'?button('checkin',r.id,'登记签到')+button('cancel_registration',r.id,'例外取消'):''}${r.status==='checked_in'?button('checkin',r.id,'更正签到')+button('complete_registration',r.id,'确认完成'):''}${r.status==='registered'&&a.status==='ended'?button('report_absence',r.id,'提交缺席证据'):''}</div></div>`).join('')||empty('暂无报名')}<h3>关联装备准备情况</h3>${reservations.map(r=>`<p class="small">${userText(r.user_name)} · ${userText(r.equipment_name)} · ${label(r.status)} ${text(r.risk||'')}</p>`).join('')||'<p class="muted">暂无关联装备预约</p>'}`,null);
 }
 async function handle(action,id){
+  if(action==='coach_recommend'){
+    const container=document.querySelector('#coach-result');
+    try{
+      coachResult=await api('coach',{goal:document.querySelector('[name=coach_goal]').value,level:document.querySelector('[name=coach_level]').value,minutes:Number(document.querySelector('[name=coach_minutes]').value),language:I18n.language});
+      container.innerHTML=coachResultView(coachResult);
+    }catch(error){toast(error.message);}
+    return;
+  }
   if(action==='logout'){await api('logout',{});state=null;page='activities';filter='全部';search='';renderAuth();return;}
   if(action==='activity')return showActivity(id);
   if(action==='new_activity'||action==='edit_activity'||action==='copy_activity')return editActivity(id,action==='copy_activity');
@@ -218,6 +233,7 @@ async function handle(action,id){
 }
 document.addEventListener('click',async event=>{
   const target=event.target.closest('button') || event.target.closest('.card')?.querySelector('[data-action]');if(!target || target.disabled)return;
+  if(target.hasAttribute('data-language') && page==='coach' && coachResult){await handle('coach_recommend');return;}
   if(target.dataset.auth){authMode=target.dataset.auth;renderAuth();return;}
   if(target.dataset.demo){document.querySelector('[name=account]').value=target.dataset.demo+'@example.test';const password=document.querySelector('[name=password]');if(password)password.value='TrailDemo2026!';return;}
   if(target.dataset.page){if(page===target.dataset.page)return;await transitionContent(()=>{page=target.dataset.page;filter='全部';search='';render();});return;}
