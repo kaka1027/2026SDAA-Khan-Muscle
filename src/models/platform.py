@@ -10,6 +10,7 @@ import re
 import secrets
 import threading
 from datetime import datetime, timedelta, timezone
+from models.messages import payload
 
 
 def now():
@@ -74,7 +75,8 @@ class Platform:
 
     def notify(self, db, user_id, message):
         # Queue transactionally; delivery failures must never undo business state.
-        db.execute('INSERT INTO notification_outbox(user_id,message,created) VALUES(?,?,?)', (user_id, message, stamp()))
+        key,params=payload(message)
+        db.execute('INSERT INTO notification_outbox(user_id,message,created,message_key,message_params) VALUES(?,?,?,?,?)', (user_id, message, stamp(),key,json.dumps(params,ensure_ascii=False)))
 
     def deliver_notifications(self):
         with self.database.transaction() as db:
@@ -83,8 +85,9 @@ class Platform:
                 db.execute('UPDATE notification_outbox SET delivered=1 WHERE id=?', (n['id'],))
 
     def deliver_notification(self, db, notification):
-        db.execute('INSERT OR IGNORE INTO notifications(user_id,message,created,outbox_id) VALUES(?,?,?,?)',
-                   (notification['user_id'],notification['message'],notification['created'],notification['id']))
+        key,params=payload(notification['message'])
+        db.execute('INSERT OR IGNORE INTO notifications(user_id,message,created,outbox_id,message_key,message_params) VALUES(?,?,?,?,?,?)',
+                   (notification['user_id'],notification['message'],notification['created'],notification['id'],notification['message_key'] or key,notification['message_params'] or json.dumps(params,ensure_ascii=False)))
 
     def eligible(self, db, user):
         require(user['active'], '账号已停用', 'FORBIDDEN', 403)
@@ -155,7 +158,8 @@ class Platform:
             system={'id':0,'role':'system'}
             request='scheduler-'+secrets.token_hex(8)
             for a in db.execute("SELECT id,status FROM activities WHERE (status='published' AND start<=?) OR (status='running' AND end<=?)",(t,t)).fetchall():
-                self.audit(db,system,'activity_clock','activities',a['id'],json.dumps({'before':a['status'],'after':'running' if a['status']=='published' else 'ended'}),request)
+                final='ended' if db.execute('SELECT end FROM activities WHERE id=?',(a['id'],)).fetchone()[0]<=t else 'running'
+                self.audit(db,system,'activity_clock','activities',a['id'],json.dumps({'before':a['status'],'after':final}),request)
             db.execute("UPDATE activities SET status='running' WHERE status='published' AND start<=?", (t,))
             db.execute("UPDATE activities SET status='ended' WHERE status='running' AND end<=?", (t,))
             for r in db.execute("SELECT * FROM reservations WHERE status='reserved'").fetchall():

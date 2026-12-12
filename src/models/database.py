@@ -1,7 +1,9 @@
 """SQLite persistence. Every command runs in an immediate transaction."""
 import sqlite3
+import json
 from contextlib import closing, contextmanager
 from pathlib import Path
+from models.messages import payload
 
 SCHEMA = """
 PRAGMA foreign_keys=ON;
@@ -36,7 +38,16 @@ class Database:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         with closing(self.connect()) as db:
             db.executescript(SCHEMA)
+            for table in ('notification_outbox','notifications'):
+                columns={r['name'] for r in db.execute(f'PRAGMA table_info({table})')}
+                if 'message_key' not in columns:db.execute(f'ALTER TABLE {table} ADD COLUMN message_key TEXT')
+                if 'message_params' not in columns:db.execute(f'ALTER TABLE {table} ADD COLUMN message_params TEXT')
+                for record in db.execute(f'SELECT id,message FROM {table} WHERE message_key IS NULL').fetchall():
+                    key,params=payload(record['message'])
+                    db.execute(f'UPDATE {table} SET message_key=?,message_params=? WHERE id=?',(key,json.dumps(params,ensure_ascii=False),record['id']))
+            db.commit()
             db.execute('PRAGMA journal_mode=WAL')
+            db.commit()
 
     def connect(self):
         db = sqlite3.connect(self.path, timeout=20)

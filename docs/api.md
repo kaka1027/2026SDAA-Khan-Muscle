@@ -105,3 +105,5 @@ snapshot中非管辖活动领队收到的关联预约只有id、registration_id�
 失败管理HTTP请求用相同request_id写入failure审计，只保存路径及固定错误码，不保存请求体、密码、Cookie或令牌。系统任务使用system角色、任务请求号和具体对象审计。查询不再触发tick，独立线程每15秒推进；预约和借出基于实际时间校验。
 
 GET /api/activity?id=：按对象授权加载活动详情，支持记录跨分页打开活动；草稿/待审仍仅本人领队和有效管理员可见。
+
+通知保留message兼容文本，并新增message_key与message_params（JSON字符串）；固定事件键承载id/status等参数，自定义reason不机器翻译。旧记录在建库迁移时幂等补齐。

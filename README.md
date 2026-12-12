@@ -100,3 +100,5 @@ python scripts/backup.py src/data/platform.sqlite3 backups/2026-12-12.sqlite3
 ```
 
 耗时验收必须实际执行，脚本不足600秒不会判性能通过、不足7200秒不会判稳定性通过。运行数据库和备份不提交仓库；证据索引见docs/evidence。
+
+全站采用首页一致的炭黑、深绿与荧光绿运动配色；iOS风格选择器覆盖器械借取与管理弹窗。补充双语完整业务验证：`node tests/browser-acceptance.cjs`。

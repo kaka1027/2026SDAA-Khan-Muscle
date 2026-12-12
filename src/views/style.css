@@ -220,6 +220,8 @@ input:focus,textarea:focus,select:focus{outline-color:#d9fa55}
 dialog{background:#141b15;color:#eff5e8;border-color:#546448;box-shadow:0 28px 90px #000b}
 dialog::backdrop{background:#030603b8;backdrop-filter:blur(8px)}
 .dialog-head button{background:transparent;color:#d9fa55}
+.dialog-head .language-toggle{font-size:12px;padding:8px 12px;border:1px solid #52673b;border-radius:20px;margin-right:10px;order:1}
+.dialog-head [data-close]{order:2}
 .check-row{background:#171f18;border-color:#465342}
 .detail-list dt,.stat small,th{color:#a4b09d}
 th,td{border-color:#344031}

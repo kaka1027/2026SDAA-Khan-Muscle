@@ -598,8 +598,9 @@ TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature 
     ['登山杖','Trekking poles'],['背包','Backpack'],['照明','Lighting'],
     ['林管理员','Administrator Lin'],['陈领队','Leader Chen'],['李同学','Member Li']
   ]);
+  const codeTitles={activities:'活动',equipment:'装备',registrations:'报名',reservations:'预约',notifications:'通知',users:'用户',violations:'违规',appeals:'申诉',restrictions:'信用限制',system:'系统',save_activity:'保存活动',submit_activity:'提交活动',review_activity:'审核活动',cancel_activity:'取消活动',unpublish_activity:'下架活动',register:'报名',cancel_registration:'取消报名',checkin:'更正签到',complete_registration:'确认完成',report_absence:'提交缺席',save_equipment:'保存装备',review_equipment:'审核装备',equipment_state:'变更装备状态',reserve:'预约装备',cancel_reservation:'取消预约',borrow:'确认借出',return:'验收归还',review_violation:'核定违规',review_appeal:'裁定申诉',manage_user:'管理用户',transfer:'责任移交',read_notification:'阅读通知',export_roster:'导出名单',view_contact:'查看联系方式',initialize_admin:'初始化管理员',activity_clock:'推进活动状态',pickup_timeout:'取用超时取消',loan_overdue:'逾期核定',scheduler_tick:'系统调度'};
   function t(value) {
-    if (language !== 'en') return value;
+    if (language !== 'en') return codeTitles[value]||value;
     if (catalog.has(value)) return catalog.get(value);
     if (contentCatalog.has(value)) return contentCatalog.get(value);
     if (value.includes('\n')) return value.split('\n').map(t).join('\n');
@@ -632,6 +633,31 @@ TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature 
       .replace(/^请求编号：/, 'Request ID: ')
       .replace(/^统一密码：/, 'Shared password: ');
   }
+  function notification(key,p,fallback=''){
+    if(language!=='en')return fallback;
+    const state=value=>t({effective:'已生效',revoked:'已撤销',pending:'待审核',active:'在役',maintenance:'维修中',retired:'已停用',overdue:'逾期未还',absence:'缺席',damage:'损坏'}[value]||value);
+    const templates={
+      'booking.timeout':()=>`Booking #${p.id}: pickup expired and the booking was cancelled.`,
+      'booking.cancelled':()=>`Booking #${p.id}: cancelled.`,
+      'booking.borrowed':()=>`Booking #${p.id}: checked out.`,
+      'booking.returned':()=>`Booking #${p.id}: return accepted.`,
+      'booking.risk':()=>`Booking #${p.id}: ${t(p.detail)}`,
+      'booking.link_cancelled':()=>`Linked registration cancelled: booking #${p.id} cancelled.`,
+      'booking.link_return':()=>`Linked registration cancelled: booking #${p.id} remains on loan and must be returned.`,
+      'violation.created':()=>`Violation #${p.id}: ${state(p.kind)}, ${state(p.status)}. You may appeal within seven days.`,
+      'violation.reviewed':()=>`Violation #${p.id}: ${state(p.status)}. ${p.reason}`,
+      'activity.approved':()=>`Activity #${p.id}: approved.`,
+      'activity.rejected':()=>`Activity #${p.id}: rejected. ${p.reason}`,
+      'activity.cancelled':()=>`Activity #${p.id}: cancelled or stopped. ${p.reason}`,
+      'registration.cancelled':()=>`Registration #${p.id}: cancelled. ${p.reason==='用户取消'?'Cancelled by user':p.reason}`,
+      'equipment.changed':()=>`Equipment #${p.id}: ${state(p.status)}. ${p.reason}`,
+      'appeal.reviewed':()=>`Appeal #${p.id}: ${p.status==='已支持'?'supported':'rejected'}. ${p.reason}`,
+      'responsibility.transferred':()=>`Responsibility transferred: ${t(p.type)} #${p.id}`,
+      'credit.restricted':()=> 'Three effective violations in 30 days: new bookings and registrations are restricted for 30 days.',
+      'account.changed':()=> 'An administrator updated your role or account status.'
+    };
+    return templates[key]?templates[key]():t(fallback);
+  }
   function translateNode(node) {
     if (!originals.has(node)) originals.set(node, node.nodeValue);
     const original = originals.get(node);
@@ -643,7 +669,7 @@ TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature 
   }
   function apply(root = document.body) {
     observer.disconnect();
-    for (const host of document.querySelectorAll('.topbar-tools,.auth-tabs')) {
+    for (const host of document.querySelectorAll('.topbar-tools,.auth-tabs,.dialog-head')) {
       if (!host.querySelector('[data-language]')) {
         const toggle = document.createElement('button');
         toggle.type = 'button'; toggle.dataset.language = ''; toggle.className = 'language-toggle';
@@ -651,9 +677,13 @@ TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature 
       }
     }
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {acceptNode(node) {
-      return node.parentElement?.closest('script,style,textarea,time[data-date]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+      return node.parentElement?.closest('script,style,textarea,time[data-date],[data-notification]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
     }});
     while (walker.nextNode()) translateNode(walker.currentNode);
+    for(const element of root.querySelectorAll('[data-i18n-key]'))element.textContent=t(element.dataset.i18nKey);
+    for(const element of root.querySelectorAll('[data-notification]')){
+      try{element.textContent=notification(element.dataset.notification,JSON.parse(element.dataset.params||'{}'),element.dataset.fallback);}catch{}
+    }
     for (const element of root.querySelectorAll('[placeholder],[aria-label],[title]')) {
       if (!attrs.has(element)) attrs.set(element, Object.fromEntries(['placeholder','aria-label','title'].filter(a=>element.hasAttribute(a)).map(a=>[a,element.getAttribute(a)])));
       for (const [name, value] of Object.entries(attrs.get(element))) element.setAttribute(name,t(value));
@@ -682,5 +712,5 @@ TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature 
     apply();
   });
   apply();
-  return {t, get language(){return language;}};
+  return {t, notification, get language(){return language;}};
 })();

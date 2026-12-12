@@ -2,6 +2,7 @@
 import argparse
 import concurrent.futures
 import json
+import hashlib
 import platform
 import random
 import sys
@@ -25,6 +26,7 @@ def main():
     parser.add_argument('--output',default='.tmp/endurance')
     args=parser.parse_args()
     root=Path(args.output);root.mkdir(parents=True,exist_ok=True)
+    source_digest=hashlib.sha256(b''.join(path.read_bytes() for path in sorted(Path('src').rglob('*.py')))).hexdigest()
     database=Database(root/'workload.sqlite3');seed(database)
     model=Platform(database)
     with database.transaction() as db:
@@ -101,6 +103,7 @@ def main():
     report['stability_pass']=elapsed>=7200 and all(s['status']==200 for s in samples) and integrity=='ok' and not foreign_keys and not overlaps and not over_capacity
     report['actual_mix_counts']={kind:sum(s['kind']==kind for s in perf) for kind in ('browse','register','reserve')}
     report['sqlite_version']=__import__('sqlite3').sqlite_version
+    report['source_sha256']=source_digest
     (root/'report.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
     with (root/'requests.jsonl').open('w',encoding='utf-8') as out:
         for sample in samples:out.write(json.dumps(sample)+'\n')

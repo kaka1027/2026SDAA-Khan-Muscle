@@ -3,6 +3,7 @@ from datetime import timedelta
 from unittest.mock import patch
 import test_platform as fixtures
 from models.platform import DomainError, now, stamp
+from models.database import Database
 
 
 class AcceptanceEdges(unittest.TestCase):
@@ -11,6 +12,34 @@ class AcceptanceEdges(unittest.TestCase):
     cmd=fixtures.PlatformTests.cmd
     reserve=fixtures.PlatformTests.reserve
     fetch=fixtures.PlatformTests.fetch
+    def test_availability_type_service_window_and_states(self):
+        query={'start':self.activity['start'],'end':self.activity['end'],'type':'登山杖'}
+        self.assertEqual({e['id'] for e in self.model.availability(self.user,query)},{1,4})
+        with self.database.transaction() as db:
+            db.execute("UPDATE equipment SET status='maintenance' WHERE id=1")
+            db.execute('UPDATE equipment SET available_to=? WHERE id=4',(self.activity['start'],))
+        self.assertEqual(self.model.availability(self.user,query),[])
+
+    def test_notification_stable_payload_retry_preserves_reason(self):
+        reg=self.cmd('register',{'id':1})['id']
+        self.cmd('cancel_registration',{'id':reg,'reason':'Custom text 原文'})
+        outbox=self.fetch('notification_outbox')[0]
+        self.assertEqual(outbox['message_key'],'registration.cancelled')
+        self.model.tick();self.model.tick()
+        inbox=self.fetch('notifications')[0]
+        self.assertEqual(inbox['message_key'],outbox['message_key'])
+        self.assertEqual(inbox['message_params'],outbox['message_params'])
+        self.assertIn('Custom text 原文',inbox['message_params'])
+        self.assertEqual(len(self.fetch('notifications')),1)
+
+    def test_legacy_notification_migration_is_idempotent(self):
+        with self.database.transaction() as db:
+            db.execute("INSERT INTO notifications(user_id,message,created) VALUES(3,'预约 #42 已取消',?)",(stamp(),))
+        Database(self.database.path);Database(self.database.path)
+        record=self.fetch('notifications')[0]
+        self.assertEqual(record['message_key'],'booking.cancelled')
+        self.assertEqual(record['message_params'],'{"id": "42"}')
+        self.assertEqual(record['read'],0)
 
     def test_activity_cancel_preserves_independent_and_borrowed(self):
         reg=self.cmd('register',{'id':1})['id']
