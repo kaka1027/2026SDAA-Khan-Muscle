@@ -88,3 +88,18 @@
 `operation_id` 作用域为当前用户，相同键不同请求内容返回冲突。客户端出现网络中断时保留同一键和同一请求体重试，或通过 `/api/state` 查询最终结果。页面为每次预约对话框创建一个 UUID。
 
 未提供业务数据删除 API。管理员账号由教学初始化预置，界面不允许自助提升到管理员，也不允许修改管理员身份。
+
+
+## 验收修订接口（2026-12-12）
+
+| 方法/路径 | 参数与返回 | 权限/语义 |
+| --- | --- | --- |
+| GET /api/availability | start/end 为带时区时间，type可选；返回当前可预约实例 | 排除非在役、服务窗口外、重叠及未归还逾期；查询不锁库存 |
+| GET /api/state | limit 1～500，默认200；各集合用 `{collection}_offset`；返回pagination元数据 | 所有集合限制传输数量；角色及active使用数据库实时值 |
+| GET /api/roster | id活动；lang=en可选 | Model执行权限、脱敏、导出审计；Controller仅CSV序列化/公式防护 |
+| POST /api/contact | id报名或reservation_id预约、reason 3～200字 | 活动负责人/装备负责人/有效管理员；仅当前有效业务范围，查看留痕 |
+| POST /api/commands/checkin | id、status=checked_in或registered、checkin可选、reason必填 | 本活动有效领队；时间不得早于活动开始或晚于当前；记录前后值 |
+
+snapshot中非管辖活动领队收到的关联预约只有id、registration_id、equipment_id、equipment_name、status、risk、start、end；无借用人ID、交接备注、完好状况或实际交接时间。完整记录仅对本人、现管辖领队、有效管理员可见。停用账号保留本人查询/申诉，不保留管理查询。
+
+失败管理HTTP请求用相同request_id写入failure审计，只保存路径及固定错误码，不保存请求体、密码、Cookie或令牌。系统任务使用system角色、任务请求号和具体对象审计。查询不再触发tick，独立线程每15秒推进；预约和借出基于实际时间校验。

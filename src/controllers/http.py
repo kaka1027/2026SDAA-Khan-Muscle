@@ -11,11 +11,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from models.platform import DomainError, require, row, stamp
+from models.platform import DomainError, require
 
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
+    request_queue_size = 256
 
     def __init__(self, address, model, demo=False):
         super().__init__(address, Controller)
@@ -64,6 +65,7 @@ class Controller(BaseHTTPRequestHandler):
 
     def dispatch(self, post):
         request=secrets.token_hex(8)
+        user=None
         try:
             path=urlparse(self.path).path
             if not post and path in ('/','/app.js','/i18n.js','/style.css'):
@@ -93,34 +95,34 @@ class Controller(BaseHTTPRequestHandler):
             token=cookies['session'].value if 'session' in cookies else ''
             user=model.authenticate(token)
             if post and path=='/api/logout':
-                with model.database.transaction() as db:
-                    db.execute('DELETE FROM sessions WHERE token=?',(token,))
+                model.logout(token)
                 return self.reply({'data':{'message':'已退出'},'request_id':request},cookie='session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0')
-            model.tick()
             query={k:v[0] for k,v in parse_qs(urlparse(self.path).query).items()}
             if post and path=='/api/coach':
                 from models.coach import recommend
                 result=recommend(model,user,data)
-            elif not post and path=='/api/state': result=model.snapshot(user)
+            elif post and path=='/api/contact': result=model.contact(user,data.get('id'),data.get('reason'),request,data.get('reservation_id'))
+            elif not post and path=='/api/state': result=model.snapshot(user,query)
+            elif not post and path=='/api/availability': result=model.availability(user,query)
             elif not post and path=='/api/audit': result=model.audits(user,query)
             elif not post and path=='/api/statistics': result=model.statistics(user,query.get('start'),query.get('end'))
             elif not post and path=='/api/roster':
-                with model.database.transaction() as db:
-                    a=row(db,'activities',query.get('id')); model.owner(user,a)
-                    rows=db.execute("SELECT u.name,u.account,r.status FROM registrations r JOIN users u ON u.id=r.user_id WHERE r.activity_id=? AND r.status!='cancelled'",(a['id'],)).fetchall()
-                    stream=io.StringIO(); writer=csv.writer(stream); writer.writerow(['姓名','脱敏联系方式','状态'])
-                    for r in rows:
-                        account=r['account']; masked=account[:2]+'***'+(('@'+account.split('@')[-1]) if '@' in account else account[-2:])
-                        # Prevent spreadsheet formula injection in exported user-controlled names.
-                        name=r['name']; name="'"+name if name.startswith(('=','+','-','@','\t','\r')) else name
-                        writer.writerow([name,masked,r['status']])
-                    model.audit(db,user,'export_roster','activities',a['id'],'导出脱敏名单',request)
+                rows=model.roster(user,query.get('id'),request)
+                stream=io.StringIO(); writer=csv.writer(stream)
+                english=query.get('lang')=='en'
+                writer.writerow(['Name','Masked contact','Status'] if english else ['姓名','脱敏联系方式','状态'])
+                for record in rows:
+                    if english: record[2]={'registered':'Registered','checked_in':'Checked in','completed':'Completed'}.get(record[2],record[2])
+                    writer.writerow(["'"+value if isinstance(value,str) and value.startswith(('=','+','-','@','\t','\r','\n')) else value for value in record])
                 return self.reply(('\ufeff'+stream.getvalue()).encode('utf-8'),content_type='text/csv; charset=utf-8')
             elif post and path.startswith('/api/commands/'):
                 result=model.command(user,path.rsplit('/',1)[-1],data,request)
             else: raise DomainError('NOT_FOUND','接口不存在',404)
             self.reply({'data':result,'request_id':request})
         except DomainError as error:
+            if post or urlparse(self.path).path in ('/api/roster','/api/audit','/api/statistics'):
+                try: self.server.model.failed_operation(user,urlparse(self.path).path,error.code,request)
+                except Exception: logging.exception('Failure audit could not be persisted: %s',request)
             self.reply({'error':{'code':error.code,'message':error.message},'request_id':request},error.status)
         except (ValueError, TypeError, KeyError, OverflowError):
             self.reply({'error':{'code':'INVALID','message':'参数格式有误，请检查输入'},'request_id':request},400)

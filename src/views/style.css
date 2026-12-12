@@ -148,6 +148,9 @@ select:hover{background-color:#edf1e6;border-color:#cbd6bc}select:focus{outline:
 
 /* Coach controls: a quiet, rounded menu with a single, clear selection. */
 .coach-picker{position:relative;margin-top:8px}
+.row[hidden]{display:none}
+.record-controls{margin-bottom:20px;flex-wrap:wrap}
+.record-controls input{flex:1;min-width:140px}
 .coach-picker .picker-native{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;margin:0;padding:0;border:0;clip-path:inset(50%)}
 .picker-trigger{display:flex;align-items:center;justify-content:space-between;gap:20px;width:100%;min-height:56px;padding:15px 18px;border:1px solid #d8ddd3;background:#f5f6f2;border-radius:16px;text-align:left;font-size:15px;font-weight:500;color:#252d22}
 .picker-trigger:hover{background:#eef1e8;border-color:#b7c5a6}.picker-trigger[aria-expanded=true]{border-color:#a8bb83;box-shadow:0 0 0 4px #c4d99a24;background:white}

@@ -84,3 +84,19 @@ node --check src/views/i18n.js
 本版本面向本机课程演示。公网部署需要正式 HTTP 容器 / 反向代理、HTTPS 和真实验证通道；不要直接向公网暴露标准库开发服务器。
 
 最终课程验收待办见 [总验收 Issue #13](https://github.com/kaka1027/2026SDAA-Khan-Muscle/issues/13)，涵盖业务修复、MVC 边界、测试与报告。品牌更新为 K's Muscle；`paper/` 中保留原题目与 SRS，便于追踪课程需求。
+
+
+## 本轮验收与运维补充
+
+非教学首位管理员初始化：`python src/app.py --init-admin`，交互输入邮箱、姓名和隐藏密码，仅可创建一次。教学验证仍仅在本机 `--demo` 下开放，不代表真实短信或邮件已发送。
+
+器材借取采用先选择器械、再选择取还时间，表单提供可用性检查并在提交时原子复核；下拉菜单统一iOS风格。领队可带理由撤销误签到、纠正时间，按活动/装备责任范围查看必要联系方式。停用账号不再拥有管理查询权限，归还责任不会因器材停用或人员降权丢失。
+
+验收资料：[问题陈述](docs/problem-statement.md)、[课程报告](docs/course-report.md)、[Issues进度](docs/issue-progress.md)。真实四人成员与教师确认资料按用户要求标为待补，不虚构完成。
+
+```powershell
+python scripts/endurance.py --seconds 7200 --output .tmp/acceptance-new
+python scripts/backup.py src/data/platform.sqlite3 backups/2026-12-12.sqlite3
+```
+
+耗时验收必须实际执行，脚本不足600秒不会判性能通过、不足7200秒不会判稳定性通过。运行数据库和备份不提交仓库；证据索引见docs/evidence。

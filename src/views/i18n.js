@@ -5,6 +5,79 @@ const I18n = (() => {
   try { language = localStorage.getItem('trail-language') === 'en' ? 'en' : 'zh-CN'; } catch {}
   const catalog = new Map();
   const pairs = `
+检查所选器械可用性|Check selected equipment availability
+所选器械当前可预约；提交时仍会重新校验。|The selected equipment is available now. Availability is checked again on submission.
+所选器械有冲突或不在服务时段，请调整时间或更换器械。|Some selected equipment is unavailable. Change the times or equipment.
+其他器械（可选）|Additional equipment (optional)
+加载更多|Load more
+分页大小须为1至500|Page size must be between 1 and 500.
+分页位置无效|Invalid page offset.
+仅可联系未完成交接的借用人|Contact access is limited to outstanding equipment handovers.
+activities|Activities
+equipment|Equipment
+registrations|Registrations
+reservations|Bookings
+notifications|Notifications
+users|Users
+violations|Violations
+appeals|Appeals
+restrictions|Restrictions
+system|System
+save_activity|Save activity
+submit_activity|Submit activity
+review_activity|Review activity
+cancel_activity|Cancel activity
+unpublish_activity|Unpublish activity
+register|Register
+cancel_registration|Cancel registration
+checkin|Correct check-in
+complete_registration|Complete registration
+report_absence|Report absence
+save_equipment|Save equipment
+review_equipment|Review equipment
+equipment_state|Change equipment status
+reserve|Reserve equipment
+cancel_reservation|Cancel booking
+borrow|Confirm pickup
+return|Accept return
+review_violation|Review violation
+review_appeal|Review appeal
+manage_user|Manage user
+transfer|Transfer responsibility
+read_notification|Read notification
+export_roster|Export roster
+view_contact|View contact
+initialize_admin|Initialize administrator
+activity_clock|Advance activity status
+pickup_timeout|Cancel expired pickup
+loan_overdue|Mark overdue loan
+scheduler_tick|Run scheduled task
+先选择器械|Choose equipment first
+选择器械后，再选择取还时间。|Choose equipment, then set pickup and return times.
+下一步：选择时间|Next: choose times
+上一页|Previous page
+下一页|Next page
+筛选记录|Filter records
+取用时间 · 北京时间|Pickup time · Beijing time
+归还时间 · 北京时间|Return time · Beijing time
+查询可预约装备|Find available equipment
+清除查询|Clear search
+业务联系|Business contact
+查看业务联系方式|View business contact
+业务联系理由|Reason for contact
+业务联系方式|Business contact details
+签到状态|Attendance status
+撤销签到|Revoke check-in
+签到时间 · 北京时间|Check-in time · Beijing time
+查询区间须在未来且开始早于结束|Choose a future interval with the start before the end.
+交付风险已解除|Delivery risk resolved
+请先处理缺席核定记录再更正签到|Resolve the absence record before correcting attendance.
+签到目标状态无效|Invalid attendance status.
+签到时间须在活动开始与当前时间之间|Check-in must fall between the activity start and the current time.
+管理员账号须为邮箱|The administrator account must be an email address.
+管理员已初始化|The administrator has already been initialized.
+查看联系方式须提供3至200字业务理由|Provide a business reason of 3 to 200 characters.
+仅可联系当前负责活动的有效报名者|Contact access is limited to active registrations for an activity you currently lead.
 K教练，友好的虚构健身助手|Coach K, a friendly fictional fitness assistant
 你好，我是 K 教练。|Hi, I’m Coach K.
 告诉我你的目标、经验和时间。我会一起帮你选运动、找器材，把训练步骤讲清楚。|Tell me your goal, experience and available time. Let’s find your activities and equipment, and walk through the training steps together.
@@ -578,7 +651,7 @@ TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature 
       }
     }
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {acceptNode(node) {
-      return node.parentElement?.closest('script,style,textarea') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+      return node.parentElement?.closest('script,style,textarea,time[data-date]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
     }});
     while (walker.nextNode()) translateNode(walker.currentNode);
     for (const element of root.querySelectorAll('[placeholder],[aria-label],[title]')) {
@@ -602,6 +675,10 @@ TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature 
     if (!event.target.closest('[data-language]')) return;
     language = language === 'en' ? 'zh-CN' : 'en';
     try { localStorage.setItem('trail-language',language); } catch {}
+    for(const element of document.querySelectorAll('time[data-date]'))element.textContent=new Intl.DateTimeFormat(language,{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(element.dateTime));
+    for(const link of document.querySelectorAll('a[href^="/api/roster"]')){
+      const url=new URL(link.href);url.searchParams.set('lang',language==='en'?'en':'zh-CN');link.href=url.pathname+url.search;
+    }
     apply();
   });
   apply();

@@ -20,6 +20,13 @@ CREATE TABLE IF NOT EXISTS appeals(id INTEGER PRIMARY KEY,violation_id INTEGER U
 CREATE TABLE IF NOT EXISTS notification_outbox(id INTEGER PRIMARY KEY,user_id INTEGER REFERENCES users(id),message TEXT,created TEXT,delivered INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY,user_id INTEGER REFERENCES users(id),message TEXT,created TEXT,read INTEGER DEFAULT 0,outbox_id INTEGER UNIQUE REFERENCES notification_outbox(id));
 CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,actor_id INTEGER,role TEXT,created TEXT,action TEXT,object_type TEXT,object_id INTEGER,request_id TEXT,summary TEXT,result TEXT);
+CREATE INDEX IF NOT EXISTS reservation_schedule ON reservations(equipment_id,status,start,end);
+CREATE INDEX IF NOT EXISTS registration_activity ON registrations(activity_id,status);
+CREATE INDEX IF NOT EXISTS notification_user ON notifications(user_id,id);
+CREATE INDEX IF NOT EXISTS reservation_user ON reservations(user_id,id);
+CREATE INDEX IF NOT EXISTS reservation_registration ON reservations(registration_id);
+CREATE INDEX IF NOT EXISTS registration_user ON registrations(user_id,id);
+CREATE INDEX IF NOT EXISTS outbox_pending ON notification_outbox(delivered,id);
 """
 
 
@@ -36,6 +43,16 @@ class Database:
         db.row_factory = sqlite3.Row
         db.execute('PRAGMA foreign_keys=ON')
         return db
+
+    @contextmanager
+    def read(self):
+        db = self.connect()
+        try:
+            db.execute('PRAGMA query_only=ON')
+            db.execute('BEGIN')
+            yield db
+        finally:
+            db.close()
 
     @contextmanager
     def transaction(self):

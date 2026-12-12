@@ -1,5 +1,6 @@
 """Run from repository root: python src/app.py --demo."""
 import argparse
+import getpass
 import logging
 import threading
 from datetime import timedelta
@@ -31,11 +32,19 @@ def main():
     parser.add_argument('--port',type=int,default=8000)
     parser.add_argument('--database',default=str(Path(__file__).parent/'data'/'platform.sqlite3'))
     parser.add_argument('--demo',action='store_true',help='仅本机教学：初始化演示账号并启用重置测试通道')
+    parser.add_argument('--init-admin',action='store_true',help='交互式初始化首位管理员后退出；密码不出现在命令行或日志中')
     parser.add_argument('--no-walkthrough',action='store_true',help='不填充演示行程，用于独立自动化测试')
     args=parser.parse_args()
     if args.demo and args.host not in ('127.0.0.1','localhost','::1'):
         parser.error('教学通道仅允许绑定本机地址')
     database=Database(args.database)
+    if args.init_admin:
+        if args.demo: parser.error('初始化管理员不能同时启用演示账号')
+        password=getpass.getpass('Admin password (10-128 characters): ')
+        if password!=getpass.getpass('Confirm password: '): parser.error('两次密码不一致')
+        Platform(database).initialize_admin(input('Admin email: '),input('Admin name: '),password)
+        print('Administrator initialized.')
+        return
     if args.demo:
         seed(database)
         if not args.no_walkthrough:

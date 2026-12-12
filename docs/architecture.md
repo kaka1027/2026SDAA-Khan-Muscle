@@ -189,3 +189,10 @@ flowchart LR
 ```
 
 场景与验收编号的对应关系见 `acceptance.md`。展示这些图表时，可按课程要求从 Mermaid 导出 SVG / PDF，原始源保留便于更新。
+
+
+## 2026-12-12 边界与图表修订
+
+Controller不执行业务SQL。roster用例在Model完成实时账号/对象权限、脱敏和导出审计；Controller仅CSV编码与公式防护。logout、bootstrap、contact、availability也属于Model。读事务使用query_only，命令使用BEGIN IMMEDIATE，独立调度线程每15秒运行；普通读取不执行tick。完整交接记录仅向本人、当前管辖领队或有效管理员返回，活动领队仅获得关联准备摘要。停用管理员不能读取审计/统计或用户管理名单。
+
+4+1可独立打开的SVG总览：[逻辑](diagrams/logical.svg)、[进程](diagrams/process.svg)、[开发](diagrams/development.svg)、[物理](diagrams/physical.svg)、[场景](diagrams/scenario.svg)。详细UML/事务流程以本文件Mermaid源图为准；SVG由scripts/export_views.py可重复生成。教师要求的具体图种仍待课程材料确认，不把总览导出冒充已审核的指定UML作业。

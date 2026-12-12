@@ -8,6 +8,7 @@ import json
 import logging
 import re
 import secrets
+import threading
 from datetime import datetime, timedelta, timezone
 
 
@@ -64,6 +65,8 @@ def row(db, table, key):
 class Platform:
     def __init__(self, database):
         self.database = database
+        # Bound Python/SQLite row conversion contention under many reader threads.
+        self.snapshot_lock=threading.Lock()
 
     def audit(self, db, user, action, kind, key, summary, request):
         db.execute('INSERT INTO audit(actor_id,role,created,action,object_type,object_id,request_id,summary,result) VALUES(?,?,?,?,?,?,?,?,?)',
@@ -89,15 +92,17 @@ class Platform:
         require(not blocked, '信用受限期间不能新增报名、预约或取用；仍可归还及申诉', 'RESTRICTED', 403)
 
     def owner(self, user, item):
+        require(user['active'], '账号已停用', 'FORBIDDEN', 403)
         require(user['role'] == 'leader' and item['owner_id'] == user['id'], '仅负责此记录的领队可操作', 'FORBIDDEN', 403)
 
     def admin(self, user, data=None):
+        require(user['active'], '账号已停用', 'FORBIDDEN', 403)
         require(user['role'] == 'admin', '需要管理员权限', 'FORBIDDEN', 403)
         if data is not None:
             require(password_ok(data.get('password', ''), user['password']), '请重新验证管理员密码', 'FORBIDDEN', 403)
 
     def authenticate(self, token):
-        with self.database.transaction() as db:
+        with self.database.read() as db:
             result = db.execute('SELECT u.* FROM users u JOIN sessions s ON s.user_id=u.id WHERE s.token=? AND s.expires>?', (token, stamp())).fetchone()
             require(result, '请先登录', 'UNAUTHENTICATED', 401)
             return dict(result)
@@ -146,16 +151,26 @@ class Platform:
     def tick(self):
         with self.database.transaction() as db:
             t = stamp()
+            before=db.total_changes
+            system={'id':0,'role':'system'}
+            request='scheduler-'+secrets.token_hex(8)
+            for a in db.execute("SELECT id,status FROM activities WHERE (status='published' AND start<=?) OR (status='running' AND end<=?)",(t,t)).fetchall():
+                self.audit(db,system,'activity_clock','activities',a['id'],json.dumps({'before':a['status'],'after':'running' if a['status']=='published' else 'ended'}),request)
             db.execute("UPDATE activities SET status='running' WHERE status='published' AND start<=?", (t,))
             db.execute("UPDATE activities SET status='ended' WHERE status='running' AND end<=?", (t,))
             for r in db.execute("SELECT * FROM reservations WHERE status='reserved'").fetchall():
                 if now() >= min(parse(r['start'])+timedelta(hours=2), parse(r['end'])):
                     db.execute("UPDATE reservations SET status='cancelled',note='取用超时自动取消' WHERE id=?", (r['id'],))
                     self.notify(db, r['user_id'], f"预约 #{r['id']} 取用超时已取消")
+                    self.audit(db,system,'pickup_timeout','reservations',r['id'],'reserved → cancelled',request)
             for r in db.execute("SELECT * FROM reservations WHERE status IN ('borrowed','overdue') AND end<?", (t,)).fetchall():
-                db.execute("UPDATE reservations SET status='overdue' WHERE id=?", (r['id'],))
+                if r['status']!='overdue':
+                    db.execute("UPDATE reservations SET status='overdue' WHERE id=?", (r['id'],))
+                    self.audit(db,system,'loan_overdue','reservations',r['id'],'borrowed → overdue',request)
                 self.violation(db, r['user_id'], 'overdue', r['id'], r['end'], '超过应还时间仍未归还', 'effective')
                 self.risk(db, r['equipment_id'], '前序借用逾期，存在交付风险')
+            if db.total_changes>before:
+                self.audit(db,{'id':0,'role':'system'},'scheduler_tick','system',0,'时钟推进、超时取消与逾期核定','scheduler-'+secrets.token_hex(8))
         try:
             self.deliver_notifications()
         except Exception:
@@ -167,6 +182,20 @@ class Platform:
                 db.execute('UPDATE reservations SET risk=? WHERE id=?', (message, r['id']))
                 self.notify(db, r['user_id'], f"预约 #{r['id']}：{message}")
                 self.notify(db, row(db, 'equipment', equipment_id)['owner_id'], f"预约 #{r['id']}：{message}")
+
+    def clear_risk(self, db, equipment_id):
+        equipment=row(db,'equipment',equipment_id)
+        blocked=db.execute("SELECT 1 FROM reservations WHERE equipment_id=? AND (status='overdue' OR (status='borrowed' AND end<?))",(equipment_id,stamp())).fetchone()
+        if equipment['status']=='active' and not blocked:
+            for r in db.execute("SELECT id,user_id FROM reservations WHERE equipment_id=? AND status='reserved' AND COALESCE(risk,'')!=''",(equipment_id,)).fetchall():
+                db.execute('UPDATE reservations SET risk=NULL WHERE id=?',(r['id'],))
+                self.notify(db,r['user_id'],f"预约 #{r['id']}：交付风险已解除")
+
+    def failed_operation(self, user, action, code, request):
+        # Only fixed error codes and route names are retained, never submitted secrets.
+        with self.database.transaction() as db:
+            db.execute('INSERT INTO audit(actor_id,role,created,action,object_type,request_id,summary,result) VALUES(?,?,?,?,?,?,?,?)',
+                       (user['id'] if user else None,user['role'] if user else 'anonymous',stamp(),action[:100],'request',request,code,'failure'))
 
     def violation(self, db, user_id, kind, object_id, event, evidence, status):
         exists = db.execute('SELECT id FROM violations WHERE kind=? AND object_id=?', (kind, object_id)).fetchone()
@@ -196,20 +225,108 @@ class Platform:
             self.notify(db, r['user_id'], message)
             self.notify(db, row(db, 'equipment', r['equipment_id'])['owner_id'], message)
 
-    def snapshot(self, user):
-        with self.database.transaction() as db:
+    def snapshot(self, user, paging=None):
+        with self.snapshot_lock:
+            return self._snapshot(user,paging or {})
+
+    def _snapshot(self, user, paging):
+        with self.database.read() as db:
+            user = row(db, 'users', user['id'])
             uid = user['id']
-            admin = user['role'] == 'admin'
-            activities = [dict(x) for x in db.execute("SELECT a.*,u.name AS owner_name,(SELECT COUNT(*) FROM registrations r WHERE r.activity_id=a.id AND r.status!='cancelled') AS enrolled FROM activities a JOIN users u ON u.id=a.owner_id WHERE a.status NOT IN ('draft','pending') OR a.owner_id=? OR ?", (uid, admin))]
-            equipment = [dict(x) for x in db.execute('SELECT e.*,u.name AS owner_name FROM equipment e JOIN users u ON u.id=e.owner_id WHERE e.status!=? OR e.owner_id=? OR ?', ('pending', uid, admin))]
-            registrations = [dict(x) for x in db.execute('SELECT r.*,u.name AS user_name,a.title FROM registrations r JOIN users u ON u.id=r.user_id JOIN activities a ON a.id=r.activity_id WHERE r.user_id=? OR a.owner_id=? OR ?', (uid, uid if user['role']=='leader' else -1, admin))]
-            reservations = [dict(x) for x in db.execute('SELECT r.*,u.name AS user_name,e.name AS equipment_name,e.owner_id FROM reservations r JOIN users u ON u.id=r.user_id JOIN equipment e ON e.id=r.equipment_id WHERE r.user_id=? OR e.owner_id=? OR ? OR r.registration_id IN (SELECT r2.id FROM registrations r2 JOIN activities a ON a.id=r2.activity_id WHERE a.owner_id=?)', (uid, uid if user['role']=='leader' else -1, admin, uid if user['role']=='leader' else -1))]
+            admin = user['role'] == 'admin' and bool(user['active'])
+            manager = uid if user['role'] == 'leader' and user['active'] else -1
+            activities = [dict(x) for x in db.execute("SELECT a.*,u.name AS owner_name,(SELECT COUNT(*) FROM registrations r WHERE r.activity_id=a.id AND r.status!='cancelled') AS enrolled FROM activities a JOIN users u ON u.id=a.owner_id WHERE a.status NOT IN ('draft','pending') OR a.owner_id=? OR ?", (manager, admin))]
+            equipment = [dict(x) for x in db.execute('SELECT e.*,u.name AS owner_name FROM equipment e JOIN users u ON u.id=e.owner_id WHERE e.status!=? OR e.owner_id=? OR ?', ('pending', manager, admin))]
+            registrations = [dict(x) for x in db.execute('SELECT r.*,u.name AS user_name,a.title FROM registrations r JOIN users u ON u.id=r.user_id JOIN activities a ON a.id=r.activity_id WHERE r.user_id=? OR a.owner_id=? OR ?', (uid, manager, admin))]
+            reservation_filter='1' if admin else 'r.user_id=?'
+            reservation_params=[] if admin else [uid]
+            if manager!=-1:
+                reservation_filter="r.id IN (SELECT id FROM reservations WHERE user_id=? UNION SELECT r3.id FROM reservations r3 JOIN equipment e3 ON e3.id=r3.equipment_id WHERE e3.owner_id=? UNION SELECT r4.id FROM reservations r4 JOIN registrations g ON g.id=r4.registration_id JOIN activities a ON a.id=g.activity_id WHERE a.owner_id=?)"
+                reservation_params=[uid,manager,manager]
+            reservation_offset=int(paging.get('reservations_offset',0))
+            page_limit=int(paging.get('limit',200))
+            require(0<=reservation_offset and 1<=page_limit<=500,'分页位置无效')
+            reservation_total=db.execute('SELECT COUNT(*) FROM reservations r WHERE '+reservation_filter,reservation_params).fetchone()[0]
+            reservations=[dict(x) for x in db.execute('SELECT r.*,u.name AS user_name,e.name AS equipment_name,e.owner_id FROM reservations r JOIN users u ON u.id=r.user_id JOIN equipment e ON e.id=r.equipment_id WHERE '+reservation_filter+' ORDER BY r.id LIMIT ? OFFSET ?',(*reservation_params,page_limit,reservation_offset))]
+
+            registrations = [r for r in registrations if r['user_id']==uid or admin or (manager!=-1 and next((a['owner_id'] for a in activities if a['id']==r['activity_id']),None)==manager)]
+            visible=[]
+            for r in reservations:
+                if r['user_id']==uid or admin or r['owner_id']==manager:
+                    visible.append(r)
+                elif manager!=-1:
+                    visible.append({k:r[k] for k in ('id','registration_id','equipment_id','equipment_name','status','risk','start','end')})
+            reservations=visible
             result = {'user': {k:user[k] for k in ('id','name','account','role','active')}, 'activities': activities, 'equipment': equipment, 'registrations': registrations, 'reservations': reservations}
             for table in ('violations','appeals','notifications','restrictions'):
-                result[table] = [dict(x) for x in db.execute(f'SELECT * FROM {table} WHERE user_id=? OR ? ORDER BY id DESC', (uid, admin if table != 'notifications' else False))]
+                result[table] = [dict(x) for x in db.execute(f'SELECT * FROM {table}'+('' if admin and table!='notifications' else ' WHERE user_id=?')+' ORDER BY id DESC',() if admin and table!='notifications' else (uid,))]
             if admin:
                 result['users'] = [dict(x) for x in db.execute('SELECT id,name,role,active,created FROM users')]
+            limit=int(paging.get('limit',200))
+            require(1<=limit<=500,'分页大小须为1至500')
+            pagination={}
+            for name,records in list(result.items()):
+                if not isinstance(records,list):continue
+                offset=int(paging.get(name+'_offset',0));require(offset>=0,'分页位置无效')
+                total=reservation_total if name=='reservations' else len(records)
+                pagination[name]={'offset':offset,'limit':limit,'total':total,'has_more':offset+limit<total}
+                result[name]=records if name=='reservations' else records[offset:offset+limit]
+            result['pagination']=pagination
             return result
+
+    def logout(self, token):
+        with self.database.transaction() as db:
+            db.execute('DELETE FROM sessions WHERE token=?', (token,))
+
+    def initialize_admin(self, account, name, password):
+        account=account.strip().lower()
+        require(re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+',account),'管理员账号须为邮箱')
+        require(1<=len(name.strip())<=40,'请输入姓名（最多40字）')
+        hashed=password_hash(password)
+        with self.database.transaction() as db:
+            require(not db.execute("SELECT 1 FROM users WHERE role='admin'").fetchone(),'管理员已初始化','CONFLICT',409)
+            key=db.execute("INSERT INTO users(account,name,password,role,created) VALUES(?,?,?,'admin',?)",(account,name.strip(),hashed,stamp())).lastrowid
+            self.audit(db,{'id':key,'role':'admin'},'initialize_admin','users',key,'本机交互式初始化','bootstrap')
+        return key
+
+    def contact(self, user, registration_id, reason, request, reservation_id=None):
+        require(isinstance(reason,str) and 3<=len(reason.strip())<=200,'查看联系方式须提供3至200字业务理由')
+        with self.database.transaction() as db:
+            user=row(db,'users',user['id'])
+            if reservation_id:
+                record=row(db,'reservations',reservation_id)
+                equipment=row(db,'equipment',record['equipment_id'])
+                self.admin(user) if user['role']=='admin' else self.owner(user,equipment)
+                require(record['status'] in ('reserved','borrowed','overdue'),'仅可联系未完成交接的借用人')
+                kind,key='reservations',reservation_id
+            else:
+                record=row(db,'registrations',registration_id)
+                activity=row(db,'activities',record['activity_id'])
+                self.admin(user) if user['role']=='admin' else self.owner(user,activity)
+                require(record['status']!='cancelled' and activity['status'] in ('published','running'),'仅可联系当前负责活动的有效报名者')
+                kind,key='registrations',registration_id
+            account=row(db,'users',record['user_id'])['account']
+            self.audit(db,user,'view_contact',kind,key,'业务联系：'+reason.strip(),request)
+            return {'account':account}
+
+    def roster(self, user, activity_id, request):
+        with self.database.transaction() as db:
+            user=row(db,'users',user['id'])
+            activity=row(db,'activities',activity_id)
+            self.owner(user,activity)
+            result=[]
+            for r in db.execute("SELECT u.name,u.account,r.status FROM registrations r JOIN users u ON u.id=r.user_id WHERE r.activity_id=? AND r.status!='cancelled' ORDER BY r.id",(activity_id,)):
+                account=r['account']
+                masked=account[:2]+'***'+(('@'+account.split('@')[-1]) if '@' in account else account[-2:])
+                result.append([r['name'],masked,r['status']])
+            self.audit(db,user,'export_roster','activities',activity_id,'导出脱敏名单',request)
+            return result
+
+    def availability(self, user, filters):
+        start,end=parse(filters.get('start')),parse(filters.get('end'))
+        require(now()<=start<end,'查询区间须在未来且开始早于结束')
+        with self.database.read() as db:
+            return [dict(r) for r in db.execute("SELECT e.* FROM equipment e WHERE e.status='active' AND (?='' OR e.type=?) AND e.available_from<=? AND e.available_to>=? AND NOT EXISTS (SELECT 1 FROM reservations r WHERE r.equipment_id=e.id AND (r.status='overdue' OR (r.status='borrowed' AND r.end<?) OR (r.status IN ('reserved','borrowed') AND r.start<? AND r.end>?))) ORDER BY e.id",(filters.get('type',''),filters.get('type',''),stamp(start),stamp(end),stamp(),stamp(end),stamp(start)))]
 
     def command(self, user, action, data, request):
         with self.database.transaction() as db:
@@ -284,7 +401,13 @@ class Platform:
                         require(data.get('reason'), '签到或更正须填写说明')
                         require(a['status'] in ('running','ended'), '活动当前不可签到')
                         require(r['status'] in ('registered','checked_in'), '当前状态不可签到')
-                        db.execute("UPDATE registrations SET status='checked_in',checkin=? WHERE id=?",(stamp(),key))
+                        require(not db.execute("SELECT 1 FROM violations WHERE kind='absence' AND object_id=? AND status!='revoked'",(key,)).fetchone(), '请先处理缺席核定记录再更正签到')
+                        target=data.get('status','checked_in')
+                        require(target in ('registered','checked_in'),'签到目标状态无效')
+                        checkin=stamp(parse(data['checkin'])) if data.get('checkin') else r['checkin'] or stamp()
+                        if target=='checked_in': require(parse(a['start'])<=parse(checkin)<=now(),'签到时间须在活动开始与当前时间之间')
+                        summary=json.dumps({'before':{'status':r['status'],'checkin':r['checkin']},'after':{'status':target,'checkin':checkin if target=='checked_in' else None}},ensure_ascii=False)
+                        db.execute('UPDATE registrations SET status=?,checkin=? WHERE id=?',(target,checkin if target=='checked_in' else None,key))
                     else:
                         require(a['status']=='ended', '活动结束后才可确认结果')
                         if action=='complete_registration':
@@ -318,6 +441,7 @@ class Platform:
                 db.execute('UPDATE equipment SET status=?,reason=? WHERE id=?',(state,data['reason'],key))
                 self.notify(db,e['owner_id'],f'装备 #{key}：{state}，'+data['reason'])
                 if state in ('maintenance','retired'): self.risk(db,key,'装备维修或停用，请联系管理员取消；替换须另行征得同意')
+                if state=='active': self.clear_risk(db,key)
             elif action=='reserve':
                 operation=data.get('operation_id')
                 signature=json.dumps({k:v for k,v in data.items() if k!='operation_id'},sort_keys=True)
@@ -339,7 +463,7 @@ class Platform:
                 for eid in ids:
                     e=row(db,'equipment',eid)
                     require(e['status']=='active' and parse(e['available_from'])<=start and end<=parse(e['available_to']), '装备未在役或超出服务时段','CONFLICT',409)
-                    conflict=db.execute("SELECT 1 FROM reservations WHERE equipment_id=? AND (status='overdue' OR (status IN ('reserved','borrowed') AND start<? AND end>?))",(eid,stamp(end),stamp(start))).fetchone()
+                    conflict=db.execute("SELECT 1 FROM reservations WHERE equipment_id=? AND (status='overdue' OR (status='borrowed' AND end<?) OR (status IN ('reserved','borrowed') AND start<? AND end>?))",(eid,stamp(),stamp(end),stamp(start))).fetchone()
                     require(not conflict,'装备时段冲突或逾期未归还','CONFLICT',409)
                     keys.append(db.execute('INSERT INTO reservations(user_id,equipment_id,registration_id,start,end,created) VALUES(?,?,?,?,?,?)',(user['id'],eid,registration,stamp(start),stamp(end),stamp())).lastrowid)
                 for rid in keys: self.audit(db,user,action,'reservations',rid,'创建预约',request)
@@ -373,6 +497,7 @@ class Platform:
                             db.execute("UPDATE equipment SET status='maintenance' WHERE id=?",(e['id'],)); self.risk(db,e['id'],'装备归还报损，等待维修')
                             self.violation(db,r['user_id'],'damage',key,stamp(),data['note'],'pending')
                     self.notify(db,r['user_id'],f'预约 #{key} '+('已借出' if action=='borrow' else '已验收归还'))
+                    if action=='return': self.clear_risk(db,e['id'])
             elif action=='review_violation':
                 self.admin(user); v=row(db,'violations',key); require(v['status']=='pending' and data.get('reason'),'仅可核定待处理违规，须填写理由')
                 state='effective' if data.get('approve') is True else 'revoked'
@@ -402,7 +527,7 @@ class Platform:
                 role=data.get('role',target['role']); active=data.get('active',target['active'])
                 require(role in ('user','leader') and active in (0,1),'角色或状态无效')
                 if target['role']=='leader' and (role!='leader' or not active):
-                    require(not db.execute("SELECT 1 FROM activities WHERE owner_id=? AND status NOT IN ('ended','cancelled') UNION ALL SELECT 1 FROM equipment WHERE owner_id=? AND status!='retired'",(key,key)).fetchone(),'领队尚有活动或装备责任，须先移交')
+                    require(not db.execute("SELECT 1 FROM activities WHERE owner_id=? AND status NOT IN ('ended','cancelled') UNION ALL SELECT 1 FROM equipment WHERE owner_id=? AND status!='retired' UNION ALL SELECT 1 FROM reservations r JOIN equipment e ON e.id=r.equipment_id WHERE e.owner_id=? AND r.status IN ('reserved','borrowed','overdue')",(key,key,key)).fetchone(),'领队尚有活动或装备责任，须先移交')
                 db.execute('UPDATE users SET role=?,active=? WHERE id=?',(role,active,key))
                 self.notify(db,key,'管理员更新了你的角色或账号状态')
             elif action=='transfer':
@@ -419,17 +544,20 @@ class Platform:
             return {'id':key,'message':'操作成功'}
 
     def audits(self, user, filters):
+        with self.database.read() as db: user=row(db,'users',user['id'])
         self.admin(user)
         clauses=[]; values=[]
         for param,column in [('actor_id','actor_id'),('type','object_type'),('id','object_id')]:
             if filters.get(param): clauses.append(column+'=?'); values.append(filters[param])
         for param,operator in [('start','>='),('end','<')]:
             if filters.get(param): clauses.append('created'+operator+'?'); values.append(stamp(parse(filters[param])))
-        with self.database.transaction() as db:
-            return [dict(r) for r in db.execute('SELECT * FROM audit'+(' WHERE '+' AND '.join(clauses) if clauses else '')+' ORDER BY id DESC LIMIT 500',values)]
+        offset=int(filters.get('offset',0));require(offset>=0,'分页位置无效')
+        with self.database.read() as db:
+            return [dict(r) for r in db.execute('SELECT * FROM audit'+(' WHERE '+' AND '.join(clauses) if clauses else '')+' ORDER BY id DESC LIMIT 100 OFFSET ?',(*values,offset))]
 
     def statistics(self, user, start, end):
+        with self.database.read() as db: user=row(db,'users',user['id'])
         self.admin(user); start,end=stamp(parse(start)),stamp(parse(end)); require(start<end,'统计区间无效')
-        with self.database.transaction() as db:
+        with self.database.read() as db:
             definitions={'首次发布活动':('activities','first_published',''), '成功报名人次':('registrations','created',''), '其中已取消报名':('registrations','created'," AND status='cancelled'"), '完成借还':('reservations','returned'," AND status='completed'"), '有效违规':('violations','event_time'," AND status='effective'"), '新增用户':('users','created','')}
             return {name:db.execute(f'SELECT COUNT(*) FROM {table} WHERE {field}>=? AND {field}<?'+extra,(start,end)).fetchone()[0] for name,(table,field,extra) in definitions.items()}
