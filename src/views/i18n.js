@@ -5,6 +5,42 @@ const I18n = (() => {
   try { language = localStorage.getItem('trail-language') === 'en' ? 'en' : 'zh-CN'; } catch {}
   const catalog = new Map();
   const pairs = `
+K教练，友好的虚构健身助手|Coach K, a friendly fictional fitness assistant
+你好，我是 K 教练。|Hi, I’m Coach K.
+告诉我你的目标、经验和时间。我会一起帮你选运动、找器材，把训练步骤讲清楚。|Tell me your goal, experience and available time. Let’s find your activities and equipment, and walk through the training steps together.
+虚构角色 · 本地推荐助手|Fictional character · Local recommendation assistant
+主导航|Main navigation
+回到顶部|Back to top
+看看如何开始|See how it works
+每一步，都算数。|Every move counts.
+查看我的行程|View my plans
+从想练，|From intention.
+到开始练。|To motion.
+让器材、指导和伙伴，一路就位。|Your gear, guidance and people. All in place.
+训练准备步骤|Training preparation steps
+选目标|Find your focus
+找到自己的节奏|Start at your own pace
+选器材|Choose your gear
+合适的，才是好的|Find what fits your session
+学用法|Learn the moves
+每一次动作都有底气|Move with confidence
+今天，想怎样变强？|How will you grow today?
+从力量、户外有氧到灵活与核心，为自己的状态选一个起点。|Strength, outdoor cardio, mobility or core. Find a starting point that feels right.
+和运动助手一起规划|Plan with your fitness coach
+好器材，不必独自拥有。|Great gear. Meant to be shared.
+查看实际在役器材，选择借用时段；预约成功后，线下核验取用。|Explore in-service equipment and choose a time slot. Once booked, collect it in person.
+去选择器材|Find your equipment
+先学会，再练好。|Learn it. Then own it.
+了解使用前检查、动作步骤与注意事项；取用时请领队现场示范。|Check the equipment, learn the steps and know the precautions. Ask your leader for a demonstration at pickup.
+使用前，检查器材状态|Check the equipment before use
+从可控的轻强度开始|Start light and stay in control
+使用后，清洁并验收归还|Clean and return for inspection
+查看使用指南|Explore equipment guides
+下一步，|Your next move.
+现在开始。|Starts now.
+选一件器材，加入一次活动，把想法变成行动。|Pick your gear, join a session and put your plans in motion.
+先问问运动助手|Ask your fitness coach
+
 运动助手|Fitness coach
 训练时间须为15–120分钟|Session duration must be 15–120 minutes.
 请选择有效训练目标和经验|Choose a valid training goal and experience level.
@@ -534,7 +570,7 @@ TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature 
   }
   function apply(root = document.body) {
     observer.disconnect();
-    for (const host of document.querySelectorAll('header .right,.auth-tabs')) {
+    for (const host of document.querySelectorAll('.topbar-tools,.auth-tabs')) {
       if (!host.querySelector('[data-language]')) {
         const toggle = document.createElement('button');
         toggle.type = 'button'; toggle.dataset.language = ''; toggle.className = 'language-toggle';

@@ -30,18 +30,20 @@ let transitionVersion = 0;
 async function transitionContent(update, cardsOnly = false) {
   const version = ++transitionVersion;
   const current = document.querySelector(cardsOnly ? '#content .grid' : '#content');
+  const direction = cardsOnly ? 1 : (['activities','equipment','coach','records','messages','leader','admin','audit'].indexOf(pendingPage) >= ['activities','equipment','coach','records','messages','leader','admin','audit'].indexOf(page) ? 1 : -1);
   if (current && !reducedMotion.matches) {
-    await current.animate([{opacity:1,transform:'translateY(0)'},{opacity:0,transform:'translateY(-5px)'}],
-      {duration:100,easing:'ease-out',fill:'forwards'}).finished.catch(()=>{});
+    await current.animate([{opacity:1,transform:'translateX(0) scale(1)'},{opacity:0,transform:`translateX(${-direction*12}px) scale(.992)`}],
+      {duration:140,easing:'cubic-bezier(.4,0,1,1)',fill:'forwards'}).finished.catch(()=>{});
   }
   if (version !== transitionVersion) return;
   update();
   const next = document.querySelector(cardsOnly ? '#content .grid' : '#content');
   if (next && !reducedMotion.matches) {
-    next.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'translateY(0)'}],
-      {duration:320,easing:'cubic-bezier(.22,1,.36,1)'});
+    next.animate([{opacity:0,transform:`translateX(${direction*28}px) scale(.995)`},{opacity:1,transform:'translateX(0) scale(1)'}],
+      {duration:460,easing:'cubic-bezier(.16,1,.3,1)'});
   }
 }
+let pendingPage = 'activities';
 
 async function api(path,data) {
   const response = await fetch('/api/'+path,{method:data?'POST':'GET',headers:data?{'Content-Type':'application/json','X-Requested-With':'TrailTogether'}:{},body:data?JSON.stringify(data):undefined});
@@ -112,16 +114,22 @@ function render() {
   const nav=[['activities','⌁','发现活动'],['equipment','♧','健身器材'],['coach','✦','运动助手'],['records','▤','我的行程'],['messages','◇','消息与信用']];
   if(state.user.role==='leader')nav.push(['leader','⚑','领队工作台']);
   if(state.user.role==='admin')nav.push(['admin','▦','管理控制台'],['audit','≡','审计与统计']);
-  app.innerHTML=`<div class="shell"><aside>${brand()}<div class="nav-label">TRAIN / SHARE / REPEAT</div><nav>${nav.map(([id,icon,name])=>`<button data-page="${id}" class="${page===id?'active':''}"><span class="icon">${icon}</span>${name}</button>`).join('')}</nav><div class="aside-note">好器材，值得一起用。<br>每一份努力，都在积累力量。<br><br>时间统一显示为北京时间 UTC+8</div><div class="profile"><span class="avatar">${text(state.user.name[0])}</span><div>${userText(state.user.name)}<small>${label(state.user.role)}</small></div><button data-action="logout" title="退出">↗</button></div></aside><main class="main"><header><span class="crumb">K's Muscle &nbsp; / &nbsp; ${nav.find(n=>n[0]===page)?.[2]||''}</span><div class="right"><span class="live">今天，也要比昨天更强一点</span><button data-page="messages">◇ &nbsp; ${state.notifications.filter(n=>!n.read).length}</button></div></header><div id="content"></div><footer class="footer"><span>K's Muscle · 让每一份力量被共享</span><span>线下交接 · 线上协同</span></footer></main></div>`;
+  app.innerHTML=`<div class="shell ${page==='activities'?'is-home':''}"><aside class="topbar">${brand()}<nav aria-label="主导航">${nav.map(([id,icon,name])=>`<button data-page="${id}" class="${page===id?'active':''}" ${page===id?'aria-current="page"':''}><span class="icon">${icon}</span><span>${name}</span></button>`).join('')}</nav><div class="topbar-tools"><button class="message-shortcut" data-page="messages" aria-label="消息与信用">◇<span class="notification-count">${state.notifications.filter(n=>!n.read).length}</span></button><div class="profile"><span class="avatar">${text(state.user.name[0])}</span><span class="profile-name">${userText(state.user.name)}</span><button data-action="logout" title="退出">↗</button></div></div></aside><main class="main"><header class="workspace-header"><span class="crumb">K's Muscle &nbsp; / &nbsp; ${nav.find(n=>n[0]===page)?.[2]||''}</span><span class="live">今天，也要比昨天更强一点</span></header><div id="content"></div><footer class="footer"><div>${brand()}<p>K's Muscle · 让每一份力量被共享</p></div><div><span>线下交接 · 线上协同</span><small>时间统一显示为北京时间 UTC+8</small></div><button data-scroll="top" aria-label="回到顶部">↑</button></footer></main><button class="coach-orb" data-page="coach" aria-label="运动助手"><span>✦</span><span>运动助手</span></button><div class="scroll-progress" aria-hidden="true"></div></div>`;
   const renderers={activities:activitiesView,equipment:equipmentView,coach:coachView,records:recordsView,messages:messagesView,leader:leaderView,admin:adminView,audit:auditView};
   document.querySelector('#content').innerHTML=(renderers[page]||activitiesView)();
+  setupFlowMotion();
+  setupCoachPickers();
   const searchInput=document.querySelector('#search');
   if(searchInput)searchInput.oninput=event=>{search=event.target.value;const pos=event.target.selectionStart;render();const input=document.querySelector('#search');input.focus();input.setSelectionRange(pos,pos);};
 }
 function heading(english,title,subtitle,extra=''){return `<div class="page-title"><div><div class="eyebrow">${english}</div><h1>${title}</h1><p class="muted">${subtitle}</p></div>${extra}</div>`;}
 let coachResult=null;
+const coachCharacter = `<svg class="coach-character" viewBox="0 0 300 340" role="img" aria-label="K教练，友好的虚构健身助手"><defs><linearGradient id="coach-shirt" x2="1" y2="1"><stop stop-color="#d9fa55"/><stop offset="1" stop-color="#a7ca37"/></linearGradient></defs><ellipse cx="150" cy="320" rx="83" ry="12" fill="#29361b12"/><g class="coach-body"><path d="M107 247 96 307q14 13 38 2l16-58 16 58q24 11 38-2l-11-60" fill="#303a30"/><path d="M95 303q-18 3-20 15h60v-14m31 0v14h60q-2-12-23-15" fill="#1c251f"/><path d="M105 131c-28-5-46 11-51 34l-7 35c-2 15 13 27 27 18l28-31m93-56c29-6 46 12 51 34l7 35c2 15-13 27-27 18l-28-31" fill="#ddb18b"/><path d="M65 167c-12-10-22-26-22-38l3-30c2-9 15-9 17 1l2 22 19 25" fill="#eac39f"/><path d="M239 167c12-10 22-26 22-38l-3-30c-2-9-15-9-17 1l-2 22-19 25" fill="#eac39f"/><path d="M99 135q21-15 51-15t51 15l14 52-22 12v60q-43 19-86 0v-60l-22-12Z" fill="url(#coach-shirt)"/><path d="M112 162q15 9 30 0m16 0q15 9 30 0m-38 16v61m-28-28q28 9 56 0" stroke="#8eaf3866" stroke-width="3" stroke-linecap="round"/><path d="M128 120v-25h44v25q-22 24-44 0" fill="#dbae89"/><rect x="110" y="43" width="80" height="77" rx="35" fill="#eac39f"/><path d="M109 73q-5-46 41-46t41 46l-12-22q-29 15-59 0Z" fill="#333c30"/><path d="M111 62q39-13 78 0v12q-39-12-78 0Z" fill="#b9dd48"/><path d="M132 82h1m34 0h1" stroke="#30382b" stroke-width="7" stroke-linecap="round"/><path class="coach-smile" d="M138 98q12 12 24 0" stroke="#865a40" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="123" cy="94" r="6" fill="#e5a58c" opacity=".6"/><circle cx="177" cy="94" r="6" fill="#e5a58c" opacity=".6"/><path d="m138 184 9-15v10h15l-11 17v-11Z" fill="#334521"/></g></svg>`;
+function coachWelcome(){
+  return `<section class="coach-welcome"><div class="coach-portrait">${coachCharacter}<span class="coach-name">COACH K / LOCAL GUIDE</span></div><div class="coach-bubble"><div class="eyebrow">MEET YOUR TRAINING PARTNER</div><h2>你好，我是 K 教练。</h2><p>告诉我你的目标、经验和时间。我会一起帮你选运动、找器材，把训练步骤讲清楚。</p><div class="coach-identity">虚构角色 · 本地推荐助手</div></div></section>`;
+}
 function coachView(){
-  return heading('YOUR LOCAL FITNESS COACH','今天，怎么练？','选择目标和经验，获取活动、器材与使用指南。')+`<div class="notice">本地推荐助手：使用精选训练知识与系统实际库存，无需 API Key。</div><section class="panel"><div class="form-grid">${select('coach_goal','训练目标',[['strength','基础力量'],['cardio','户外有氧'],['mobility','灵活与核心']])}${select('coach_level','运动经验',[['beginner','刚刚开始'],['regular','规律运动']])}${field('coach_minutes','可用时间（分钟）','number',30)}</div>${button('coach_recommend','','生成我的建议','primary')}</section><div id="coach-result">${coachResult?coachResultView(coachResult):empty('选好目标，开始你的第一份运动计划。')}</div>`;
+  return heading('YOUR LOCAL FITNESS COACH','今天，怎么练？','选择目标和经验，获取活动、器材与使用指南。')+`<div class="coach-layout"><div class="coach-training"><section class="panel"><div class="form-grid">${select('coach_goal','训练目标',[['strength','基础力量'],['cardio','户外有氧'],['mobility','灵活与核心']])}${select('coach_level','运动经验',[['beginner','刚刚开始'],['regular','规律运动']])}${field('coach_minutes','可用时间（分钟）','number',30)}</div>${button('coach_recommend','','生成我的建议','primary')}</section><div id="coach-narration" aria-live="polite"></div><div id="coach-result">${coachResult?coachResultView(coachResult):empty('选好目标，开始你的第一份运动计划。')}</div></div><div class="coach-side">${coachWelcome()}</div></div>`;
 }
 function coachResultView(result){
   return `<section class="panel"><h2>你的训练安排</h2><p class="muted">${text(result.summary)}</p><p>${text(result.focus)}</p><div class="stats">${Object.entries(result.plan).map(([key,value])=>`<div class="stat"><small>${{warmup:'热身',training:'训练',cooldown:'放松'}[key]}</small><p>${text(value)}</p></div>`).join('')}</div><p class="notice warning">${text(result.safety)}</p></section><section class="panel"><h2>推荐器材与使用指南</h2>${result.equipment.map(e=>`<div class="coach-guide"><div class="panel-head"><h3>${userText(e.name)}</h3>${button('reserve',e.id,'预约器材 →')}</div><p class="meta">${text(e.asset)} · ${text(e.title)}</p><p>${text(e.preparation)}</p><ol>${e.steps.map(step=>`<li>${text(step)}</li>`).join('')}</ol><p class="notice">${text(e.caution)}</p></div>`).join('')||empty('当前没有匹配的在役器材，可先进行轻松步行和徒手热身。')}</section><section class="panel"><h2>可以参加的活动</h2>${result.activities.map(a=>`<div class="row"><div><strong>${userText(a.title)}</strong><span>${text(a.difficulty)}</span> · ${date(a.start)}</div>${button('activity',a.id,'活动详情')}</div>`).join('')||empty('当前没有符合条件的开放活动，请稍后查看。')}</section>`;
@@ -132,7 +140,17 @@ function activityCard(a,index){
 function activitiesView(){
   const published=state.activities.filter(a=>a.status==='published');
   const list=state.activities.filter(a=>['published','running','ended'].includes(a.status)&&(filter==='全部'||a.difficulty===filter)&&a.title.includes(search));
-  return heading('MOVE WITH PURPOSE','你的力量，从这里开始','借用合适的器材，加入运动计划，让每一次训练更有动力。')+`<section class="hero"><div class="hero-copy"><div class="eyebrow">LESS WAITING. MORE TRAINING.</div><h2>器材共享。<br>力量，不设限。</h2><p>不必拥有所有器材，也能开始认真训练。按时预约、线下取用，和伙伴一起把热爱练成日常。</p><button data-page="equipment"><span>探索健身器材</span><span aria-hidden="true"> ↗</span></button></div><div class="strength-art" aria-hidden="true"><div class="orbit"></div><span class="strength-number">01 / STRONGER TOGETHER</span>${muscleArt}<span class="strength-caption">BUILD YOUR<br>OWN STRENGTH.</span></div></section><div class="stats"><div class="stat"><small>正在招募的活动</small><b>${published.length.toString().padStart(2,'0')}</b><small>发现下一段旅程 ↗</small></div><div class="stat"><small>在役共享装备</small><b>${state.equipment.filter(e=>e.status==='active').length.toString().padStart(2,'0')}</b><small>按件预约 · 轻装出行</small></div><div class="stat"><small>我的有效报名</small><b>${state.registrations.filter(r=>r.user_id===state.user.id&&['registered','checked_in'].includes(r.status)).length.toString().padStart(2,'0')}</b><small>把期待写进行程</small></div><div class="stat"><small>我的待取用装备</small><b>${state.reservations.filter(r=>r.user_id===state.user.id&&r.status==='reserved').length.toString().padStart(2,'0')}</b><small>线下交接 · 出发有备</small></div></div><section class="gear-preview"><div class="section-heading"><div><div class="eyebrow">YOUR NEXT SESSION, EQUIPPED</div><h2>器材就位，你来开练</h2></div><button data-page="equipment"><span>查看全部器材</span> ↗</button></div><div class="grid">${state.equipment.filter(e=>e.status==='active').slice(0,3).map(e=>`<article class="card gear-card"><div class="equipment-symbol">${gearArt(e.type)}<span class="asset-tag">${text(e.asset)}</span></div><div class="card-body">${badge(e.status)}<h3>${userText(e.name)}</h3><p class="meta">${userText(e.place)}</p><div class="card-footer"><small>按件预约 · 线下交接</small>${button('reserve',e.id,'预约器材 →')}</div></div></article>`).join('')||empty('暂时没有在役装备')}</div></section><div class="section-heading"><h2>一起动起来</h2><span class="muted small">找到你的节奏，也找到你的伙伴</span></div><div class="filters">${['全部','入门','轻松','进阶'].map(f=>`<button data-filter="${f}" class="${filter===f?'selected':''}">${f}</button>`).join('')}<input id="search" aria-label="搜索活动" placeholder="搜索感兴趣的活动…" value="${text(search)}"></div><div class="grid">${list.map(activityCard).join('')}</div>${!list.length?empty('暂时没有符合条件的活动，换个条件试试。'):''}`;
+  const gear=state.equipment.filter(e=>e.status==='active');
+  return `<section class="hero flow-hero" id="top"><div class="hero-grid" aria-hidden="true"></div><div class="hero-copy"><div class="eyebrow"><span class="status-dot"></span> BUILT FOR YOUR NEXT MOVE</div><h1>你的力量，从这里开始</h1><h2><span>器材共享。</span><br><span class="accent-text">力量，不设限。</span></h2><p>不必拥有所有器材，也能开始认真训练。按时预约、线下取用，和伙伴一起把热爱练成日常。</p><div class="hero-actions"><button class="primary" data-page="equipment"><span>探索健身器材</span><span aria-hidden="true">↗</span></button><button class="ghost" data-scroll="flow"><span>看看如何开始</span><span aria-hidden="true">↓</span></button></div><div class="hero-footnote"><span>01 — RESERVE</span><span>02 — TRAIN</span><span>03 — REPEAT</span></div></div><div class="hero-scene" aria-hidden="true"><div class="scene-ring ring-one"></div><div class="scene-ring ring-two"></div><span class="scene-coordinate">K/M — TRAINING SYSTEM</span><div class="hero-muscle">${muscleArt}</div><div class="floating-tag tag-one"><span class="status-dot"></span> READY WHEN YOU ARE</div><div class="floating-tag tag-two"><span>↗</span> YOUR NEXT LEVEL</div><span class="scene-word">STRONGER.</span></div><div class="scroll-cue"><span>SCROLL TO MOVE</span><i></i></div></section>
+  <div class="motion-band" aria-hidden="true"><div>${Array.from({length:4},()=>'<span>GEAR UP</span><b>✳</b><span class="outline-word">GET STRONG</span><b>✳</b><span>TOGETHER</span><b>✳</b>').join('')}</div></div>
+  <section class="home-section session-overview" data-reveal><div class="section-heading"><div><div class="eyebrow">YOUR MOMENTUM</div><h2>每一步，都算数。</h2></div><button data-page="records"><span>查看我的行程</span> ↗</button></div><div class="stats"><div class="stat"><small>正在招募的活动</small><b>${published.length.toString().padStart(2,'0')}</b><span class="stat-index">/ 01</span></div><div class="stat"><small>在役共享装备</small><b>${gear.length.toString().padStart(2,'0')}</b><span class="stat-index">/ 02</span></div><div class="stat"><small>我的有效报名</small><b>${state.registrations.filter(r=>r.user_id===state.user.id&&['registered','checked_in'].includes(r.status)).length.toString().padStart(2,'0')}</b><span class="stat-index">/ 03</span></div><div class="stat"><small>我的待取用装备</small><b>${state.reservations.filter(r=>r.user_id===state.user.id&&r.status==='reserved').length.toString().padStart(2,'0')}</b><span class="stat-index">/ 04</span></div></div></section>
+  <section class="home-section flow-section" id="flow"><div class="flow-intro" data-reveal><div class="eyebrow">A LITTLE GUIDANCE. A LOT OF POTENTIAL.</div><h2><span>从想练，</span><br><span class="accent-text">到开始练。</span></h2><p>让器材、指导和伙伴，一路就位。</p><div class="flow-tabs" role="tablist" aria-label="训练准备步骤">${[['选目标','找到自己的节奏'],['选器材','合适的，才是好的'],['学用法','每一次动作都有底气']].map(([title,subtitle],i)=>`<button class="flow-tab ${i===0?'selected':''}" data-flow-step="${i}" id="flow-tab-${i}" role="tab" aria-selected="${i===0}" aria-controls="flow-stage-${i}" tabindex="${i===0?0:-1}"><span class="step-number">0${i+1}</span><span><strong>${title}</strong><small>${subtitle}</small></span><span class="step-arrow">↗</span></button>`).join('')}</div></div><div class="flow-stage-wrap" data-reveal>
+  <section class="flow-stage" id="flow-stage-0" role="tabpanel" aria-labelledby="flow-tab-0"><div class="stage-meta"><span>01 / FIND YOUR FOCUS</span><span class="status-dot"></span></div><h3>今天，想怎样变强？</h3><p>从力量、户外有氧到灵活与核心，为自己的状态选一个起点。</p><div class="focus-visual"><span>STRENGTH</span><div>${muscleArt}</div><span>MOBILITY & CORE</span></div><button class="primary" data-page="coach"><span>和运动助手一起规划</span> ↗</button></section>
+  <section class="flow-stage" id="flow-stage-1" role="tabpanel" aria-labelledby="flow-tab-1" hidden><div class="stage-meta"><span>02 / FIND YOUR GEAR</span><span class="status-dot"></span></div><h3>好器材，不必独自拥有。</h3><p>查看实际在役器材，选择借用时段；预约成功后，线下核验取用。</p><div class="stage-gear">${dumbbellArt}<span>SHARE THE GEAR.<br>OWN THE EFFORT.</span></div><button class="primary" data-page="equipment"><span>去选择器材</span> ↗</button></section>
+  <section class="flow-stage" id="flow-stage-2" role="tabpanel" aria-labelledby="flow-tab-2" hidden><div class="stage-meta"><span>03 / MOVE WITH CONFIDENCE</span><span class="status-dot"></span></div><h3>先学会，再练好。</h3><p>了解使用前检查、动作步骤与注意事项；取用时请领队现场示范。</p><ol class="guide-preview"><li><b>01</b><span>使用前，检查器材状态</span></li><li><b>02</b><span>从可控的轻强度开始</span></li><li><b>03</b><span>使用后，清洁并验收归还</span></li></ol><button class="primary" data-page="coach"><span>查看使用指南</span> ↗</button></section></div></section>
+  <section class="home-section gear-preview" id="gear" data-reveal><div class="section-heading"><div><div class="eyebrow">THE SHARED LOCKER / 01</div><h2>器材就位，你来开练</h2></div><button data-page="equipment"><span>查看全部器材</span> ↗</button></div><div class="grid">${gear.slice(0,3).map((e,i)=>`<article class="card gear-card" data-reveal><div class="equipment-symbol">${gearArt(e.type)}<span class="asset-tag">${text(e.asset)}</span><span class="gear-number">0${i+1}</span></div><div class="card-body">${badge(e.status)}<h3>${userText(e.name)}</h3><p class="meta">${userText(e.place)}</p><div class="card-footer"><small>按件预约 · 线下交接</small>${button('reserve',e.id,'预约器材 →')}</div></div></article>`).join('')||empty('暂时没有在役装备')}</div></section>
+  <section class="home-section activity-section" id="sessions" data-reveal><div class="section-heading"><div><div class="eyebrow">FIND YOUR PEOPLE / 02</div><h2>一起动起来</h2></div><span class="muted small">找到你的节奏，也找到你的伙伴</span></div><div class="filters">${['全部','入门','轻松','进阶'].map(f=>`<button data-filter="${f}" class="${filter===f?'selected':''}">${f}</button>`).join('')}<input id="search" aria-label="搜索活动" placeholder="搜索感兴趣的活动…" value="${text(search)}"></div><div class="grid">${list.map(activityCard).join('')}</div>${!list.length?empty('暂时没有符合条件的活动，换个条件试试。'):''}</section>
+  <section class="closing-section" data-reveal><div class="eyebrow">NO PERFECT START. JUST YOUR NEXT MOVE.</div><h2><span>下一步，</span><span class="accent-text">现在开始。</span></h2><p>选一件器材，加入一次活动，把想法变成行动。</p><div class="hero-actions"><button class="primary" data-page="equipment"><span>探索健身器材</span> ↗</button><button class="ghost" data-page="coach"><span>先问问运动助手</span> ✦</button></div></section>`;
 }
 function equipmentView(){
   const list=state.equipment.filter(e=>e.status==='active');
@@ -192,6 +210,8 @@ async function handle(action,id){
     try{
       coachResult=await api('coach',{goal:document.querySelector('[name=coach_goal]').value,level:document.querySelector('[name=coach_level]').value,minutes:Number(document.querySelector('[name=coach_minutes]').value),language:I18n.language});
       container.innerHTML=coachResultView(coachResult);
+      document.querySelector('#coach-narration').innerHTML=`<div class="coach-explanation"><span class="coach-mini">✦ K</span><div><strong>${I18n.language==='en'?'Let’s take it one step at a time.':'我们一步一步来。'}</strong><p>${text(coachResult.focus)} · ${text(coachResult.plan.warmup)} → ${text(coachResult.plan.training)} → ${text(coachResult.plan.cooldown)}</p></div></div>`;
+      document.querySelector('.coach-welcome')?.classList.add('is-explaining');
     }catch(error){toast(error.message);}
     return;
   }
@@ -234,10 +254,100 @@ async function handle(action,id){
 document.addEventListener('click',async event=>{
   const target=event.target.closest('button') || event.target.closest('.card')?.querySelector('[data-action]');if(!target || target.disabled)return;
   if(target.hasAttribute('data-language') && page==='coach' && coachResult){await handle('coach_recommend');return;}
+  if(target.dataset.scroll){const behavior=reducedMotion.matches?'instant':'smooth';if(target.dataset.scroll==='top')window.scrollTo({top:0,behavior});else document.getElementById(target.dataset.scroll)?.scrollIntoView({behavior,block:'start'});return;}
+  if(target.dataset.flowStep!==undefined){selectFlowStep(Number(target.dataset.flowStep));return;}
   if(target.dataset.auth){authMode=target.dataset.auth;renderAuth();return;}
   if(target.dataset.demo){document.querySelector('[name=account]').value=target.dataset.demo+'@example.test';const password=document.querySelector('[name=password]');if(password)password.value='TrailDemo2026!';return;}
-  if(target.dataset.page){if(page===target.dataset.page)return;await transitionContent(()=>{page=target.dataset.page;filter='全部';search='';render();});return;}
+  if(target.dataset.page){if(page===target.dataset.page)return;pendingPage=target.dataset.page;await transitionContent(()=>{page=target.dataset.page;filter='全部';search='';render();window.scrollTo({top:0,behavior:'instant'});});return;}
   if(target.dataset.filter){if(filter===target.dataset.filter)return;await transitionContent(()=>{filter=target.dataset.filter;render();},true);return;}
   if(target.dataset.action){target.disabled=true;try{await handle(target.dataset.action,Number(target.dataset.id)||undefined);}catch(error){toast(error.message);}finally{target.disabled=false;}}
+});
+
+let flowObserver;
+function setupCoachPickers(){
+  if(page!=='coach')return;
+  document.querySelectorAll('#content select').forEach((native,index)=>{
+    const wrapper=document.createElement('div');wrapper.className='coach-picker';
+    native.before(wrapper);wrapper.append(native);native.classList.add('picker-native');native.tabIndex=-1;native.setAttribute('aria-hidden','true');
+    const trigger=document.createElement('button');trigger.type='button';trigger.className='picker-trigger';
+    trigger.setAttribute('aria-haspopup','listbox');trigger.setAttribute('aria-expanded','false');
+    const menu=document.createElement('div');menu.className='picker-menu';menu.id=`coach-picker-${index}`;menu.setAttribute('role','listbox');menu.hidden=true;
+    trigger.setAttribute('aria-controls',menu.id);
+    const title=native.parentElement.parentElement.firstChild.textContent;
+    trigger.setAttribute('aria-label',title);
+    wrapper.append(trigger,menu);
+    function sync(){
+      trigger.replaceChildren();const caption=document.createElement('span');caption.textContent=native.selectedOptions[0].textContent;trigger.append(caption);
+      const chevron=document.createElement('span');chevron.className='picker-chevron';chevron.textContent='⌄';chevron.setAttribute('aria-hidden','true');trigger.append(chevron);
+      menu.replaceChildren();
+      [...native.options].forEach(option=>{
+        const choice=document.createElement('button');choice.type='button';choice.setAttribute('role','option');choice.setAttribute('aria-selected',String(option.selected));choice.className='picker-option';choice.tabIndex=-1;
+        const name=document.createElement('span');name.textContent=option.textContent;choice.append(name);
+        const check=document.createElement('span');check.textContent=option.selected?'✓':'';check.setAttribute('aria-hidden','true');choice.append(check);
+        choice.onclick=()=>{native.value=option.value;native.dispatchEvent(new Event('change',{bubbles:true}));close(true);};menu.append(choice);
+      });
+    }
+    function close(focus=false){menu.hidden=true;trigger.setAttribute('aria-expanded','false');if(focus)trigger.focus();}
+    trigger.onclick=()=>{
+      if(!menu.hidden){close();return;}
+      document.querySelectorAll('.picker-menu').forEach(el=>{el.hidden=true;el.previousElementSibling?.setAttribute('aria-expanded','false');});
+      menu.hidden=false;trigger.setAttribute('aria-expanded','true');menu.querySelector('[aria-selected=true]')?.focus();
+    };
+    wrapper.addEventListener('keydown',event=>{
+      if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close(true);}
+      if(['ArrowDown','ArrowUp','Home','End'].includes(event.key)){
+        event.preventDefault();if(menu.hidden){trigger.click();return;}
+        const choices=[...menu.children],at=choices.indexOf(document.activeElement);
+        const next=event.key==='Home'?0:event.key==='End'?choices.length-1:(at+(event.key==='ArrowDown'?1:-1)+choices.length)%choices.length;
+        choices[next].focus();
+      }
+    });
+    wrapper.addEventListener('focusout',event=>{if(!wrapper.contains(event.relatedTarget))close();});
+    native.addEventListener('change',sync);sync();
+  });
+}
+document.addEventListener('pointerdown',event=>{
+  document.querySelectorAll('.coach-picker').forEach(wrapper=>{if(!wrapper.contains(event.target)){wrapper.querySelector('.picker-menu').hidden=true;wrapper.querySelector('.picker-trigger').setAttribute('aria-expanded','false');}});
+});
+let progressFrame=0;
+function setupFlowMotion(){
+  flowObserver?.disconnect();
+  const nodes=document.querySelectorAll('[data-reveal]');
+  if(reducedMotion.matches || !('IntersectionObserver' in window)) return;
+  flowObserver=new IntersectionObserver(entries=>{
+    for(const entry of entries)if(entry.isIntersecting){entry.target.classList.add('is-visible');flowObserver.unobserve(entry.target);}
+  },{threshold:.08,rootMargin:'0px 0px 35px 0px'});
+  for(const node of nodes){
+    if(node.getBoundingClientRect().top>innerHeight){node.classList.add('will-reveal');flowObserver.observe(node);}
+  }
+  updateScrollProgress();
+}
+function updateScrollProgress(){
+  const bar=document.querySelector('.scroll-progress');
+  if(bar)bar.style.transform=`scaleX(${Math.min(1,scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight))})`;
+  progressFrame=0;
+}
+window.addEventListener('scroll',()=>{if(!progressFrame)progressFrame=requestAnimationFrame(updateScrollProgress);},{passive:true});
+reducedMotion.addEventListener('change',()=>{
+  flowObserver?.disconnect();
+  document.querySelectorAll('.will-reveal').forEach(node=>node.classList.add('is-visible'));
+});
+function selectFlowStep(index,focus=false){
+  document.querySelectorAll('[data-flow-step]').forEach((tab,i)=>{
+    const selected=i===index;tab.classList.toggle('selected',selected);tab.setAttribute('aria-selected',String(selected));tab.tabIndex=selected?0:-1;
+    if(selected&&focus)tab.focus();
+  });
+  document.querySelectorAll('.flow-stage').forEach((panel,i)=>{
+    panel.hidden=i!==index;
+    if(i===index&&!reducedMotion.matches)panel.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'translateY(0)'}],{duration:400,easing:'cubic-bezier(.22,1,.36,1)'});
+  });
+}
+document.addEventListener('keydown',event=>{
+  const tab=event.target.closest('[data-flow-step]');if(!tab)return;
+  let index=Number(tab.dataset.flowStep);
+  if(['ArrowRight','ArrowDown'].includes(event.key))index=(index+1)%3;
+  else if(['ArrowLeft','ArrowUp'].includes(event.key))index=(index+2)%3;
+  else if(event.key==='Home')index=0;else if(event.key==='End')index=2;else return;
+  event.preventDefault();selectFlowStep(index,true);
 });
 refresh();
