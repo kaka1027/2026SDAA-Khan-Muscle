@@ -624,6 +624,51 @@ html[data-theme=light] .equipment-thumb { color: #405a2e; background: #ecf2e1; }
 .equipment-thumb svg { width: 43px; height: 38px; }
 .equipment-card-body { display: flex; flex-direction: column; min-width: 0; }
 .equipment-card .card-footer { justify-content: flex-end; gap: 6px 10px; }
+.equipment-grid .has-equipment-photo {
+  position: relative;
+  isolation: isolate;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 184px;
+}
+.equipment-photo {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: -1;
+  width: 51%;
+  margin: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.equipment-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: right center;
+  mask-image: linear-gradient(to left, #000 0%, #000 26%, #000b 55%, transparent 100%);
+  filter: saturate(.8) brightness(.86);
+}
+html[data-theme=light] .equipment-photo img { filter: saturate(.82); }
+.equipment-photo figcaption {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #101710e8;
+  color: #f2f6ee;
+  font-size: 10px;
+  line-height: 1.45;
+}
+.has-equipment-photo .equipment-card-body > :not(.card-footer) { max-width: 58%; }
+.has-equipment-photo .card-footer { justify-content: flex-start; max-width: 72%; }
+@media (max-width:760px) {
+  .equipment-photo { width: 47%; }
+  .has-equipment-photo .equipment-card-body > :not(.card-footer) { max-width: 65%; }
+  .has-equipment-photo .card-footer { max-width: 65%; }
+  .has-equipment-photo .card-footer button { font-size: 12px; padding-inline: 7px; }
+}
 .booking-item {
   border-bottom: 1px solid var(--line);
   padding-bottom: 10px;

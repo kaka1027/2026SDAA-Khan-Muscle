@@ -135,6 +135,7 @@ Khan 运动助手|Khan Sports Guide
 大学城中心湖|University Town Central Lake
 火炉山|Mount Huolu
 场景参考图|Illustrative photo
+器材参考图|Equipment reference photo
 看准备清单和四步运动流程|See what to bring and the four steps
 找可借器材、看用法、选时段|Find gear, see how to use it and choose a time
 本场须知|Activity notes

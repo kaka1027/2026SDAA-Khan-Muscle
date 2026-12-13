@@ -70,6 +70,19 @@ docs/
 - 白云山，Popolon，CC BY-SA 3.0。 [原图](https://commons.wikimedia.org/wiki/File:Guangzhou_BaiyunShan.jpg) · [许可](https://creativecommons.org/licenses/by-sa/3.0/)
 - 大学城中心湖，Jasonjiang.1998，CC BY-SA 4.0。 [原图](https://commons.wikimedia.org/wiki/File:Lake_View,_Guangzhou_Higher_Education_Mega_Center_Central_Lake_Park_20251025-B.jpg) · [许可](https://creativecommons.org/licenses/by-sa/4.0/)
 - 火炉山凤凰亭眺望，Jasonjiang.1998，CC BY-SA 4.0。 [原图](https://commons.wikimedia.org/wiki/File:View_from_Fenghuang_Pavilion,_Mount_Huolu_20251209-A.jpg) · [许可](https://creativecommons.org/licenses/by-sa/4.0/)
+
+器材目录实拍参考图来自 Wikimedia Commons。项目对照片进行了裁切、缩放和 WebP 转换，登山杖照片也调整了角度。各图沿用原许可。
+
+| 卡片图片 | 摄影或来源 | 许可 |
+| --- | --- | --- |
+| [轻量登山杖](https://commons.wikimedia.org/wiki/File:Retracted_trekking_poles.jpg) | Sarang | 公有领域 |
+| [碳纤维登山杖](https://commons.wikimedia.org/wiki/File:TrekkingPolesCarbonWoman.jpg) | Cactus26，Komperdell | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| [徒步背包](https://commons.wikimedia.org/wiki/File:Backpacking_gear_backcountry_hiking_camping_visitor_hoh_rainforest_d_archuleta_march_05_2015_(22453621023).jpg) | Olympic National Park | 公有领域 |
+| [户外头灯](https://commons.wikimedia.org/wiki/File:Zebralight_H600Fc_Mk_IV_headlamp_with_its_headband.jpg) | Siarhei Besarab | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| [可调节哑铃](https://commons.wikimedia.org/wiki/File:TwoDumbbells.JPG) | GeorgeStepanek | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| [训练垫](https://commons.wikimedia.org/wiki/File:Yoga_mat.jpg) | Gausanchennai | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| [训练弹力带](https://commons.wikimedia.org/wiki/File:Resistance_Band_(cropped).jpg) | Corn cheese | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+
 - **柔和交互**：按钮按压回弹、运动助手圆角浮层选择、页面定向轻滑与淡入；支持键盘操作和减少动态效果。
 
 - 账号注册、登录、退出、教学密码重置，角色授权及责任移交。

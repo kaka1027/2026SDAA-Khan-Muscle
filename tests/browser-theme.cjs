@@ -100,7 +100,16 @@ const assert=require('node:assert/strict');
    await equipmentCard.screenshot({path:`.tmp/khan-home-${mode}.png`});
    await page.screenshot({path:`.tmp/${mode}-home.png`,fullPage:true});
    for(const [route,entry] of [['equipment',equipmentNav],['coach',page.getByRole('button',{name:'找 Khan',exact:true})],['records',page.locator('nav [data-page=records]')],['messages',messages]]){
-    await entry.click();await page.waitForTimeout(550);await page.screenshot({path:`.tmp/${mode}-${route}.png`,fullPage:true});
+    await entry.click();await page.waitForTimeout(550);
+    if(route==='equipment'){
+     const photos=page.locator('.equipment-photo img');
+     assert.deepEqual(await photos.evaluateAll(images=>images.map(image=>image.getAttribute('src'))),
+      ['poles-light','backpack','headlamp','poles-carbon','dumbbell','mat','band'].map(name=>`/media/equipment-${name}.webp`));
+     await photos.last().scrollIntoViewIfNeeded();
+     await page.waitForFunction(()=>Array.from(document.querySelectorAll('.equipment-photo img')).every(image=>image.naturalWidth===700));
+     assert.match(await photos.first().evaluate(image=>getComputedStyle(image).maskImage),/^linear-gradient\(to left,/);
+    }
+    await page.screenshot({path:`.tmp/${mode}-${route}.png`,fullPage:true});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
    }
    await page.locator('nav [data-page=equipment]').click();await page.locator('[data-action=reserve]').first().click();
@@ -208,6 +217,19 @@ with sqlite3.connect(sys.argv[1]) as db:
   await page.locator('[data-collection=equipment]').click();
   await page.getByRole('heading',{name:'分页测试弹力带',exact:true}).waitFor();
   assert.equal(await page.locator('[name=catalog_type]').inputValue(),'弹力带');
+  const mobileEquipment=page.locator('.equipment-card').filter({hasText:'分页测试弹力带'});
+  assert.equal(await mobileEquipment.locator('img').getAttribute('src'),'/media/equipment-band.webp');
+  await mobileEquipment.scrollIntoViewIfNeeded();
+  await page.waitForFunction(()=>document.querySelector('.equipment-photo img')?.naturalWidth>0);
+  assert.equal(await mobileEquipment.evaluate(card=>{
+   const photo=card.querySelector('.equipment-photo').getBoundingClientRect();
+   const buttons=[...card.querySelectorAll('.card-footer button')];
+   return photo.right===card.getBoundingClientRect().right-1 && buttons.every(button=>{
+    const bounds=button.getBoundingClientRect();
+    return document.elementFromPoint(bounds.x+bounds.width/2,bounds.y+bounds.height/2)?.closest('button')===button;
+   });
+  }),true);
+  await mobileEquipment.screenshot({path:'.tmp/equipment-card-mobile.png'});
   await messages.click();
   await page.locator('[data-unread=unread]').click();
   const unread=page.locator('.inbox-item.is-unread').first();

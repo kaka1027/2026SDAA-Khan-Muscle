@@ -695,9 +695,23 @@ function renderActivityResults(){
   });
   if (homeMotion) window.ScrollTrigger?.refresh(true);
 }
+const equipmentPhotos = [
+  [/登山杖|徒步杖|(?:trekking|hiking) poles?/i,'poles-light'],
+  [/背包|backpack|rucksack/i,'backpack'],
+  [/头灯|headlamp/i,'headlamp'],
+  [/哑铃|dumbbell/i,'dumbbell'],
+  [/训练垫|瑜伽垫|(?:exercise|training|yoga) mat/i,'mat'],
+  [/弹力带|阻力带|resistance bands?/i,'band']
+];
+
 function equipmentCard(item,caption){
-  return `<article class="card equipment-card">
-    <div class="equipment-thumb" aria-hidden="true">${gearArt(item.type)}</div>
+  const photoType = equipmentPhotos.find(([pattern])=>pattern.test(item.type) || pattern.test(item.name))?.[1];
+  const photo = photoType==='poles-light' && /碳纤维|carbon/i.test(item.name) ? 'poles-carbon' : photoType;
+  return `<article class="card equipment-card${photo?' has-equipment-photo':''}">
+    ${photo? `<figure class="equipment-photo">
+      <img src="/media/equipment-${photo}.webp" width="700" height="475" alt="" loading="lazy" decoding="async">
+      <figcaption>器材参考图</figcaption>
+    </figure>` : `<div class="equipment-thumb" aria-hidden="true">${gearArt(item.type)}</div>`}
     <div class="equipment-card-body">
       <h3>${userText(item.name)}</h3>
       <div class="listing-tags">${userText(item.asset)} · <span>${label(item.status)}</span></div>
