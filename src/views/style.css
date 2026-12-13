@@ -401,6 +401,58 @@ html[data-theme=light] .session-overview .stat{color:#192119}
 html[data-theme=light] .topbar nav a:not(.active) { color: #596653; }
 html[data-theme=light] .topbar nav a:not(.active):hover { background: #d9fa5540; color: #17200f; }
 .topbar a:focus-visible { outline: 2px solid #8aa947; outline-offset: 2px; }
+.main-nav-items {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  flex: 0 0 auto;
+  width: max-content;
+}
+.topbar .main-nav-items > :is(a,button), .topbar .equipment-nav > button {
+  justify-content: center;
+  min-width: 68px;
+  text-align: center;
+}
+.topbar .equipment-nav > button { width: 100%; }
+.equipment-nav { display: grid; }
+#equipment-nav-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 5px;
+  max-width: calc(100vw - 24px);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #182318;
+  color: var(--ink);
+  box-shadow: 0 10px 28px #0005;
+}
+#equipment-nav-menu button { display: block; width: 100%; border-radius: 9px; color: var(--ink); }
+html[data-theme=light] #equipment-nav-menu { background: #f9fbf3; }
+.equipment-subnav { display: none; }
+@media (max-width:760px), (hover:none), (pointer:coarse) {
+  .topbar:has(.equipment-subnav) { flex-wrap: wrap; row-gap: 6px; }
+  .equipment-subnav {
+    display: flex;
+    order: 4;
+    flex: 0 0 100%;
+    padding-inline: 4px;
+    border-top: 1px solid var(--line);
+  }
+  .equipment-subnav button {
+    min-height: 44px;
+    padding: 0 12px;
+    border: 0;
+    background: transparent;
+    font-size: 13px;
+    color: var(--ink);
+  }
+  .equipment-subnav [aria-current=page] { color: var(--forest); font-weight: 700; }
+  .catalog-actions [data-page=coach] { display: none; }
+}
+.message-shortcut { display: grid; place-items: center; }
+.message-shortcut svg { display: block; width: 21px; height: 21px; }
 
 .flow-hero {
   height: auto;
@@ -552,6 +604,7 @@ html[data-theme=light] .equipment-grid .equipment-card { background: #fff; }
 .equipment-catalog .page-title { align-items: center; margin-bottom: 14px; }
 .equipment-catalog h1 { margin: 0; letter-spacing: normal; }
 .equipment-catalog .page-title button { flex-shrink: 0; min-height: 44px; }
+.catalog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .catalog-filter { max-width: 25rem; }
 .equipment-grid .equipment-card {
   display: grid;
@@ -827,10 +880,20 @@ html[data-theme=light] .activity-state.is-open { color: #496631; }
   .activity-photo figcaption { right: 6px; bottom: 7px; }
 }
 .home-shortcuts {
-  display: grid;
-  grid-template-columns: repeat(2,minmax(0,1fr));
-  gap: clamp(10px,2.5vw,24px);
   padding-block: 16px 44px;
+}
+.equipment-shortcut-card {
+  display: grid;
+  grid-template-columns: minmax(0,1.15fr) minmax(0,1fr);
+  gap: clamp(12px,2.5vw,32px);
+  padding: clamp(12px,2.5vw,28px);
+  border: 1px solid #44563c;
+  border-radius: 22px;
+  background: linear-gradient(130deg,#172318,#101a13);
+}
+html[data-theme=light] .equipment-shortcut-card {
+  background: linear-gradient(130deg,#f1f6e9,#e6eed9);
+  border-color: #bccda9;
 }
 .home-shortcuts .shortcut {
   display: block;
@@ -849,27 +912,31 @@ html[data-theme=light] .activity-state.is-open { color: #496631; }
   pointer-events: none;
   display: grid;
   position: relative;
-  align-content: start;
-  grid-template-columns: minmax(0,1fr) auto;
-  gap: 7px 4px;
-  min-height: 132px;
+  grid-template-rows: auto auto 1fr auto;
+  gap: 10px;
   height: 100%;
-  padding: clamp(12px,2.2vw,24px);
+  padding: clamp(14px,2.4vw,32px);
   border-radius: inherit;
-  border: 1px solid #44563c;
+  border: 1px solid transparent;
   color: var(--ink);
-  background: linear-gradient(145deg,#172318,#0e1711);
 }
-html[data-theme=light] .shortcut-face {
-  background: linear-gradient(145deg,#f6f9ed,#e9f0de);
+.khan-shortcut .shortcut-face {
+  border-color: #526c41;
+  background: linear-gradient(145deg,#263c25,#1b281c);
+}
+html[data-theme=light] .khan-shortcut .shortcut-face {
   border-color: #bccda9;
+  background: linear-gradient(145deg,#fcfdf7,#eff5e5);
 }
-.shortcut-icon { display: block; color: #d9fa55; grid-column: 1/-1; }
+.shortcut-icon { display: block; color: #d9fa55; }
 html[data-theme=light] .shortcut-icon { color: #4b672c; }
 .shortcut-icon svg { display: block; width: 44px; height: 38px; }
-.shortcut-face strong { grid-row: 2; font-size: clamp(16px,2vw,23px); overflow-wrap: anywhere; }
-.shortcut-arrow { grid-row: 2; font-size: 19px; color: var(--forest); }
-.shortcut-copy { grid-column: 1/-1; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+.shortcut-face strong { font-size: clamp(20px,2.4vw,30px); overflow-wrap: anywhere; }
+.khan-shortcut strong { font-size: clamp(18px,2vw,24px); }
+.shortcut-copy { max-width: 48ch; font-size: 14px; line-height: 1.75; color: var(--muted); overflow-wrap: anywhere; }
+.shortcut-cta { margin-top: 8px; color: var(--forest); font-weight: 700; }
+.shortcut-cta [aria-hidden] { margin-inline-start: 4px; }
+.shortcut:focus-visible { outline: 2px solid #91af53; outline-offset: 3px; }
 .shortcut:hover .shortcut-face, .shortcut:focus-visible .shortcut-face { border-color: #91af53; }
 .shortcut:active .shortcut-face { background: #243521; }
 html[data-theme=light] .shortcut:active .shortcut-face { background: #dde9c9; }
@@ -1042,8 +1109,7 @@ html[data-theme=light] .view-tabs > button { background: transparent; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width:760px) {
   .home-shortcuts { padding-block: 8px 28px; }
-  .shortcut-copy { font-size: 13px; }
-  .shortcut-face { min-height: 124px; }
+  .equipment-shortcut-card { grid-template-columns: minmax(0,1fr); }
   .shortcut-icon svg { width: 36px; height: 32px; }
   .inbox { display: block; }
   .inbox .inbox-detail, .inbox-detail-open .inbox-list { display: none; }
@@ -1063,7 +1129,7 @@ html[data-theme=light] .view-tabs > button { background: transparent; }
   line-height: 1.11;
   text-wrap: balance;
 }
-.beginner-guide > [data-action=return_from_guide] { margin-bottom: 14px; }
+.beginner-guide > .guide-back { min-height: 44px; margin-bottom: 14px; }
 .beginner-guide #guide-status:not(:empty):has(> .visually-hidden:only-child) { margin-top: 0; }
 .guide-activity { margin-block: 0 18px; }
 .sport-selection-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

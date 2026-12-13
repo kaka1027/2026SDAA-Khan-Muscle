@@ -15,15 +15,59 @@ const assert=require('node:assert/strict');
   assert.equal(await page.locator('html').getAttribute('data-theme'),'light');assert.equal(await page.locator('[name=account]').inputValue(),'keep@example.test');
   await page.reload();assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
   await page.locator('[data-demo=user]').click();await page.locator('#auth-form button').click();await page.locator('nav').waitFor();
+  const equipmentNav=page.locator('nav [data-page=equipment]');
+  const khanMenuItem=page.locator('#equipment-nav-menu [data-page=coach]');
+  const messages=page.getByRole('button',{name:'消息与信用',exact:true});
+  const navWidths=target=>target.locator('.main-nav-items').evaluate(node=>Array.from(node.children,item=>item.getBoundingClientRect().width));
+  const assertEqualNavWidths=async target=>{
+   const widths=await navWidths(target);
+   assert.ok(widths.length>1 && Math.max(...widths)-Math.min(...widths)<1,`Nav widths: ${widths}`);
+  };
+  assert.equal(await page.locator('nav [data-page=messages]').count(),0);
+  assert.equal(await page.locator('.main-nav-items > [data-page=coach]').count(),0);
+  assert.equal(await page.locator('.equipment-nav > button').count(),1);
+  await assertEqualNavWidths(page);
+  assert.equal(await page.locator('.topbar-tools .language-toggle + .message-shortcut svg').count(),1);
+  await equipmentNav.hover();
+  await khanMenuItem.waitFor();
+  const menuBounds=await khanMenuItem.boundingBox();
+  await page.mouse.move(menuBounds.x+menuBounds.width/2,menuBounds.y+menuBounds.height/2,{steps:8});
+  await khanMenuItem.click();
+  await page.locator('#guide-title').waitFor();
+  assert.equal(await equipmentNav.evaluate(button=>button.classList.contains('active')),true);
+  await page.getByRole('button',{name:'返回健身器材',exact:true}).click();
+  await page.locator('#equipment-title').waitFor();
+  await page.mouse.move(0,0);
+  await page.locator('nav [data-page=activities]').focus();
+  await page.keyboard.press('Tab');
+  assert.equal(await equipmentNav.evaluate(button=>button===document.activeElement),true);
+  await khanMenuItem.waitFor();
+  await page.keyboard.press('Tab');
+  assert.equal(await khanMenuItem.evaluate(button=>button===document.activeElement),true);
+  await page.keyboard.press('Escape');
+  assert.equal(await equipmentNav.getAttribute('aria-expanded'),'false');
+  assert.equal(await equipmentNav.evaluate(button=>button===document.activeElement),true);
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await khanMenuItem.evaluate(button=>button===document.activeElement),true);
+  await page.locator('#equipment-title').click();
+  await khanMenuItem.waitFor({state:'hidden'});
+  await equipmentNav.hover();
+  await khanMenuItem.waitFor();
+  const navPreviewHeight=await khanMenuItem.evaluate(button=>Math.ceil(button.getBoundingClientRect().bottom+18));
+  await page.screenshot({path:'.tmp/khan-nav-desktop.png',clip:{x:0,y:0,width:page.viewportSize().width,height:navPreviewHeight}});
+  await messages.click();
+  await page.locator('#inbox-detail-title, .inbox-list').first().waitFor();
   for(const mode of ['light','dark']){
    if(await page.locator('html').getAttribute('data-theme')!==mode)await page.locator('.topbar-tools [data-theme-toggle]').click();
    await page.locator('nav [data-page=activities]').click();await page.locator('#sessions-title').waitFor();
    assert.deepEqual(await page.locator('#content > section').evaluateAll(nodes=>nodes.map(node=>node.id)),['top','sessions']);
    assert.equal(await page.locator('.home-shortcuts button').count(),2);
    assert.equal(await page.locator('#sessions + .home-shortcuts').count(),1);
+   assert.equal(await page.locator('.equipment-shortcut-card').evaluate(card=>card.children[0].offsetTop===card.children[1].offsetTop),true);
+   assert.equal(await page.locator('#home-equipment-copy').textContent(),'出发前请提前备好所需器材。我们提供共享器材借用服务，您可先查询可借用器材清单、熟悉使用规范，再预约合适的取件与归还时间。');
    await page.screenshot({path:`.tmp/${mode}-home.png`,fullPage:true});
-   for(const route of ['equipment','coach','records','messages']){
-    await page.locator(`nav [data-page=${route}]`).click();await page.waitForTimeout(550);await page.screenshot({path:`.tmp/${mode}-${route}.png`,fullPage:true});
+   for(const [route,entry] of [['equipment',equipmentNav],['coach',page.getByRole('button',{name:'找 Khan',exact:true})],['records',page.locator('nav [data-page=records]')],['messages',messages]]){
+    await entry.click();await page.waitForTimeout(550);await page.screenshot({path:`.tmp/${mode}-${route}.png`,fullPage:true});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
    }
    await page.locator('nav [data-page=equipment]').click();await page.locator('[data-action=reserve]').first().click();
@@ -134,7 +178,7 @@ with sqlite3.connect(sys.argv[1]) as db:
   await page.locator('[data-collection=equipment]').click();
   await page.getByRole('heading',{name:'分页测试弹力带',exact:true}).waitFor();
   assert.equal(await page.locator('[name=catalog_type]').inputValue(),'弹力带');
-  await page.locator('nav [data-page=messages]').click();
+  await messages.click();
   await page.locator('[data-unread=unread]').click();
   const unread=page.locator('.inbox-item.is-unread').first();
   await unread.waitFor();
@@ -155,8 +199,41 @@ with sqlite3.connect(sys.argv[1]) as db:
   assert.equal(await page.locator('[data-section-link=my-equipment]').getAttribute('aria-current'),'true');
   await page.setViewportSize({width:320,height:740});
   await page.locator('nav [data-page=activities]').click();
-  assert.equal(await page.locator('.home-shortcuts').evaluate(node=>node.children[0].offsetTop===node.children[1].offsetTop),true);
+  assert.equal(await page.locator('.equipment-shortcut-card').evaluate(card=>card.children[0].offsetTop<card.children[1].offsetTop),true);
+  await assertEqualNavWidths(page);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
-  assert.deepEqual(errors,[]);console.log('PASS: themes, forms, mobile scroll reversal, keyboard jump, filters, activity details and reduced motion.');
+
+  const touch=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+  touch.on('pageerror',error=>errors.push(error.message));
+  await touch.goto(`http://127.0.0.1:${port}`);
+  await touch.locator('[data-demo=user]').tap();
+  await touch.locator('#auth-form button').tap();
+  await touch.locator('.topbar-tools .language-toggle').tap();
+  await touch.getByText('Browse equipment',{exact:true}).waitFor();
+  await touch.getByText('Get started with Khan',{exact:true}).waitFor();
+  await assertEqualNavWidths(touch);
+  await touch.getByRole('button',{name:'Fitness equipment',exact:true}).tap();
+  await touch.getByRole('heading',{name:'Fitness equipment',exact:true}).waitFor();
+  const mobileGuide=touch.locator('.equipment-subnav [data-page=coach]');
+  assert.equal(await mobileGuide.evaluate(button=>button.getBoundingClientRect().top>=document.querySelector('.topbar nav').getBoundingClientRect().bottom),true);
+  await mobileGuide.tap();
+  await touch.getByRole('heading',{name:'Khan Sports Guide'}).waitFor();
+  assert.equal(await mobileGuide.getAttribute('aria-current'),'page');
+  await touch.locator('.topbar-tools .language-toggle').tap();
+  await touch.getByRole('heading',{name:'Khan 运动助手'}).waitFor();
+  await touch.locator('.topbar').screenshot({path:'.tmp/khan-nav-mobile.png'});
+  await touch.close();
+
+  execFileSync('python',['-c',`
+import sqlite3, sys
+with sqlite3.connect(sys.argv[1]) as db:
+    db.execute("UPDATE users SET active=0 WHERE account='user@example.test'")
+`,database]);
+  await page.reload();
+  await page.locator('#records-title').waitFor();
+  assert.equal(await equipmentNav.count(),0);
+  await messages.click();
+  await page.locator('#messages-title').waitFor();
+  assert.deepEqual(errors,[]);console.log('PASS: themes, keyboard and touch navigation, nested shortcuts, inactive accounts, activity details and reduced motion.');
  }finally{await browser?.close();server.kill();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

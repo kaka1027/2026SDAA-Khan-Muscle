@@ -49,7 +49,7 @@ const assert = require('node:assert/strict');
     });
     await page.locator('.home-shortcuts [data-page="coach"]').click();
     await stacked;
-    await page.getByRole('heading',{name:'运动入门向导',exact:true}).waitFor();
+    await page.getByRole('heading',{name:'Khan 运动助手',exact:true}).waitFor();
     await page.locator('[data-guide-sport]').last().waitFor();
     assert.equal(await page.locator('[data-guide-sport]').count(),4);
     await page.waitForFunction(()=>[...document.querySelectorAll('.sport-card')]

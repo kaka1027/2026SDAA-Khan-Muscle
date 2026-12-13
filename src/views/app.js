@@ -150,6 +150,7 @@ function renderAuth() {
   resetHomeMotion();
   resetGuideMotion();
   topbarObserver.disconnect();
+  closeEquipmentMenu?.();
   app.innerHTML=`<div class="auth"><section class="auth-story">${brand()}<h1>借到好器材，<br>练出你的<br>下一步。</h1><p>共享健身器材 · 预约运动活动 · 一起变强</p><p class="small">户外健身活动与共享装备协同调度平台</p></section><section class="auth-content"><div class="eyebrow">YOUR NEXT REP STARTS HERE</div><h2>${authMode==='signup'?'加入 K’s Muscle':authMode==='reset'?'找回密码':'欢迎回来'}</h2><p class="muted">${authMode==='reset'?'使用已验证的邮箱或手机号重置密码。':'登录后即可报名活动、预约装备，管理你的户外计划。'}</p><div class="auth-tabs"><button data-auth="login">登录</button><button data-auth="signup">注册</button></div><form id="auth-form">${authMode==='signup'?field('name','你的姓名'):''}${field('account','邮箱 / 手机号')}${authMode!=='reset'?field('password','密码（10–128位）','password'):''}<p id="auth-error" class="form-error" role="alert"></p><button class="primary">${authMode==='signup'?'验证并注册':authMode==='reset'?'获取验证码':'登录并探索'}</button></form><button class="subtle" data-auth="reset">忘记密码</button><div class="demo">本机教学账号（须以 --demo 启动）<br>统一密码：TrailDemo2026!<br><button data-demo="user">普通用户</button><button data-demo="leader">活动领队</button><button data-demo="admin">管理员</button></div></section></div>`;
   document.querySelector('#auth-form').onsubmit=async event=>{
     event.preventDefault(); const b=event.target.querySelector('button');b.disabled=true;
@@ -173,24 +174,120 @@ function showVerification(mode, original, result) {
     return {afterRefresh:()=>renderAuth()};
   });
 }
+let closeEquipmentMenu;
+function setupEquipmentNav(topbar) {
+  const group = topbar.querySelector('.equipment-nav');
+  if (!group) return;
+  const trigger = group.querySelector('[data-page=equipment]');
+  const menu = group.querySelector('#equipment-nav-menu');
+  const item = menu.querySelector('[data-page=coach]');
+  const subnav = topbar.querySelector('.equipment-subnav');
+  let closeTimer;
+  let openListeners;
+
+  function position() {
+    const anchor = trigger.getBoundingClientRect();
+    const maxLeft = document.documentElement.clientWidth - menu.offsetWidth - 12;
+    menu.style.left = `${Math.max(12,Math.min(anchor.left,maxLeft))}px`;
+    menu.style.top = `${anchor.bottom + 4}px`;
+  }
+  function close() {
+    clearTimeout(closeTimer);
+    openListeners?.abort();
+    openListeners = undefined;
+    menu.hidePopover();
+    trigger.setAttribute('aria-expanded','false');
+  }
+  function open() {
+    clearTimeout(closeTimer);
+    if (openListeners || subnav?.getClientRects().length) return;
+    menu.showPopover();
+    trigger.setAttribute('aria-expanded','true');
+    position();
+    openListeners = new AbortController();
+    const {signal} = openListeners;
+    window.addEventListener('resize',position,{signal});
+    window.addEventListener('scroll',position,{signal,capture:true,passive:true});
+    document.addEventListener('pointerdown',event=>{
+      if (!group.contains(event.target)) close();
+    },{signal});
+    document.addEventListener('keydown',event=>{
+      if (event.key !== 'Escape') return;
+      if (menu.contains(document.activeElement)) trigger.focus({preventScroll:true});
+      close();
+    },{signal});
+  }
+
+  trigger.addEventListener('focus',()=>{
+    if (trigger.matches(':focus-visible')) open();
+  });
+  trigger.addEventListener('keydown',event=>{
+    if (event.key !== 'ArrowDown') return;
+    open();
+    if (!openListeners) return;
+    event.preventDefault();
+    item.focus();
+  });
+  group.addEventListener('pointerenter',event=>{
+    if (event.pointerType === 'mouse') open();
+  });
+  group.addEventListener('pointerleave',event=>{
+    if (event.pointerType !== 'mouse' || !openListeners) return;
+    closeTimer = setTimeout(()=>{
+      if (!menu.contains(document.activeElement) && !trigger.matches(':focus-visible')) close();
+    },180);
+  });
+  group.addEventListener('focusout',event=>{
+    if (!group.contains(event.relatedTarget)) close();
+  });
+  trigger.addEventListener('click',close);
+  menu.addEventListener('click',()=>{
+    if (page === 'coach' && !guideOrigin) trigger.focus({preventScroll:true});
+    close();
+  });
+  return close;
+}
+
 function render() {
-  const nav=[['activities','发现活动','活动'],['equipment','健身器材','器材'],['coach','运动助手','助手'],['records','我的行程','行程'],['messages','消息与信用','消息']];
-  if(state.user.active && state.user.role==='leader')nav.push(['leader','领队工作台','领队']);
-  if(state.user.active && state.user.role==='admin')nav.push(['admin','管理控制台','管理'],['audit','审计与统计','审计']);
-  if(!state.user.active) nav.splice(0,3);
-  if(!nav.some(item=>item[0]===page))page=state.user.active?'activities':'records';
+  const pages=[['activities','发现活动','活动'],['equipment','健身器材','器材'],['coach','Khan 运动助手','Khan'],['records','我的行程','行程'],['messages','消息与信用','消息']];
+  if(state.user.active && state.user.role==='leader')pages.push(['leader','领队工作台','领队']);
+  if(state.user.active && state.user.role==='admin')pages.push(['admin','管理控制台','管理'],['audit','审计与统计','审计']);
+  if(!state.user.active) pages.splice(0,3);
+  if(!pages.some(item=>item[0]===page))page=state.user.active?'activities':'records';
   resetHomeMotion();
   resetGuideMotion();
   topbarObserver.disconnect();
-  const navItems = nav.map(([id,name,shortName])=>{
-    const attrs = `data-page="${id}" class="${page===id?'active':''}" aria-label="${name}" ${page===id?'aria-current="page"':''}`;
+  closeEquipmentMenu?.();
+  const navItems = pages.filter(([id])=>!['coach','messages'].includes(id)).map(([id,name,shortName])=>{
+    const active = page===id || (id==='equipment' && page==='coach');
+    const attrs = `data-page="${id}" class="${active?'active':''}" aria-label="${name}" ${page===id?'aria-current="page"':''}`;
     const caption = `<span class="nav-full">${name}</span><span class="nav-short" aria-hidden="true">${shortName}</span>`;
-    return id==='activities'
-      ? `<a ${attrs} href="/#sessions" data-section-link="sessions">${caption}</a>`
-      : `<button ${attrs}>${caption}</button>`;
+    if (id==='activities') return `<a ${attrs} href="/#sessions" data-section-link="sessions">${caption}</a>`;
+    if (id==='equipment') return `<div class="equipment-nav">
+      <button type="button" ${attrs} aria-expanded="false" aria-controls="equipment-nav-menu">${caption}</button>
+      <div id="equipment-nav-menu" popover="manual">
+        <button type="button" data-page="coach" ${page==='coach'?'aria-current="page"':''}>Khan 运动助手</button>
+      </div>
+    </div>`;
+    return `<button type="button" ${attrs}>${caption}</button>`;
   }).join('');
-  app.innerHTML=`<div class="shell ${page==='activities'?'is-home':''}"><a class="skip-link" href="#app-main" data-section-link="app-main">跳到主要内容</a><aside class="topbar"><a class="home-brand" href="/" aria-label="K's Muscle 首页">${brand()}</a><nav aria-label="主导航">${navItems}</nav><div class="topbar-tools"><button class="message-shortcut" data-page="messages" aria-label="消息与信用">◇<span class="notification-count">${state.reminder_preference?state.notifications.filter(n=>!n.read).length:state.important_unread}</span></button><div class="profile"><span class="avatar">${text(state.user.name[0])}</span><span class="profile-name">${userText(state.user.name)}</span><button data-action="logout" title="退出" aria-label="退出">↗</button></div></div></aside><main class="main" id="app-main" tabindex="-1"><header class="workspace-header"><span class="crumb">K's Muscle &nbsp; / &nbsp; ${nav.find(n=>n[0]===page)?.[2]||''}</span></header><div id="content"></div><footer class="footer"><div>${brand()}<p>K's Muscle · 让每一份力量被共享</p></div><div><span>线下交接 · 线上协同</span><small>时间统一显示为北京时间 UTC+8</small></div><button data-scroll="top" aria-label="回到顶部">↑</button></footer></main><div class="scroll-progress" aria-hidden="true"></div></div>`;
+  const crumb = page==='coach' ? '<span>器材</span> / Khan' : pages.find(([id])=>id===page)?.[2]||'';
+  app.innerHTML=`<div class="shell ${page==='activities'?'is-home':''}"><a class="skip-link" href="#app-main" data-section-link="app-main">跳到主要内容</a>
+    <aside class="topbar">
+      <a class="home-brand" href="/" aria-label="K's Muscle 首页">${brand()}</a>
+      <nav aria-label="主导航"><div class="main-nav-items">${navItems}</div></nav>
+      <div class="topbar-tools">
+        <button type="button" class="message-shortcut" data-page="messages" aria-label="消息与信用"${page==='messages'?' aria-current="page"':''}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg>
+          <span class="notification-count">${state.reminder_preference?state.notifications.filter(n=>!n.read).length:state.important_unread}</span>
+        </button>
+        <div class="profile"><span class="avatar">${text(state.user.name[0])}</span><span class="profile-name">${userText(state.user.name)}</span><button data-action="logout" title="退出" aria-label="退出">↗</button></div>
+      </div>
+      ${page==='equipment' || page==='coach' ? `<div class="equipment-subnav" role="group" aria-label="健身器材子菜单"><button type="button" data-page="coach" ${page==='coach'?'aria-current="page"':''}>Khan 运动助手</button></div>` : ''}
+    </aside>
+    <main class="main" id="app-main" tabindex="-1"><header class="workspace-header"><span class="crumb">K's Muscle &nbsp; / &nbsp; <span>${crumb}</span></span></header><div id="content"></div><footer class="footer"><div>${brand()}<p>K's Muscle · 让每一份力量被共享</p></div><div><span>线下交接 · 线上协同</span><small>时间统一显示为北京时间 UTC+8</small></div><button data-scroll="top" aria-label="回到顶部">↑</button></footer></main><div class="scroll-progress" aria-hidden="true"></div></div>`;
   const topbar = app.querySelector('.topbar');
+  closeEquipmentMenu = setupEquipmentNav(topbar);
   setTopbarHeight(topbar);
   topbarObserver.observe(topbar);
   const renderers={activities:activitiesView,equipment:equipmentView,coach:coachView,records:recordsView,messages:messagesView,leader:leaderView,admin:adminView,audit:auditView};
@@ -270,8 +367,8 @@ function sportCover(sport){
 
 function coachView(){
   return `<section class="beginner-guide" aria-labelledby="guide-title">
-    ${guideOrigin?button('return_from_guide',guideSelection.activity_id,'← 返回活动详情','subtle'):''}
-    <h1 id="guide-title" tabindex="-1">运动入门向导</h1>
+    ${guideOrigin?button('return_from_guide',guideSelection.activity_id,'← 返回活动详情','subtle guide-back'):'<button type="button" class="subtle guide-back" data-page="equipment"><span aria-hidden="true">← </span><span>返回健身器材</span></button>'}
+    <h1 id="guide-title" tabindex="-1">Khan 运动助手</h1>
     <div id="guide-status" role="status"></div>
     <div id="guide-content">${guideData?guideContent(guideData):''}</div>
   </section>`;
@@ -630,14 +727,20 @@ function activitiesView(){
     <div id="session-pagination"></div>
   </section>
   <div class="home-section home-shortcuts">
-    <button type="button" class="shortcut" data-page="coach"><span class="shortcut-face">
-      <span class="shortcut-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 35 24 23 37 12"/><circle cx="11" cy="35" r="4"/><circle cx="24" cy="23" r="4"/><circle cx="37" cy="12" r="4"/></svg></span>
-      <strong>运动助手</strong><span class="shortcut-copy">看准备清单和四步运动流程</span><span class="shortcut-arrow" aria-hidden="true">↗</span>
-    </span></button>
-    <button type="button" class="shortcut" data-page="equipment"><span class="shortcut-face">
-      <span class="shortcut-icon" aria-hidden="true">${dumbbellArt}</span>
-      <strong>健身器材</strong><span class="shortcut-copy">找可借器材、看用法、选时段</span><span class="shortcut-arrow" aria-hidden="true">↗</span>
-    </span></button>
+    <div class="equipment-shortcut-card">
+      <button type="button" class="shortcut equipment-shortcut" data-page="equipment" aria-labelledby="home-equipment-title home-equipment-cta" aria-describedby="home-equipment-copy"><span class="shortcut-face">
+        <span class="shortcut-icon" aria-hidden="true">${dumbbellArt}</span>
+        <strong id="home-equipment-title">健身器材</strong>
+        <span class="shortcut-copy" id="home-equipment-copy">出发前请提前备好所需器材。我们提供共享器材借用服务，您可先查询可借用器材清单、熟悉使用规范，再预约合适的取件与归还时间。</span>
+        <span class="shortcut-cta"><span id="home-equipment-cta">查看器材目录</span> <span aria-hidden="true">→</span></span>
+      </span></button>
+      <button type="button" class="shortcut khan-shortcut" data-page="coach" aria-labelledby="home-khan-title home-khan-cta" aria-describedby="home-khan-copy"><span class="shortcut-face">
+        <span class="shortcut-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 35 24 23 37 12"/><circle cx="11" cy="35" r="4"/><circle cx="24" cy="23" r="4"/><circle cx="37" cy="12" r="4"/></svg></span>
+        <strong id="home-khan-title">Khan 运动助手</strong>
+        <span class="shortcut-copy" id="home-khan-copy">嗨，我是 Khan！第一次参加，或者想省点准备功夫？告诉我你想玩哪项运动，我来帮你理清要带什么、哪些器材可以借，以及到了现场先做哪一步。</span>
+        <span class="shortcut-cta"><span id="home-khan-cta">找 Khan 带我入门</span> <span aria-hidden="true">↗</span></span>
+      </span></button>
+    </div>
   </div>
   `;
 }
@@ -648,7 +751,7 @@ function equipmentView(){
   if (gearType) types.add(gearType);
   const noMatch = state.pagination?.equipment?.has_more ? '当前已加载的器材没有匹配项。可以继续加载。' : '当前没有匹配的器材。';
   return `<section class="equipment-catalog" aria-labelledby="equipment-title">
-    <div class="page-title"><h1 id="equipment-title" tabindex="-1">健身器材</h1>${button('reserve','','预约装备','primary')}</div>
+    <div class="page-title"><h1 id="equipment-title" tabindex="-1">健身器材</h1><div class="catalog-actions"><button type="button" data-page="coach">找 Khan</button>${button('reserve','','预约装备','primary')}</div></div>
     <div class="catalog-filter">${select('catalog_type','装备类型',[['','全部'],...[...types].map(type=>[type,type])],gearType)}</div>
     ${list.length?`<div class="grid equipment-grid">${list.map(e=>equipmentCard(e,'选择时段 →')).join('')}</div>`:empty(noMatch)}
     <div id="equipment-pagination"></div>

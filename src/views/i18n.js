@@ -123,6 +123,14 @@ K教练，友好的虚构健身助手|Coach K, a friendly fictional fitness assi
 先问问运动助手|Ask your fitness coach
 
 运动助手|Sports guide
+Khan 运动助手|Khan Sports Guide
+健身器材子菜单|Fitness equipment submenu
+查看器材目录|Browse equipment
+找 Khan|Ask Khan
+找 Khan 带我入门|Get started with Khan
+返回健身器材|Back to fitness equipment
+出发前请提前备好所需器材。我们提供共享器材借用服务，您可先查询可借用器材清单、熟悉使用规范，再预约合适的取件与归还时间。|Please make sure you have the equipment you need before heading out. Our equipment loan service lets you check what’s available, review the usage guidelines, and book pickup and return times that work for you.
+嗨，我是 Khan！第一次参加，或者想省点准备功夫？告诉我你想玩哪项运动，我来帮你理清要带什么、哪些器材可以借，以及到了现场先做哪一步。|Hi, I’m Khan! Trying a sport for the first time, or just want to make prep easier? Tell me what you’d like to try, and I’ll help you figure out what to bring, what you can borrow, and what to do first when you arrive.
 白云山|Baiyun Mountain
 大学城中心湖|University Town Central Lake
 火炉山|Mount Huolu
