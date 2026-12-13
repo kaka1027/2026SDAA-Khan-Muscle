@@ -141,6 +141,19 @@ Khan 运动助手|Khan Sports Guide
 本场须知|Activity notes
 待处理|To do
 历史记录|History
+待交接|Handover queue
+交回录入时间|Time entered for receipt
+事项详情|Task details
+返回队列|Back to queue
+当前队列没有记录|No records in this queue
+暂无待处理事项|Nothing to process
+交接筛选|Handover filters
+尚未到约定取用时间|The pickup window has not started
+未完成|Open
+未来 24 小时应还|Due in the next 24 hours
+等待管理员批准|Awaiting administrator approval
+等待你确认清单|Awaiting your confirmation
+处理意见|Review notes
 其他借还|Other loans
 下一步|Next step
 借出|Pickup

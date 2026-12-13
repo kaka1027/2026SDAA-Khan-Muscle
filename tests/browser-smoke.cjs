@@ -166,7 +166,7 @@ const assert = require('node:assert/strict');
     await page.getByRole('option',{name:'轻徒步',exact:true}).click();
     await page.locator('#modal-form [type="submit"]').click();
     await page.locator('#modal').waitFor({ state: 'hidden' });
-    const draftRow = page.locator('.row').filter({hasText:'浏览器验收徒步'});
+    const draftRow = page.locator('.operations-detail').filter({hasText:'浏览器验收徒步'});
     await draftRow.locator('[data-action=copy_activity]').click();
     assert.equal(await page.locator('[name=sport_type]').inputValue(),'hiking');
     await page.locator('[data-close]').click();

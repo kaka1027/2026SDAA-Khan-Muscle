@@ -122,7 +122,14 @@ modal.addEventListener('click',event=>{
 document.querySelector('#modal-form').onsubmit=async event=>{
   event.preventDefault(); if(!modalSubmit)return;
   const submit=event.target.querySelector('[type=submit]');submit.disabled=true;
-  try {const result=await modalSubmit(await formData(event.target));modal.close();await refresh();if(result?.afterRefresh)result.afterRefresh();toast('操作成功');}
+  try {
+    const result=await modalSubmit(await formData(event.target));
+    modal.close();
+    await refresh();
+    if(result?.afterRefresh) result.afterRefresh();
+    else document.querySelector('.operations-detail-open #operations-detail-title, .operations-item[aria-current=true], #operations-queue-title')?.focus({preventScroll:true});
+    toast('操作成功');
+  }
   catch(error){document.querySelector('#modal-error').textContent=error.message;}
   finally{submit.disabled=false;}
 };
@@ -779,15 +786,6 @@ function equipmentView(){
     <div id="equipment-pagination"></div>
   </section>`;
 }
-function reservationRow(r,leader=false){
-  const open=['borrowed','overdue'].includes(r.status);
-  const batch=state.batches?.[r.batch];
-  const replacement=state.replacements.find(x=>x.reservation_id===r.id && x.status==='pending');
-  const handover=r.handover?.place ? '<br>'+userText(r.handover.place) : '';
-  const received=r.received ? '<br>实际交回 '+date(r.received)+(r.returned?' · 验收完成 '+date(r.returned):'') : '';
-  const batchInfo=batch?.total>1 ? '<br>整批 '+label(batch.status)+(batch.partial_cancelled?' · 部分取消':'')+(batch.partial_borrowed?' · 部分借出':'')+' · '+Object.entries(batch.counts).map(([status,count])=>label(status)+' '+count).join(' / ') : '';
-  return `<div class="row"><div><strong>${userText(r.handover?.name||r.equipment_name)} ${badge(r.pending_inspection?'pending_inspection':r.status)}</strong><div class="meta">${leader?userText(r.user_name)+' · ':''}预约 #${r.id} · ${r.registration_id?'关联报名 #'+r.registration_id:'独立预约'}<br>${date(r.start)} → ${date(r.end)}${handover}${received}${batchInfo}${r.risk?'<br><span class="danger">'+text(r.risk)+'</span>':''}${r.note?'<br>'+userText(r.note):''}</div></div><div class="actions">${!leader&&r.status==='reserved'?button('cancel_reservation',r.id,'取消预约'):''}${!leader&&replacement?button('accept_replacement',replacement.id,'处理换装提议'):''}${!leader&&state.user.active&&open?button('report_damage',r.id,'报告损坏'):''}${!leader&&r.status==='completed'?button('reservation_evidence',r.id,'补充归还证据'):''}${leader&&['reserved','borrowed','overdue'].includes(r.status)?button('reservation_contact',r.id,'业务联系'):''}${leader&&r.status==='reserved'?button('borrow',r.id,'确认借出','primary')+button('flag_equipment_terms',r.id,'标记交接异常'):''}${leader&&open?button('receive_return',r.id,r.received?'更正交回时间':'登记实物交回')+button('return',r.id,'归还验收','primary'):''}</div></div>`;
-}
 function registrationActions(r) {
   if(r.status!=='registered') return '';
   const pending=state.cancellation_requests.find(x=>x.registration_id===r.id && x.status==='pending');
@@ -1241,9 +1239,132 @@ function messagesView(){
     ${messageSection==='inbox'?inboxView():credit}
   </section>`;
 }
+const workspaces = {
+  leader:{section:'handover', selected:null, detail:false},
+  admin:{section:'reviews', selected:null, detail:false}
+};
+const narrowWorkspace = window.matchMedia('(max-width: 760px)');
+
+function workspaceView(role,title,sections,header=''){
+  const selection = workspaces[role];
+  const section = sections.find(item=>item.id===selection.section) || sections[0];
+  const item = section.items.find(item=>item.key===selection.selected) || section.items[0];
+  selection.selected = item?.key;
+  if (!item) selection.detail = false;
+  return `<section class="operations-workspace" data-operations="${role}" aria-labelledby="operations-title">
+    <div class="workspace-title"><h1 id="operations-title" tabindex="-1">${title}</h1>${header}</div>
+    <div class="view-tabs operations-tabs" role="group" aria-label="${title}">${sections.map(entry=>
+      `<button type="button" data-workspace-section="${entry.id}" aria-pressed="${entry===section}">
+        <span>${entry.label}</span> <small>${entry.items.length}</small></button>`).join('')}</div>
+    <div class="operations-split ${selection.detail?'operations-detail-open':''}">
+      <section class="operations-queue" aria-labelledby="operations-queue-title">
+        <h2 id="operations-queue-title" tabindex="-1">${section.label}</h2>
+        ${section.controls||''}
+        ${section.items.length?`<ul>${section.items.map(entry=>`<li><button type="button" class="operations-item"
+          data-workspace-item="${entry.key}" ${entry===item?'aria-current="true" data-flip-id="operations-selection"':''}>
+          <strong>${entry.title}</strong><span>${entry.subtitle}</span></button></li>`).join('')}</ul>`
+          :`<p class="operations-empty">${section.empty||'暂无待处理事项'}</p>`}
+      </section>
+      <section class="operations-detail" aria-label="事项详情">
+        ${item?`<button type="button" class="operations-back" data-workspace-back>返回队列</button>
+          <h2 id="operations-detail-title" tabindex="-1">${item.title}</h2>
+          <p class="operations-detail-meta">${item.subtitle}</p>${item.details()}`:'<p class="operations-empty">当前队列没有记录</p>'}
+      </section>
+    </div>
+  </section>`;
+}
+
+function redrawWorkspace(selector, animate=false){
+  const content = document.querySelector('#content');
+  const snapshot = animate && !reducedMotion.matches && !narrowWorkspace.matches && window.Flip
+    ? Flip.getState(content.querySelectorAll('[data-flip-id="operations-selection"]')) : null;
+  content.innerHTML = page==='leader'?leaderView():adminView();
+  mountPagination();
+  const focus = content.querySelector(selector) || content.querySelector('#operations-queue-title');
+  focus?.focus({preventScroll:true});
+  const selected = content.querySelector('[data-flip-id="operations-selection"]');
+  if (snapshot && selected) Flip.from(snapshot,{targets:selected,duration:.32,ease:'power2.out',scale:true});
+  if (animate && window.gsap && !reducedMotion.matches) {
+    gsap.from(content.querySelector('.operations-detail h2'),{opacity:.65,x:8,duration:.22,clearProps:'transform,opacity'});
+  }
+}
+
+let handoverFilter = 'all';
+const handoverPhases = {overdue:0,pending_inspection:1,borrowed:2,reserved:3};
+const handoverPhase = loan=>loan.pending_inspection?'pending_inspection':loan.status;
+
+function leaderHandover(loan){
+  const phase = handoverPhase(loan);
+  const now = Date.parse(state.server_time) || Date.now();
+  const cutoff = Date.parse(loan.pickup_deadline || loan.end);
+  const pickupOpen = !loan.term_issue && now>=Date.parse(loan.start) && now<cutoff;
+  const actions = {
+    reserved:[pickupOpen?button('borrow',loan.id,'确认借出','primary'):'',button('flag_equipment_terms',loan.id,'标记交接异常','subtle')],
+    borrowed:[button('receive_return',loan.id,'登记实物交回','primary')],
+    overdue:[button('receive_return',loan.id,'登记实物交回','primary')],
+    pending_inspection:[button('return',loan.id,'归还验收','primary'),button('receive_return',loan.id,'更正交回时间','subtle')]
+  }[phase] || [];
+  if (Object.hasOwn(handoverPhases,phase)) actions.push(button('reservation_contact',loan.id,'业务联系','subtle'));
+  if (phase==='completed') actions.push(button('receive_return',loan.id,'更正交回时间','subtle'));
+  return `<p>${loan.handover?.place?userText(loan.handover.place):''}</p>
+    <p class="meta">${badge(phase)} <span>预约</span> #${loan.id} ·
+      ${loan.registration_id?`<span>关联报名 #</span>${loan.registration_id}`:'<span>独立预约</span>'}</p>
+    <p><span>约定取用</span> ${date(loan.start)} · <span>应还时间</span> ${date(loan.end)}</p>
+    ${loan.pickup_deadline?`<p><span>取用截止</span> ${date(loan.pickup_deadline)}</p>`:''}
+    ${phase==='reserved' && !pickupOpen && !loan.term_issue?`<p class="muted">${now<cutoff?'尚未到约定取用时间':'已过取用截止'}</p>`:''}
+    ${loan.risk?`<p class="warning notice">${userText(loan.risk)}</p>`:''}
+    ${loanProgress({...loan,phase})}
+    ${loan.received_logged?`<p class="meta"><span>交回录入时间</span> ${date(loan.received_logged)}</p>`:''}
+    <div class="actions">${actions.join('')}</div>${loan.note?`<p class="muted">${userText(loan.note)}</p>`:''}`;
+}
+
 function leaderView(){
-  const mine=state.activities.filter(a=>a.owner_id===state.user.id);
-  return heading('LEADER WORKSPACE','把每一次出发，安排妥当','活动组织、参与者管理与装备交接，集中处理。',button('new_activity','','创建活动','primary'))+`<section class="panel"><h2>我负责的活动</h2>${mine.map(a=>`<div class="row"><div><strong>${userText(a.title)} ${badge(a.status)}</strong><div class="meta">${date(a.start)} · ${a.enrolled}/${a.capacity} 人${a.reason?'<br>处理意见：'+userText(a.reason):''}</div></div><div class="actions">${button('roster',a.id,'名单 / 签到')}${a.status==='draft'?button('edit_activity',a.id,'编辑')+button('submit_activity',a.id,'提交审核','primary'):''}${a.status==='published'?button('change_capacity',a.id,'调整名额'):''}${a.status==='published'&&!a.enrolled?button('unpublish_activity',a.id,'下架修改'):''}${!['ended','cancelled'].includes(a.status)?button('cancel_activity',a.id,'取消 / 中止','danger'):''}${button('copy_activity',a.id,'复制为新草稿')}</div></div>`).join('')||empty('先创建你的第一场活动')}</section><section class="panel"><div class="panel-head"><h2>我管辖的装备</h2>${button('new_equipment','','登记装备')}</div>${state.equipment.filter(e=>e.owner_id===state.user.id).map(e=>`<div class="row"><div><strong>${userText(e.name)} ${badge(e.status)}</strong><span class="meta">${userText(e.asset)} · ${userText(e.place)}${e.reason?' · '+userText(e.reason):''}</span></div><div class="actions">${button('edit_equipment',e.id,'编辑资料')}${e.status==='draft'||state.equipment_revisions.some(x=>x.equipment_id===e.id&&x.status==='draft')?button('submit_equipment',e.id,'提交审核'):''}${['active','maintenance'].includes(e.status)?button('equipment_state',e.id,'更新状态'):''}</div></div>`).join('')||empty('暂无管辖装备')}</section><section class="panel"><h2>装备交接队列</h2>${workspaceActions(false)}${state.reservations.filter(r=>r.owner_id===state.user.id).map(r=>reservationRow(r,true)).join('')||empty('暂无交接记录')}</section>`;
+  const mine = state.activities.filter(a=>a.owner_id===state.user.id);
+  const owned = state.equipment.filter(e=>e.owner_id===state.user.id);
+  const bookings = state.reservations.filter(r=>r.owner_id===state.user.id);
+  const dueSoon = new Set((state.due_soon||[]).map(r=>r.id));
+  const filtered = bookings.filter(r=>handoverFilter==='history'
+    ? !Object.hasOwn(handoverPhases,handoverPhase(r))
+    : handoverFilter==='soon'?dueSoon.has(r.id)
+    : handoverFilter==='overdue'?handoverPhase(r)==='overdue'
+    : Object.hasOwn(handoverPhases,handoverPhase(r)))
+    .sort((a,b)=>(handoverPhases[handoverPhase(a)]??4)-(handoverPhases[handoverPhase(b)]??4)
+      || Date.parse(a.pickup_deadline||a.end)-Date.parse(b.pickup_deadline||b.end) || a.id-b.id);
+  const handovers = filtered.map(r=>({key:'handover-'+r.id,title:userText(loanTitle(r)),
+    subtitle:`<span>${label(handoverPhase(r))}</span> · ${userText(r.user_name)} · ${date(r.pickup_deadline||r.end)}`,
+    details:()=>leaderHandover(r)}));
+  const current = Date.parse(state.server_time) || Date.now();
+  const activityItems = [...mine].sort((a,b)=>
+    (Date.parse(a.end)<=current)-(Date.parse(b.end)<=current) || Date.parse(a.start)-Date.parse(b.start) || a.id-b.id
+  ).map(a=>({key:'activity-'+a.id,title:userText(a.title),
+    subtitle:`${date(a.start)} · <span>${label(a.status)}</span> · ${a.enrolled}/${a.capacity}`,
+    details:()=>`<div class="row"><div>${a.place?userText(a.place):''}
+      ${a.reason?`<p class="muted"><span>处理意见</span> ${userText(a.reason)}</p>`:''}</div>
+      <div class="actions">${button('roster',a.id,'名单 / 签到','primary')}
+        ${a.status==='draft'?button('edit_activity',a.id,'编辑')+button('submit_activity',a.id,'提交审核'):''}
+        ${a.status==='published'?button('change_capacity',a.id,'调整名额'):''}
+        ${a.status==='published'&&!a.enrolled?button('unpublish_activity',a.id,'下架修改'):''}
+        ${!['ended','cancelled'].includes(a.status)?button('cancel_activity',a.id,'取消 / 中止','danger'):''}
+        ${button('copy_activity',a.id,'复制为新草稿')}</div></div>
+      ${state.cancellation_requests.filter(r=>r.activity_id===a.id&&r.status==='pending')
+        .map(r=>taskRow('例外取消申请 #'+r.id,'view_cancellation',r.id,'查看申请')).join('')}`}));
+  const assetItems = owned.map(e=>({key:'asset-'+e.id,title:userText(e.name),
+    subtitle:`${userText(e.asset)} · <span>${label(e.status)}</span>`,
+    details:()=>`<p>${userText(e.place)}</p><div class="actions">${button('edit_equipment',e.id,'编辑资料','primary')}
+      ${e.status==='draft'||state.equipment_revisions.some(x=>x.equipment_id===e.id&&x.status==='draft')?button('submit_equipment',e.id,'提交审核'):''}
+      ${['active','maintenance'].includes(e.status)?button('equipment_state',e.id,'更新状态'):''}</div>`}));
+  const transfers = state.transfers.filter(t=>t.owner_id===state.user.id&&t.status==='pending').map(t=>({
+    key:'transfer-'+t.id,title:`<span>责任移交</span> #${t.id}`,
+    subtitle:`<span>${t.confirmed?'等待管理员批准':'等待你确认清单'}</span>`,
+    details:()=>`<p>${userText(t.reason)}</p>${t.confirmed?'':button('confirm_transfer',t.id,'确认接收清单','primary')}`}));
+  return workspaceView('leader','领队工作台',[
+    {id:'handover',label:'待交接',items:handovers,controls:`<div class="operations-filters" role="group" aria-label="交接筛选">
+      ${[['all','未完成'],['overdue','逾期未还'],['soon','未来 24 小时应还'],['history','已结束']].map(([id,caption])=>
+        `<button type="button" data-handover-filter="${id}" aria-pressed="${id===handoverFilter}">${caption}</button>`).join('')}</div>`},
+    {id:'activities',label:'活动',items:activityItems},
+    {id:'assets',label:'器材',items:assetItems,controls:button('new_equipment','','登记装备','subtle')},
+    {id:'transfer',label:'责任移交',items:transfers}
+  ],button('new_activity','','创建活动','primary'));
 }
 function adminView(){
   return heading('OPERATIONS CONSOLE','有序协同，安心出发','审核发布内容，处理违规申诉，管理人员与责任移交。')+`<section class="panel"><h2>待审核活动</h2>${state.activities.filter(a=>a.status==='pending').map(a=>`<div class="row"><div><strong>${userText(a.title)}</strong><span class="meta">${userText(a.owner_name)} · ${date(a.start)}</span></div><div class="actions">${button('activity',a.id,'完整详情')}${button('review_activity',a.id,'审核','primary')}</div></div>`).join('')||empty('当前没有待审核活动')}</section><section class="panel"><h2>待审核装备</h2>${state.equipment_revisions.filter(x=>x.status==='pending').map(x=>taskRow('装备资料版本 #'+x.id,'review_equipment_revision',x.id,'查看并审核')).join('')}${state.equipment.filter(e=>e.status==='pending').map(e=>`<div class="row"><div><strong>${userText(e.name)} · ${userText(e.asset)}</strong><p class="meta">${userText(e.description)}<br>${userText(e.place)} · ${date(e.available_from)} → ${date(e.available_to)}<br>负责人：${userText(e.owner_name)}</p></div>${button('review_equipment',e.id,'审核','primary')}</div>`).join('')||empty('当前没有待审核装备')}</section><div class="split"><section class="panel"><h2>违规核定</h2>${state.violations.filter(v=>v.status==='pending').map(v=>`<div class="row"><div><strong>#${v.id} ${label(v.kind)} · 用户 #${v.user_id}</strong><p class="small">${userText(v.evidence)}</p></div>${button('review_violation',v.id,'核定')}${button('classify_violation',v.id,'违规分类')}</div>`).join('')||empty('没有待核定违规')}</section><section class="panel"><h2>申诉处理</h2>${state.appeals.filter(a=>a.status==='pending').map(a=>`<div class="row"><div><strong>申诉 #${a.id} · 违规 #${a.violation_id}</strong><p class="small">${userText(a.reason)}</p></div>${button('review_appeal',a.id,'裁定')}</div>`).join('')||empty('没有待处理申诉')}</section></div><section class="panel"><h2>人员与权限</h2>${button('create_admin','','创建管理员')}${state.users.map(u=>`<div class="row"><div><strong>${userText(u.name)}</strong><span class="meta">用户 #${u.id} · ${label(u.role)} · ${u.active?'启用':'停用'}</span></div>${u.role!=='admin'?button('manage_user',u.id,'管理权限'):''}</div>`).join('')}</section><section class="panel"><h2>调度异常与责任管理</h2><div class="actions">${button('transfer','','移交活动 / 装备责任')}${button('set_independent_limit','','独立预约借期')}${button('equipment_locks','','临时锁定装备')}${button('course_review','','证据保留与清理')}</div>${workspaceActions(true)}${state.activities.filter(a=>['published','running'].includes(a.status)).map(a=>`<div class="row"><span>${userText(a.title)}</span>${button('cancel_activity',a.id,'取消 / 中止活动')}</div>`).join('')}${state.reservations.filter(r=>r.risk&&r.status==='reserved').map(r=>`<div class="row"><div>预约 #${r.id} · ${userText(r.equipment_name)}<p class="danger small">${text(r.risk)}</p></div><div class="actions">${button('cancel_reservation',r.id,'取消异常预约')}${button('propose_replacement',r.id,'提议换装')}</div></div>`).join('')}</section>`;
@@ -1265,7 +1386,10 @@ function editActivity(id,copy=false){
   const a=state.activities.find(a=>a.id===id)||{};
   const start=a.start||new Date(Date.now()+3*86400000).toISOString();
   const end=a.end||new Date(Date.now()+3*86400000+5*3600000).toISOString();
-  dialog(copy?'复制为新活动草稿':id?'编辑活动草稿':'创建活动草稿',field('title','活动标题','text',a.title)+area('description','活动说明',a.description)+area('route','路线',a.route)+field('place','集合地点','text',a.place)+`<div class="form-grid">${field('start','开始时间 · 北京时间','datetime-local',local(start))}${field('end','结束时间 · 北京时间','datetime-local',local(end))}${field('deadline','报名截止 · 北京时间','datetime-local',local(a.deadline||start))}${field('capacity','人数上限','number',a.capacity||12)}</div>`+select('difficulty','难度',[['入门','入门'],['轻松','轻松'],['进阶','进阶']],a.difficulty)+select('sport_type','运动类型（选填）',[['','未指定'],...sportOptions],a.sport_type)+area('safety','安全提示',a.safety),data=>command('save_activity',{...data,id:copy?undefined:id,capacity:Number(data.capacity),start:zoned(data.start),end:zoned(data.end),deadline:zoned(data.deadline)}),'保存草稿');
+  dialog(copy?'复制为新活动草稿':id?'编辑活动草稿':'创建活动草稿',field('title','活动标题','text',a.title)+area('description','活动说明',a.description)+area('route','路线',a.route)+field('place','集合地点','text',a.place)+`<div class="form-grid">${field('start','开始时间 · 北京时间','datetime-local',local(start))}${field('end','结束时间 · 北京时间','datetime-local',local(end))}${field('deadline','报名截止 · 北京时间','datetime-local',local(a.deadline||start))}${field('capacity','人数上限','number',a.capacity||12)}</div>`+select('difficulty','难度',[['入门','入门'],['轻松','轻松'],['进阶','进阶']],a.difficulty)+select('sport_type','运动类型（选填）',[['','未指定'],...sportOptions],a.sport_type)+area('safety','安全提示',a.safety),async data=>{
+    const saved = await command('save_activity',{...data,id:copy?undefined:id,capacity:Number(data.capacity),start:zoned(data.start),end:zoned(data.end),deadline:zoned(data.deadline)});
+    if (page==='leader') Object.assign(workspaces.leader,{section:'activities',selected:'activity-'+saved.id,detail:true});
+  },'保存草稿');
 }
 function editEquipment(id){
   const e=state.equipment.find(e=>e.id===id)||{};
@@ -1386,6 +1510,9 @@ async function handle(action,id){
     expandedRecords.clear();recordsSection='my-registrations';selectedTripId=undefined;
     equipmentLoans=undefined;selectedLoanId=undefined;equipmentHistoryOpen=false;
     messageSection='inbox';unreadOnly=false;selectedMessage=null;mobileMessageOpen=false;messageSettingsOpen=false;
+    Object.assign(workspaces.leader,{section:'handover',selected:null,detail:false});
+    Object.assign(workspaces.admin,{section:'reviews',selected:null,detail:false});
+    handoverFilter='all';
     history.replaceState(null,'','/');
     renderAuth();return;
   }
@@ -1453,7 +1580,7 @@ async function handle(action,id){
   if(action==='return')return dialog('归还验收',select('condition','实物完好情况',[['good','完好'],['damaged','损坏（转维修并提交核定）']])+field('received','实际交回时间 · 北京时间（留空沿用已登记时间或当前时间）','datetime-local','',false)+area('note','验收说明 / 损坏证据')+imageField,data=>command(action,{id,...data,received:data.received?zoned(data.received):undefined}));
   if(action==='receive_return'){
     const r=state.reservations.find(x=>x.id===id);
-    return dialog('登记实物交回',field('received','实际交回时间 · 北京时间','datetime-local',local(r.received||new Date()),false)+
+    return dialog('登记实物交回',field('received','实际交回时间 · 北京时间','datetime-local',r.received?local(r.received):'',false)+
       (r.received?area('reason','更正原因')+area('evidence','更正证据'):field('reason','补录说明','text','',false)),
       data=>command(action,{id,...data,received:data.received?zoned(data.received):undefined}));
   }
@@ -1591,6 +1718,34 @@ document.addEventListener('click',async event=>{
     return;
   }
   const target=event.target.closest('button') || event.target.closest('.card')?.querySelector('[data-action]');if(!target || target.disabled)return;
+  const workspace = Object.hasOwn(workspaces,page) ? workspaces[page] : null;
+  if (workspace && target.dataset.workspaceSection) {
+    workspace.section = target.dataset.workspaceSection;
+    workspace.selected = null;
+    workspace.detail = false;
+    redrawWorkspace(`[data-workspace-section="${workspace.section}"]`);
+    return;
+  }
+  if (workspace && target.dataset.workspaceItem) {
+    workspace.selected = target.dataset.workspaceItem;
+    workspace.detail = true;
+    redrawWorkspace(narrowWorkspace.matches?'#operations-detail-title':`[data-workspace-item="${workspace.selected}"]`,true);
+    if (narrowWorkspace.matches) document.querySelector('#operations-title').scrollIntoView({block:'start'});
+    return;
+  }
+  if (workspace && target.hasAttribute('data-workspace-back')) {
+    workspace.detail = false;
+    redrawWorkspace(`[data-workspace-item="${workspace.selected}"]`);
+    document.activeElement.scrollIntoView({block:'nearest'});
+    return;
+  }
+  if (page==='leader' && target.dataset.handoverFilter) {
+    handoverFilter = target.dataset.handoverFilter;
+    workspace.selected = null;
+    workspace.detail = false;
+    redrawWorkspace(`[data-handover-filter="${handoverFilter}"]`);
+    return;
+  }
   if (target.dataset.loanSelect && equipmentLoans?.active) {
     selectedLoanId = Number(target.dataset.loanSelect);
     const withinFocus = target.closest('.loan-focus');

@@ -740,9 +740,9 @@ class Platform:
                     visible.append({k:r[k] for k in ('id','registration_id','equipment_id','equipment_name','status','risk','start','end')})
             reservations=visible
             self.attach_evidence_ids(db,'reservations',[r for r in reservations if 'user_id' in r])
-            result = {'user': {k:user[k] for k in ('id','name','account','role','active')}, 'activities': activities, 'equipment': equipment, 'registrations': registrations, 'reservations': reservations}
+            result = {'user': {k:user[k] for k in ('id','name','account','role','active')}, 'activities': activities, 'equipment': equipment, 'registrations': registrations, 'reservations': reservations, 'server_time':stamp()}
             for booking in reservations:
-                if booking.get('user_id')==uid and booking['status']=='reserved':
+                if (booking.get('user_id')==uid or booking.get('owner_id')==manager) and booking['status']=='reserved':
                     booking['pickup_deadline'] = stamp(pickup_deadline(booking))
                 if booking.get('terms'):
                     booking['handover'] = json.loads(booking['terms'])
