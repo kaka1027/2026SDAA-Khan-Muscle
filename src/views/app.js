@@ -95,9 +95,9 @@ document.querySelector('#modal-form').onsubmit=async event=>{
 const command=(action,data)=>api('commands/'+action,data);
 
 function renderAuth() {
-  app.innerHTML=`<div class="auth"><section class="auth-story">${brand()}<h1>借到好器材，<br>练出你的<br>下一步。</h1><p>共享健身器材 · 预约运动活动 · 一起变强</p><p class="small">户外健身活动与共享装备协同调度平台</p></section><section class="auth-content"><div class="eyebrow">YOUR NEXT REP STARTS HERE</div><h2>${authMode==='signup'?'加入 K’s Muscle':authMode==='reset'?'找回密码':'欢迎回来'}</h2><p class="muted">${authMode==='reset'?'教学环境支持一次性重置令牌。':'登录后即可报名活动、预约装备，管理你的户外计划。'}</p><div class="auth-tabs"><button data-auth="login">登录</button><button data-auth="signup">注册</button></div><form id="auth-form">${authMode==='signup'?field('name','你的姓名'):''}${field('account','邮箱 / 手机号')}${authMode!=='reset'?field('password','密码（10–128位）','password'):''}<p id="auth-error" class="form-error" role="alert"></p><button class="primary">${authMode==='signup'?'创建账号':authMode==='reset'?'获取教学重置令牌':'登录并探索'}</button></form><button class="subtle" data-auth="reset">忘记密码</button><div class="demo">本机教学账号（须以 --demo 启动）<br>统一密码：TrailDemo2026!<br><button data-demo="user">普通用户</button><button data-demo="leader">活动领队</button><button data-demo="admin">管理员</button></div></section></div>`;
+  app.innerHTML=`<div class="auth"><section class="auth-story">${brand()}<h1>借到好器材，<br>练出你的<br>下一步。</h1><p>共享健身器材 · 预约运动活动 · 一起变强</p><p class="small">户外健身活动与共享装备协同调度平台</p></section><section class="auth-content"><div class="eyebrow">YOUR NEXT REP STARTS HERE</div><h2>${authMode==='signup'?'加入 K’s Muscle':authMode==='reset'?'找回密码':'欢迎回来'}</h2><p class="muted">${authMode==='reset'?'教学环境支持一次性重置令牌。':'登录后即可报名活动、预约装备，管理你的户外计划。'}</p><div class="auth-tabs"><button type="button" data-auth="login" aria-pressed="${authMode==='login'}">登录</button><button type="button" data-auth="signup" aria-pressed="${authMode==='signup'}">注册</button></div><form id="auth-form">${authMode==='signup'?field('name','你的姓名'):''}${field('account','邮箱 / 手机号')}${authMode!=='reset'?field('password','密码（10–128位）','password'):''}<p id="auth-error" class="form-error" role="alert"></p><button class="primary">${authMode==='signup'?'创建账号':authMode==='reset'?'获取教学重置令牌':'登录并探索'}</button></form><button class="subtle" data-auth="reset">忘记密码</button><div class="demo">本机教学账号（须以 --demo 启动）<br>统一密码：TrailDemo2026!<br><button data-demo="user">普通用户</button><button data-demo="leader">活动领队</button><button data-demo="admin">管理员</button></div></section></div>`;
   document.querySelector('#auth-form').onsubmit=async event=>{
-    event.preventDefault(); const b=event.target.querySelector('button');b.disabled=true;
+    event.preventDefault(); const b=event.target.querySelector('button');b.disabled=true;b.setAttribute('aria-busy','true');
     try {
       const data=Object.fromEntries(new FormData(event.target));
       if(authMode==='reset'){
@@ -105,7 +105,7 @@ function renderAuth() {
         requireReset(result);
       } else {await api(authMode,data);if(authMode==='signup'){authMode='login';renderAuth();toast('注册成功，请登录');}else await refresh();}
     } catch(error){document.querySelector('#auth-error').textContent=error.message;}
-    finally{b.disabled=false;}
+    finally{b.disabled=false;b.removeAttribute('aria-busy');}
   };
 }
 function requireReset(result) {
