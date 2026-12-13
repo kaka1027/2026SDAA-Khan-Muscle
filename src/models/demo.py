@@ -14,10 +14,10 @@ def seed_walkthrough(database):
             return
         uid, lid = user['id'], leader['id']
         t = now().replace(microsecond=0)
-        def activity(title, days, status):
+        def activity(title, days, status, sport_type):
             start = t + timedelta(days=days)
-            return db.execute('INSERT INTO activities(owner_id,title,description,route,place,start,end,deadline,difficulty,capacity,safety,status,created,first_published) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-                (lid,title,'教学演示：领队指导热身、分组训练与拉伸放松。','热身区 → 力量训练区 → 拉伸区','校园运动中心 · 综合训练区',stamp(start),stamp(start+timedelta(hours=2)),stamp(start-timedelta(hours=2)),'入门',12,'请按自身能力选择重量，先热身；不适时立即停止并联系领队。',status,stamp(start-timedelta(days=3)),stamp(start-timedelta(days=2)))).lastrowid
+            return db.execute('INSERT INTO activities(owner_id,title,description,route,place,start,end,deadline,difficulty,capacity,safety,status,created,first_published,sport_type) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                (lid,title,'教学演示：领队指导热身、分组训练与拉伸放松。','热身区 → 力量训练区 → 拉伸区','校园运动中心 · 综合训练区',stamp(start),stamp(start+timedelta(hours=2)),stamp(start-timedelta(hours=2)),'入门',12,'请按自身能力选择重量，先热身；不适时立即停止并联系领队。',status,stamp(start-timedelta(days=3)),stamp(start-timedelta(days=2)),sport_type)).lastrowid
         def equipment(asset,name,kind):
             existing=db.execute('SELECT id FROM equipment WHERE asset=?',(asset,)).fetchone()
             if existing:return existing['id']
@@ -26,9 +26,9 @@ def seed_walkthrough(database):
         dumbbell=equipment('DEMO-DB-01','可调节哑铃 · 2–10 kg','哑铃')
         mat=equipment('DEMO-MAT-01','防滑训练垫','训练垫')
         band=equipment('DEMO-BAND-01','力量训练弹力带','弹力带')
-        upcoming=activity('力量入门 · 全身基础训练',3,'published')
-        finished=activity('核心稳定 · 周中训练课',-4,'ended')
-        cancelled=activity('周末循环训练 · 已取消示例',5,'cancelled')
+        upcoming=activity('力量入门 · 全身基础训练',3,'published','strength')
+        finished=activity('核心稳定 · 周中训练课',-4,'ended','core')
+        cancelled=activity('周末循环训练 · 已取消示例',5,'cancelled','strength')
         def registration(aid,status,days):
             return db.execute('INSERT INTO registrations(user_id,activity_id,status,created,checkin) VALUES(?,?,?,?,?)',
                 (uid,aid,status,stamp(t+timedelta(days=days-2)),stamp(t+timedelta(days=days)) if status=='completed' else None)).lastrowid

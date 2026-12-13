@@ -53,7 +53,7 @@
 
 | 命令 | 主要参数 | 权限 / 结果 |
 | --- | --- | --- |
-| save_activity | 可选 id；title, description, route, place, start, end, deadline, difficulty, capacity, safety | 领队；仅新建或本人草稿 |
+| save_activity | 可选 id、sport_type；title, description, route, place, start, end, deadline, difficulty, capacity, safety | 领队；仅新建或本人草稿 |
 | submit_activity | id | 本人草稿 → 待审核 |
 | review_activity | id, approve:boolean, reason | 管理员，禁止自审，须填写理由 |
 | change_capacity、review_capacity | id, capacity；审批提交申请 ID、approve、reason | 领队可增额。减额由管理员审批并复查有效报名数 |
@@ -112,5 +112,12 @@ snapshot中非管辖活动领队收到的关联预约只有id、registration_id�
 失败管理HTTP请求用相同request_id写入failure审计，只保存路径及固定错误码，不保存请求体、密码、Cookie或令牌。系统任务使用system角色、任务请求号和具体对象审计。查询不再触发tick，独立线程每15秒推进；预约和借出基于实际时间校验。
 
 GET /api/activity?id=：按对象授权加载活动详情，支持记录跨分页打开活动；草稿/待审仍仅本人领队和有效管理员可见。
+
+## 运动入门向导
+
+- `GET /api/guide` 需登录且账号有效。返回 `sports`、`activity` 和 `guide`。可通过 `lang=en` 返回英文指南。
+- 传 `sport=hiking|walking|strength|core` 返回准备清单与四阶段流程。传 `activity_id` 时按活动详情权限检查，支持已发布与进行中的活动。活动的 `sport_type` 用于默认选择，未标注时由用户选择。
+- 单独传 `equipment`（器材类型名称）返回使用前检查、使用步骤和注意事项。实际可借时段通过 `/api/availability` 查询。
+- `save_activity` 的 `sport_type` 使用同一组类型编码。编辑时省略字段保留已有类型，空字符串或 `null` 清除类型。
 
 通知保留message兼容文本，并新增message_key与message_params（JSON字符串）；固定事件键承载id/status等参数，自定义reason不机器翻译。旧记录在建库迁移时幂等补齐。

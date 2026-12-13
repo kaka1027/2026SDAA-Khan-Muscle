@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS review_closures(kind TEXT NOT NULL,object_id INTEGER 
 
 ADDED_COLUMNS = {
     'sessions': {'last_seen': 'TEXT'},
-    'activities': {'aborted': 'INTEGER NOT NULL DEFAULT 0', 'submitted_by': 'INTEGER'},
+    'activities': {'aborted': 'INTEGER NOT NULL DEFAULT 0', 'submitted_by': 'INTEGER', 'sport_type': 'TEXT'},
     'equipment': {'opens': 'TEXT', 'closes': 'TEXT', 'locked': 'INTEGER NOT NULL DEFAULT 0',
                   'revision_id': 'INTEGER', 'submitted_by': 'INTEGER', 'review_token': 'TEXT'},
     'equipment_revisions': {'submitted_by': 'INTEGER'},

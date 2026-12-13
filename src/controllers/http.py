@@ -9,6 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from models.coach import read_guide
 from models.platform import DomainError, require
 
 
@@ -86,9 +87,7 @@ class Controller(BaseHTTPRequestHandler):
                 model.logout(token)
                 return self.reply({'data':{'message':'已退出'},'request_id':request},cookie='session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0')
             query={k:v[0] for k,v in parse_qs(urlparse(self.path).query).items()}
-            if post and path=='/api/coach':
-                from models.coach import recommend
-                result=recommend(model,user,data)
+            if not post and path=='/api/guide': result=read_guide(model,user,query)
             elif post and path=='/api/contact': result=model.contact(user,data.get('id'),data.get('reason'),request,data.get('reservation_id'))
             elif post and path=='/api/contact-code': result=model.issue_code(data,self.client_address[0],self.server.demo,'contact',user)
             elif post and path=='/api/update-contact': result=model.update_contact(user,data,request)

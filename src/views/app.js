@@ -23,13 +23,14 @@ const formatDate = value => new Intl.DateTimeFormat(I18n.language,{timeZone:'Asi
 const date = value => value ? `<time datetime="${text(value)}" data-date>${formatDate(value)}</time>` : '—';
 const local = value => {const d = new Date(new Date(value).getTime()+8*3600000);return d.toISOString().slice(0,16);};
 const zoned = value => value ? value + ':00+08:00' : '';
-const button = (action,id,caption,cls='') => `<button class="${cls}" data-action="${action}" data-id="${id}">${caption}</button>`;
+const button = (action,id,caption,cls='') => `<button type="button" class="${cls}" data-action="${action}" data-id="${id}">${caption}</button>`;
 const badge = value => `<span class="badge ${['pending','overdue','maintenance'].includes(value)?'warn':''}">${text(label(value))}</span>`;
 const empty = message => `<div class="empty">${message}</div>`;
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const sections = {
-  sessions:'activities', gear:'activities', 'my-registrations':'records', 'my-equipment':'records'
+  sessions:'activities', 'my-registrations':'records', 'my-equipment':'records'
 };
+const sportOptions = [['hiking','轻徒步'],['walking','健走'],['strength','基础力量'],['core','核心训练']];
 let transitionVersion = 0;
 async function transitionContent(update) {
   const version = ++transitionVersion;
@@ -144,7 +145,6 @@ const command=async (action,data)=>{
 
 function renderAuth() {
   resetHomeMotion();
-  flowObserver?.disconnect();
   topbarObserver.disconnect();
   app.innerHTML=`<div class="auth"><section class="auth-story">${brand()}<h1>借到好器材，<br>练出你的<br>下一步。</h1><p>共享健身器材 · 预约运动活动 · 一起变强</p><p class="small">户外健身活动与共享装备协同调度平台</p></section><section class="auth-content"><div class="eyebrow">YOUR NEXT REP STARTS HERE</div><h2>${authMode==='signup'?'加入 K’s Muscle':authMode==='reset'?'找回密码':'欢迎回来'}</h2><p class="muted">${authMode==='reset'?'使用已验证的邮箱或手机号重置密码。':'登录后即可报名活动、预约装备，管理你的户外计划。'}</p><div class="auth-tabs"><button data-auth="login">登录</button><button data-auth="signup">注册</button></div><form id="auth-form">${authMode==='signup'?field('name','你的姓名'):''}${field('account','邮箱 / 手机号')}${authMode!=='reset'?field('password','密码（10–128位）','password'):''}<p id="auth-error" class="form-error" role="alert"></p><button class="primary">${authMode==='signup'?'验证并注册':authMode==='reset'?'获取验证码':'登录并探索'}</button></form><button class="subtle" data-auth="reset">忘记密码</button><div class="demo">本机教学账号（须以 --demo 启动）<br>统一密码：TrailDemo2026!<br><button data-demo="user">普通用户</button><button data-demo="leader">活动领队</button><button data-demo="admin">管理员</button></div></section></div>`;
   document.querySelector('#auth-form').onsubmit=async event=>{
@@ -192,34 +192,117 @@ function render() {
   document.querySelector('#content').innerHTML=(renderers[page]||activitiesView)();
   for(const [collection,paging] of Object.entries(state.pagination||{})){
     if(!paging.has_more)continue;
-    const more=document.createElement('button');more.type='button';more.textContent=I18n.t('加载更多')+' · '+I18n.t(label(collection));
+    if (page==='coach' || (page==='activities' && collection!=='activities')
+        || (page==='equipment' && collection!=='equipment')) continue;
+    const more=document.createElement('button');more.type='button';more.dataset.collection=collection;
+    more.append('加载更多',' · ',label(collection));
     more.onclick=async()=>{
       more.disabled=true;
       try{
         const result=await api('state?'+new URLSearchParams({[collection+'_offset']:state[collection].length}));
-        state[collection].push(...result[collection]);state.pagination[collection]=result.pagination[collection];render();
+        state[collection].push(...result[collection]);state.pagination[collection]=result.pagination[collection];
+        if (more.isConnected) {
+          render();
+          document.querySelector(`[data-collection="${collection}"]`)?.focus({preventScroll:true});
+        }
       }catch(error){toast(error.message);more.disabled=false;}
     };
-    const host = collection==='activities' && page==='activities' ? '#session-pagination' : '#content';
+    const host = {activities:'#session-pagination',equipment:'#equipment-pagination'}[page] || '#content';
     document.querySelector(host).append(more);
   }
-  setupFlowMotion();
+  setupHomeMotion();
+  updateScrollProgress();
   setupCoachPickers();
   setupRecordLists(document.querySelector('#content'));
   const searchInput=document.querySelector('#search');
   if(searchInput)searchInput.oninput=event=>{search=event.target.value;renderActivityResults();};
+  if(page==='coach' && !guideData) loadGuide();
 }
 function heading(english,title,subtitle,extra=''){return `<div class="page-title"><div><div class="eyebrow">${english}</div><h1>${title}</h1><p class="muted">${subtitle}</p></div>${extra}</div>`;}
-let coachResult=null;
-const coachCharacter = `<svg class="coach-character" viewBox="0 0 300 340" role="img" aria-label="K教练，友好的虚构健身助手"><defs><linearGradient id="coach-shirt" x2="1" y2="1"><stop stop-color="#d9fa55"/><stop offset="1" stop-color="#a7ca37"/></linearGradient></defs><ellipse cx="150" cy="320" rx="83" ry="12" fill="#29361b12"/><g class="coach-body"><path d="M107 247 96 307q14 13 38 2l16-58 16 58q24 11 38-2l-11-60" fill="#303a30"/><path d="M95 303q-18 3-20 15h60v-14m31 0v14h60q-2-12-23-15" fill="#1c251f"/><path d="M105 131c-28-5-46 11-51 34l-7 35c-2 15 13 27 27 18l28-31m93-56c29-6 46 12 51 34l7 35c2 15-13 27-27 18l-28-31" fill="#ddb18b"/><path d="M65 167c-12-10-22-26-22-38l3-30c2-9 15-9 17 1l2 22 19 25" fill="#eac39f"/><path d="M239 167c12-10 22-26 22-38l-3-30c-2-9-15-9-17 1l-2 22-19 25" fill="#eac39f"/><path d="M99 135q21-15 51-15t51 15l14 52-22 12v60q-43 19-86 0v-60l-22-12Z" fill="url(#coach-shirt)"/><path d="M112 162q15 9 30 0m16 0q15 9 30 0m-38 16v61m-28-28q28 9 56 0" stroke="#8eaf3866" stroke-width="3" stroke-linecap="round"/><path d="M128 120v-25h44v25q-22 24-44 0" fill="#dbae89"/><rect x="110" y="43" width="80" height="77" rx="35" fill="#eac39f"/><path d="M109 73q-5-46 41-46t41 46l-12-22q-29 15-59 0Z" fill="#333c30"/><path d="M111 62q39-13 78 0v12q-39-12-78 0Z" fill="#b9dd48"/><path d="M132 82h1m34 0h1" stroke="#30382b" stroke-width="7" stroke-linecap="round"/><path class="coach-smile" d="M138 98q12 12 24 0" stroke="#865a40" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="123" cy="94" r="6" fill="#e5a58c" opacity=".6"/><circle cx="177" cy="94" r="6" fill="#e5a58c" opacity=".6"/><path d="m138 184 9-15v10h15l-11 17v-11Z" fill="#334521"/></g></svg>`;
-function coachWelcome(){
-  return `<section class="coach-welcome"><div class="coach-portrait">${coachCharacter}<span class="coach-name">COACH K / LOCAL GUIDE</span></div><div class="coach-bubble"><div class="eyebrow">MEET YOUR TRAINING PARTNER</div><h2>你好，我是 K 教练。</h2><p>告诉我你的目标、经验和时间。我会一起帮你选运动、找器材，把训练步骤讲清楚。</p><div class="coach-identity">虚构角色 · 本地推荐助手</div></div></section>`;
-}
+let guideSelection = {};
+let guideOrigin = null;
+let guideData;
+let guideRequest = 0;
+
 function coachView(){
-  return heading('YOUR LOCAL FITNESS COACH','今天，怎么练？','选择目标和经验，获取活动、器材与使用指南。')+`<div class="coach-layout"><div class="coach-training"><section class="panel"><div class="form-grid">${select('coach_goal','训练目标',[['strength','基础力量'],['cardio','户外有氧'],['mobility','灵活与核心']])}${select('coach_level','运动经验',[['beginner','刚刚开始'],['regular','规律运动']])}${field('coach_minutes','可用时间（分钟）','number',30)}</div>${button('coach_recommend','','生成我的建议','primary')}</section><div id="coach-narration" aria-live="polite"></div><div id="coach-result">${coachResult?coachResultView(coachResult):empty('选好目标，开始你的第一份运动计划。')}</div></div><div class="coach-side">${coachWelcome()}</div></div>`;
+  return `<section class="beginner-guide" aria-labelledby="guide-title">
+    ${guideOrigin?button('return_from_guide',guideSelection.activity_id,'← 返回活动详情','subtle'):''}
+    <h1 id="guide-title" tabindex="-1">运动入门向导</h1>
+    <p class="muted">看清要准备什么，以及到了现场怎么开始。</p>
+    <div id="guide-status" role="status"></div>
+    <div id="guide-content">${guideData?guideContent(guideData):''}</div>
+  </section>`;
 }
-function coachResultView(result){
-  return `<section class="panel"><h2>你的训练安排</h2><p class="muted">${text(result.summary)}</p><p>${text(result.focus)}</p><div class="stats">${Object.entries(result.plan).map(([key,value])=>`<div class="stat"><small>${{warmup:'热身',training:'训练',cooldown:'放松'}[key]}</small><p>${text(value)}</p></div>`).join('')}</div><p class="notice warning">${text(result.safety)}</p></section><section class="panel"><h2>推荐器材与使用指南</h2>${result.equipment.map(e=>`<div class="coach-guide"><div class="panel-head"><h3>${userText(e.name)}</h3>${button('reserve',e.id,'预约器材 →')}</div><p class="meta">${text(e.asset)} · ${text(e.title)}</p><p>${text(e.preparation)}</p><ol>${e.steps.map(step=>`<li>${text(step)}</li>`).join('')}</ol><p class="notice">${text(e.caution)}</p></div>`).join('')||empty('当前没有匹配的在役器材，可先进行轻松步行和徒手热身。')}</section><section class="panel"><h2>可以参加的活动</h2>${result.activities.map(a=>`<div class="row"><div><strong>${userText(a.title)}</strong><span>${text(a.difficulty)}</span> · ${date(a.start)}</div>${button('activity',a.id,'活动详情')}</div>`).join('')||empty('当前没有符合条件的开放活动，请稍后查看。')}</section>`;
+
+function guideContent({sports,activity,guide}){
+  const stages = ['准备','热身','正式进行','收尾'];
+  const activityInfo = activity ? `<details class="guide-activity" open>
+    <summary>${userText(activity.title)}</summary>
+    <dl class="detail-list">
+      <dt>时间（北京时间）</dt><dd>${date(activity.start)} — ${date(activity.end)}</dd>
+      <dt>集合地点</dt><dd>${userText(activity.place)}</dd>
+      <dt>路线</dt><dd>${userText(activity.route)}</dd>
+      <dt>领队安全提示</dt><dd>${userText(activity.safety)}</dd>
+    </dl>
+    <p class="small muted">本场活动的实际要求以领队说明为准。</p>
+  </details>` : '';
+  return `${activityInfo}<h2 id="guide-sports-title">选择运动</h2>
+    <div class="guide-sports" role="group" aria-labelledby="guide-sports-title">
+      ${sports.map(sport=>`<button type="button" data-guide-sport="${text(sport.id)}" aria-pressed="${guide?.sport===sport.id}">${userText(sport.name)}</button>`).join('')}
+    </div>
+    ${guide?`<section aria-label="${text(guide.name)}">
+      <div class="guide-columns">
+        <section class="guide-checklist"><h2>准备清单</h2>
+          <ul>${guide.kit.map(item=>`<li>
+            <div><span class="small muted"><span>${item.priority==='required'?'必备':'可选'}</span> · <span>${item.catalog_type?'可查看平台器材':'自备'}</span></span>
+            <strong>${userText(item.name)}</strong></div>
+            ${item.catalog_type?`<button type="button" data-catalog-type="${text(item.catalog_type)}">查看器材</button>`:''}
+          </li>`).join('')}</ul>
+        </section>
+        <section class="guide-steps"><h2>运动流程</h2>
+          <ol>${guide.steps.map((step,index)=>`<li><strong>${stages[index]}</strong><p>${userText(step)}</p></li>`).join('')}</ol>
+        </section>
+      </div>
+    </section>`:'<p class="muted">选择一项运动，查看准备清单和流程。</p>'}`;
+}
+
+async function loadGuide(sport, restoreFocus=false){
+  if (sport) guideSelection.sport = sport;
+  const request = ++guideRequest;
+  const status = document.querySelector('#guide-status');
+  const content = document.querySelector('#guide-content');
+  status.textContent = I18n.t('正在加载指南…');
+  content.setAttribute('aria-busy','true');
+  try {
+    const data = await api('guide?'+new URLSearchParams({...guideSelection,lang:I18n.language}));
+    if (request !== guideRequest || !content.isConnected) return;
+    const focusSelection = restoreFocus && document.activeElement?.matches('[data-guide-sport],[data-action=retry_guide]');
+    guideData = data;
+    content.innerHTML = guideContent(data);
+    status.textContent = '';
+    if (focusSelection) {
+      (content.querySelector('[aria-pressed=true]') || content.querySelector('[data-guide-sport]'))?.focus({preventScroll:true});
+    }
+  } catch(error) {
+    if (request !== guideRequest || !content.isConnected) return;
+    const message = document.createElement('span');
+    message.textContent = error.message;
+    status.replaceChildren(message);
+    status.insertAdjacentHTML('beforeend',button('retry_guide','','重新加载指南'));
+  } finally {
+    if (request === guideRequest) content.removeAttribute('aria-busy');
+  }
+}
+
+function openActivityGuide(id){
+  guideOrigin = {page, scroll:scrollY};
+  guideSelection = {activity_id:id};
+  guideData = undefined;
+  modal.close();
+  page = pendingPage = 'coach';
+  render();
+  window.scrollTo({top:0,behavior:'instant'});
+  document.querySelector('#guide-title').focus({preventScroll:true});
 }
 function activityCard(activity){
   const status = activity.status==='published' ? '<span class="activity-status">正在招募</span>' : badge(activity.status);
@@ -262,23 +345,22 @@ function equipmentCard(item,caption){
       <h3>${userText(item.name)}</h3>
       <div class="listing-tags">${userText(item.asset)} · <span>${label(item.status)}</span></div>
       <div class="listing-details">${userText(item.place)}</div>
-      <div class="card-footer">${button('reserve',item.id,caption)}</div>
+      <div class="card-footer">${button('equipment_guide',item.id,'使用说明','subtle')}${button('reserve',item.id,caption)}</div>
     </div>
   </article>`;
 }
 function activitiesView(){
-  const gear=state.equipment.filter(e=>e.status==='active' && !e.locked);
-  const metrics = [
-    ['activities','正在招募的活动','浏览正在招募的活动',state.momentum.open_activities],
-    ['gear','在役共享装备','探索在役共享装备',state.momentum.active_equipment],
-    ['registrations','我的有效报名','查看我的有效报名',state.momentum.active_registrations],
-    ['reservations','我的待取用装备','查看我的待取用装备',state.momentum.pickup_reservations]
-  ];
   return `<section class="hero flow-hero" id="top">
     <div class="hero-grid" aria-hidden="true"></div>
     <div class="hero-copy">
       <h1><span class="hero-intro">你的力量，从这里开始</span> <span class="hero-title">装备共享。</span> <span class="hero-title accent-text">力量，不设限。</span></h1>
-      <div class="hero-actions"><a class="primary" href="#sessions" data-section-link="sessions"><span>浏览活动</span><span aria-hidden="true">↓</span></a><button class="ghost" data-page="equipment"><span>探索健身器材</span><span aria-hidden="true">↗</span></button></div>
+      <div class="hero-actions">
+        <a class="primary" href="#sessions" data-section-link="sessions"><span>浏览活动</span><span aria-hidden="true">↓</span></a>
+        <div class="hero-shortcuts">
+          <button class="ghost" data-page="coach"><span>运动助手</span><span aria-hidden="true">↗</span></button>
+          <button class="ghost" data-page="equipment"><span>健身器材</span><span aria-hidden="true">↗</span></button>
+        </div>
+      </div>
     </div>
     <div class="hero-scene" aria-hidden="true"><div class="scene-ring"></div><div class="scene-ring ring-two"></div><div class="hero-muscle">${muscleArt}</div><span class="scene-word">STRONGER.</span></div>
   </section>
@@ -292,24 +374,19 @@ function activitiesView(){
     <div id="activity-results" aria-live="polite">${activityResults()}</div>
     <div id="session-pagination"></div>
   </section>
-  <section class="home-section session-overview">
-    <div class="section-heading"><h2>活动与预约概览</h2><button data-page="records"><span>查看我的行程</span> ↗</button></div>
-    <div class="momentum-cards">${metrics.map(([route,name,action,value])=>`<button class="momentum-card" data-momentum-route="${route}" aria-label="${action}" aria-describedby="metric-${route}"><span>${name}</span><strong id="metric-${route}">${new Intl.NumberFormat(I18n.language).format(value)}</strong><span aria-hidden="true">↗</span></button>`).join('')}</div>
-  </section>
-  <section class="home-section flow-section" id="flow"><div class="flow-intro" data-reveal><div class="eyebrow">A LITTLE GUIDANCE. A LOT OF POTENTIAL.</div><h2><span>从想练，</span><br><span class="accent-text">到开始练。</span></h2><p>让器材、指导和伙伴，一路就位。</p><div class="flow-tabs" role="tablist" aria-label="训练准备步骤">${[['选目标','找到自己的节奏'],['选器材','合适的，才是好的'],['学用法','每一次动作都有底气']].map(([title,subtitle],i)=>`<button class="flow-tab ${i===0?'selected':''}" data-flow-step="${i}" id="flow-tab-${i}" role="tab" aria-selected="${i===0}" aria-controls="flow-stage-${i}" tabindex="${i===0?0:-1}"><span class="step-number">0${i+1}</span><span><strong>${title}</strong><small>${subtitle}</small></span><span class="step-arrow">↗</span></button>`).join('')}</div></div><div class="flow-stage-wrap" data-reveal>
-  <section class="flow-stage" id="flow-stage-0" role="tabpanel" aria-labelledby="flow-tab-0"><div class="stage-meta"><span>01 / FIND YOUR FOCUS</span><span class="status-dot"></span></div><h3>今天，想怎样变强？</h3><p>从力量、户外有氧到灵活与核心，为自己的状态选一个起点。</p><div class="focus-visual"><span>STRENGTH</span><div>${muscleArt}</div><span>MOBILITY & CORE</span></div><button class="primary" data-page="coach"><span>和运动助手一起规划</span> ↗</button></section>
-  <section class="flow-stage" id="flow-stage-1" role="tabpanel" aria-labelledby="flow-tab-1" hidden><div class="stage-meta"><span>02 / FIND YOUR GEAR</span><span class="status-dot"></span></div><h3>好器材，不必独自拥有。</h3><p>查看实际在役器材，选择借用时段；预约成功后，线下核验取用。</p><div class="stage-gear">${dumbbellArt}<span>SHARE THE GEAR.<br>OWN THE EFFORT.</span></div><button class="primary" data-page="equipment"><span>去选择器材</span> ↗</button></section>
-  <section class="flow-stage" id="flow-stage-2" role="tabpanel" aria-labelledby="flow-tab-2" hidden><div class="stage-meta"><span>03 / MOVE WITH CONFIDENCE</span><span class="status-dot"></span></div><h3>先学会，再练好。</h3><p>了解使用前检查、动作步骤与注意事项；取用时请领队现场示范。</p><ol class="guide-preview"><li><b>01</b><span>使用前，检查器材状态</span></li><li><b>02</b><span>从可控的轻强度开始</span></li><li><b>03</b><span>使用后，清洁并验收归还</span></li></ol><button class="primary" data-page="coach"><span>查看使用指南</span> ↗</button></section></div></section>
-  <section class="home-section gear-preview" id="gear" aria-labelledby="gear-title"><div class="section-heading"><h2 id="gear-title" tabindex="-1">共享器材</h2><button data-page="equipment"><span>查看全部器材</span> ↗</button></div>${gear.length?`<div class="grid equipment-grid">${gear.slice(0,3).map(e=>equipmentCard(e,'预约器材 →')).join('')}</div>`:empty('暂时没有在役装备')}</section>
-  <section class="closing-section" data-reveal><div class="eyebrow">NO PERFECT START. JUST YOUR NEXT MOVE.</div><h2><span>下一步，</span><span class="accent-text">现在开始。</span></h2><p>选一件器材，加入一次活动，把想法变成行动。</p><div class="hero-actions"><button class="primary" data-page="equipment"><span>探索健身器材</span> ↗</button><button class="ghost" data-page="coach"><span>先问问运动助手</span> ✦</button></div></section>`;
+  `;
 }
 let gearType='';
 function equipmentView(){
   const list=state.equipment.filter(e=>e.status==='active' && !e.locked && (!gearType || e.type===gearType));
+  const types = new Set(state.equipment.map(item=>item.type).filter(Boolean));
+  if (gearType) types.add(gearType);
+  const noMatch = state.pagination?.equipment?.has_more ? '当前已加载的器材没有匹配项。可以继续加载。' : '当前没有匹配的器材。';
   return `<section class="equipment-catalog" aria-labelledby="equipment-title">
-    <div class="page-title"><h1 id="equipment-title">健身器材</h1>${button('reserve','','预约装备','primary')}</div>
-    <div class="catalog-filter">${select('catalog_type','装备类型',[['','全部'],...Array.from(new Set(state.equipment.map(e=>e.type))).map(t=>[t,t])],gearType)}</div>
-    ${list.length?`<div class="grid equipment-grid">${list.map(e=>equipmentCard(e,'选择时段 →')).join('')}</div>`:empty('暂时没有在役装备')}
+    <div class="page-title"><h1 id="equipment-title" tabindex="-1">健身器材</h1>${button('reserve','','预约装备','primary')}</div>
+    <div class="catalog-filter">${select('catalog_type','装备类型',[['','全部'],...[...types].map(type=>[type,type])],gearType)}</div>
+    ${list.length?`<div class="grid equipment-grid">${list.map(e=>equipmentCard(e,'选择时段 →')).join('')}</div>`:empty(noMatch)}
+    <div id="equipment-pagination"></div>
   </section>`;
 }
 function reservationRow(r,leader=false){
@@ -378,13 +455,13 @@ function auditView(){return heading('TRACEABLE OPERATIONS','审计与业务统�
 function showActivity(id){
   const a=state.activities.find(a=>a.id===id);
   const registration=state.registrations.find(r=>r.activity_id===id&&r.user_id===state.user.id&&r.status!=='cancelled');
-  dialog(a.title,`${badge(a.status)}<dl class="detail-list"><dt>活动说明</dt><dd>${userText(a.description)}</dd><dt>路线</dt><dd>${userText(a.route)}</dd><dt>集合地点</dt><dd>${userText(a.place)}</dd><dt>时间（北京时间）</dt><dd>${date(a.start)} → ${date(a.end)}</dd><dt>报名截止</dt><dd>${date(a.deadline)}</dd><dt>难度 / 名额 / 负责人</dt><dd><span>${text(a.difficulty)}</span> · ${a.enrolled}/${a.capacity} · ${userText(a.owner_name)}</dd><dt>安全须知</dt><dd>${userText(a.safety)}</dd></dl><p class="notice warning">距活动开始至少 24 小时可直接取消。开始前不足 24 小时可提交例外取消申请，由管理员裁定。报名成功后仍须单独预约装备。</p>${registration?'<p>你已报名，前往“我的行程”预约关联装备。</p>':''}`,a.status==='published'&&!registration?()=>command('register',{id}):null,'确认报名');
+  dialog(a.title,`${badge(a.status)}${state.user.active && ['published','running'].includes(a.status)?`<div class="activity-guide-entry">${button('activity_guide',id,'第一次参加？看准备指南')}</div>`:''}<dl class="detail-list"><dt>活动说明</dt><dd>${userText(a.description)}</dd><dt>路线</dt><dd>${userText(a.route)}</dd><dt>集合地点</dt><dd>${userText(a.place)}</dd><dt>时间（北京时间）</dt><dd>${date(a.start)} → ${date(a.end)}</dd><dt>报名截止</dt><dd>${date(a.deadline)}</dd><dt>难度 / 名额 / 负责人</dt><dd><span>${text(a.difficulty)}</span> · ${a.enrolled}/${a.capacity} · ${userText(a.owner_name)}</dd><dt>安全须知</dt><dd>${userText(a.safety)}</dd></dl><p class="notice warning">距活动开始至少 24 小时可直接取消。开始前不足 24 小时可提交例外取消申请，由管理员裁定。报名成功后仍须单独预约装备。</p>${registration?'<p>你已报名，前往“我的行程”预约关联装备。</p>':''}`,a.status==='published'&&!registration?()=>command('register',{id}):null,'确认报名');
 }
 function editActivity(id,copy=false){
   const a=state.activities.find(a=>a.id===id)||{};
   const start=a.start||new Date(Date.now()+3*86400000).toISOString();
   const end=a.end||new Date(Date.now()+3*86400000+5*3600000).toISOString();
-  dialog(copy?'复制为新活动草稿':id?'编辑活动草稿':'创建活动草稿',field('title','活动标题','text',a.title)+area('description','活动说明',a.description)+area('route','路线',a.route)+field('place','集合地点','text',a.place)+`<div class="form-grid">${field('start','开始时间 · 北京时间','datetime-local',local(start))}${field('end','结束时间 · 北京时间','datetime-local',local(end))}${field('deadline','报名截止 · 北京时间','datetime-local',local(a.deadline||start))}${field('capacity','人数上限','number',a.capacity||12)}</div>`+select('difficulty','难度',[['入门','入门'],['轻松','轻松'],['进阶','进阶']],a.difficulty)+area('safety','安全提示',a.safety),data=>command('save_activity',{...data,id:copy?undefined:id,capacity:Number(data.capacity),start:zoned(data.start),end:zoned(data.end),deadline:zoned(data.deadline)}),'保存草稿');
+  dialog(copy?'复制为新活动草稿':id?'编辑活动草稿':'创建活动草稿',field('title','活动标题','text',a.title)+area('description','活动说明',a.description)+area('route','路线',a.route)+field('place','集合地点','text',a.place)+`<div class="form-grid">${field('start','开始时间 · 北京时间','datetime-local',local(start))}${field('end','结束时间 · 北京时间','datetime-local',local(end))}${field('deadline','报名截止 · 北京时间','datetime-local',local(a.deadline||start))}${field('capacity','人数上限','number',a.capacity||12)}</div>`+select('difficulty','难度',[['入门','入门'],['轻松','轻松'],['进阶','进阶']],a.difficulty)+select('sport_type','运动类型（选填）',[['','未指定'],...sportOptions],a.sport_type)+area('safety','安全提示',a.safety),data=>command('save_activity',{...data,id:copy?undefined:id,capacity:Number(data.capacity),start:zoned(data.start),end:zoned(data.end),deadline:zoned(data.deadline)}),'保存草稿');
 }
 function editEquipment(id){
   const e=state.equipment.find(e=>e.id===id)||{};
@@ -435,24 +512,62 @@ function roster(id){
   dialog('参与名单 · '+a.title,`<a href="/api/roster?id=${id}&lang=${I18n.language}" download="roster-${id}.csv">导出脱敏名单 CSV ↗</a>${rows.map(r=>`<div class="row"><div><strong>${userText(r.user_name)} ${badge(r.status)}</strong><span class="meta">报名 #${r.id}</span></div><div class="actions">${button('view_contact',r.id,'业务联系')}${r.status==='registered'?button('checkin',r.id,'登记签到'):''}${r.status==='checked_in'?button('checkin',r.id,'更正签到')+button('complete_registration',r.id,'确认完成'):''}${r.status==='registered'&&a.status==='ended'?button('report_absence',r.id,'提交缺席证据'):''}</div></div>`).join('')||empty('暂无报名')}<h3>关联装备准备情况</h3>${reservations.map(r=>`<p class="small">${r.user_name?userText(r.user_name):'报名 #'+r.registration_id} · ${userText(r.equipment_name)} · ${label(r.status)} ${text(r.risk||'')}</p>`).join('')||'<p class="muted">暂无关联装备预约</p>'}`,null);
 }
 async function handle(action,id){
-  if(action==='coach_recommend'){
-    const container=document.querySelector('#coach-result');
-    try{
-      coachResult=await api('coach',{goal:document.querySelector('[name=coach_goal]').value,level:document.querySelector('[name=coach_level]').value,minutes:Number(document.querySelector('[name=coach_minutes]').value),language:I18n.language});
-      container.innerHTML=coachResultView(coachResult);
-      document.querySelector('#coach-narration').innerHTML=`<div class="coach-explanation"><span class="coach-mini">✦ K</span><div><strong>${I18n.language==='en'?'Let’s take it one step at a time.':'我们一步一步来。'}</strong><p>${text(coachResult.focus)} · ${text(coachResult.plan.warmup)} → ${text(coachResult.plan.training)} → ${text(coachResult.plan.cooldown)}</p></div></div>`;
-      document.querySelector('.coach-welcome')?.classList.add('is-explaining');
-    }catch(error){toast(error.message);}
+  if(action==='activity_guide') return openActivityGuide(id);
+  if(action==='retry_guide') return loadGuide(undefined,true);
+  if(action==='return_from_guide'){
+    const origin = guideOrigin;
+    const activity = await api('activity?id='+id);
+    const index = state.activities.findIndex(item=>item.id===id);
+    if (index===-1) state.activities.push(activity);
+    else state.activities[index] = activity;
+    guideOrigin = null;
+    guideSelection = {};
+    guideData = undefined;
+    page = pendingPage = origin.page;
+    render();
+    window.scrollTo({top:origin.scroll,behavior:'instant'});
+    return showActivity(id);
+  }
+  if(action==='equipment_guide'){
+    const item = state.equipment.find(e=>e.id===id);
+    if (!item) return;
+    if (!modal.open) dialog(item.name,'',null);
+    const host = document.querySelector('#modal-body');
+    const pending = document.createElement('p');
+    pending.dataset.equipmentUsage = id;
+    pending.setAttribute('role','status');
+    pending.textContent = I18n.t('正在加载指南…');
+    host.replaceChildren(pending);
+    try {
+      const usage = await api('guide?'+new URLSearchParams({equipment:item.type,lang:I18n.language}));
+      if (!modal.open || !pending.isConnected) return;
+      pending.outerHTML = `<section class="equipment-usage" data-equipment-usage>
+        <h3>${userText(usage.title)}</h3>
+        <h4>使用前检查</h4><p>${userText(usage.preparation)}</p>
+        <h4>怎么用</h4><ol>${usage.steps.map(step=>`<li>${userText(step)}</li>`).join('')}</ol>
+        <h4>使用注意事项</h4><p>${userText(usage.caution)}</p>
+        <div class="actions">${button('reserve',id,'选择时段 →','primary')}</div>
+      </section>`;
+      host.firstElementChild.dataset.equipmentUsage = id;
+    } catch (error) { if(pending.isConnected) pending.textContent = error.message; }
     return;
   }
-  if(action==='logout'){await api('logout',{});state=null;page='activities';filter='全部';search='';renderAuth();return;}
+  if(action==='logout'){
+    await api('logout',{});
+    state=null;page='activities';filter='全部';search='';gearType='';
+    guideSelection={};guideOrigin=null;guideData=undefined;
+    renderAuth();return;
+  }
   if(action==='activity'){
     if(!state.activities.some(a=>a.id===id))state.activities.push(await api('activity?id='+id));
     return showActivity(id);
   }
   if(action==='new_activity'||action==='edit_activity'||action==='copy_activity')return editActivity(id,action==='copy_activity');
   if(action==='new_equipment'||action==='edit_equipment')return editEquipment(id);
-  if(action==='reserve')return reserve(id);
+  if(action==='reserve'){
+    if (modal.querySelector('[data-equipment-usage]')) modal.close();
+    return reserve(id);
+  }
   if(action==='linked_reserve'){
     const registration=state.registrations.find(r=>r.id===id);
     if(!state.activities.some(a=>a.id===registration.activity_id))state.activities.push(await api('activity?id='+registration.activity_id));
@@ -599,26 +714,46 @@ document.addEventListener('click',async event=>{
     return;
   }
   const target=event.target.closest('button') || event.target.closest('.card')?.querySelector('[data-action]');if(!target || target.disabled)return;
-  if(target.hasAttribute('data-language') && page==='coach' && coachResult){await handle('coach_recommend');return;}
-  if(target.dataset.scroll){const behavior=reducedMotion.matches?'instant':'smooth';if(target.dataset.scroll==='top')window.scrollTo({top:0,behavior});else document.getElementById(target.dataset.scroll)?.scrollIntoView({behavior,block:'start'});return;}
-  if(target.dataset.momentumRoute){
-    const routes={activities:['activities','sessions'],gear:['activities','gear'],registrations:['records','my-registrations'],reservations:['records','my-equipment']};
-    const [next,targetId]=routes[target.dataset.momentumRoute];
-    const move=()=>revealSection(targetId,reducedMotion.matches?'instant':'smooth');
-    if(page===next){move();return;}
-    pendingPage=next;
-    await transitionContent(()=>{page=next;filter='全部';search='';render();revealSection(targetId,'instant');});
+  if(target.hasAttribute('data-language')){
+    if(page==='coach') await loadGuide();
+    const usage = modal.open ? modal.querySelector('[data-equipment-usage]') : null;
+    if (usage) await handle('equipment_guide',Number(usage.dataset.equipmentUsage));
     return;
   }
-  if(target.dataset.flowStep!==undefined){selectFlowStep(Number(target.dataset.flowStep));return;}
+  if(target.dataset.scroll){const behavior=reducedMotion.matches?'instant':'smooth';if(target.dataset.scroll==='top')window.scrollTo({top:0,behavior});else document.getElementById(target.dataset.scroll)?.scrollIntoView({behavior,block:'start'});return;}
+  if(target.dataset.guideSport) return loadGuide(target.dataset.guideSport,true);
+  if(target.dataset.catalogType){
+    gearType = target.dataset.catalogType;
+    pendingPage = 'equipment';
+    await transitionContent(()=>{
+      page = 'equipment';
+      history.replaceState(null,'','/');
+      render();
+      window.scrollTo({top:0,behavior:'instant'});
+      document.querySelector('#equipment-title').focus({preventScroll:true});
+    });
+    return;
+  }
   if(target.dataset.auth){authMode=target.dataset.auth;renderAuth();return;}
   if(target.dataset.demo){document.querySelector('[name=account]').value=target.dataset.demo+'@example.test';const password=document.querySelector('[name=password]');if(password)password.value='TrailDemo2026!';return;}
-  if(target.dataset.page){if(page===target.dataset.page)return;pendingPage=target.dataset.page;await transitionContent(()=>{page=target.dataset.page;filter='全部';search='';history.replaceState(null,'','/');render();window.scrollTo({top:0,behavior:'instant'});});return;}
+  if(target.dataset.page){
+    const next = target.dataset.page;
+    if(page===next && !(next==='coach' && guideOrigin))return;
+    pendingPage=next;
+    await transitionContent(()=>{
+      page=next;filter='全部';search='';
+      if (next==='coach') {guideOrigin=null;guideSelection={};guideData=undefined;}
+      if (next==='equipment') gearType='';
+      history.replaceState(null,'','/');
+      render();
+      window.scrollTo({top:0,behavior:'instant'});
+    });
+    return;
+  }
   if(target.dataset.filter){if(filter===target.dataset.filter)return;filter=target.dataset.filter;renderActivityResults();return;}
   if(target.dataset.action){target.disabled=true;try{await handle(target.dataset.action,Number(target.dataset.id)||undefined);}catch(error){toast(error.message);}finally{target.disabled=false;}}
 });
 
-let flowObserver;
 let pickerSequence=0;
 function setupRecordLists(root){
   root.querySelectorAll('.panel,#modal-body').forEach((panel,index)=>{
@@ -754,19 +889,6 @@ function setupHomeMotion(){
   });
 }
 
-function setupFlowMotion(){
-  flowObserver?.disconnect();
-  setupHomeMotion();
-  updateScrollProgress();
-  const nodes=document.querySelectorAll('[data-reveal]');
-  if(reducedMotion.matches || !('IntersectionObserver' in window)) return;
-  flowObserver=new IntersectionObserver(entries=>{
-    for(const entry of entries)if(entry.isIntersecting){entry.target.classList.add('is-visible');flowObserver.unobserve(entry.target);}
-  },{threshold:.08,rootMargin:'0px 0px 35px 0px'});
-  for(const node of nodes){
-    if(node.getBoundingClientRect().top>innerHeight){node.classList.add('will-reveal');flowObserver.observe(node);}
-  }
-}
 function updateScrollProgress(){
   const bar=document.querySelector('.scroll-progress');
   if(bar)bar.style.transform=`scaleX(${Math.min(1,scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight))})`;
@@ -775,32 +897,6 @@ function updateScrollProgress(){
 window.addEventListener('scroll',()=>{if(!progressFrame)progressFrame=requestAnimationFrame(updateScrollProgress);},{passive:true});
 reducedMotion.addEventListener('change',()=>{
   resetHomeMotion();
-  if (reducedMotion.matches) {
-    flowObserver?.disconnect();
-    document.querySelectorAll('.will-reveal').forEach(node=>node.classList.add('is-visible'));
-  } else {
-    setupHomeMotion();
-  }
-});
-function selectFlowStep(index,focus=false){
-  document.querySelectorAll('[data-flow-step]').forEach((tab,i)=>{
-    const selected=i===index;tab.classList.toggle('selected',selected);tab.setAttribute('aria-selected',String(selected));tab.tabIndex=selected?0:-1;
-    if(selected&&focus)tab.focus();
-  });
-  document.querySelectorAll('.flow-stage').forEach((panel,i)=>{
-    panel.hidden=i!==index;
-    if(i===index&&!reducedMotion.matches){
-      panel.animate([{opacity:0,transform:'translateX(24px) scale(.97)'},{opacity:1,transform:'translateX(0) scale(1)'}],{duration:520,easing:'cubic-bezier(.16,1,.3,1)'});
-      panel.querySelectorAll('h3,p,.focus-visual,.stage-gear,.guide-preview,.primary').forEach((element,order)=>element.animate([{opacity:0,transform:'translateY(18px)'},{opacity:1,transform:'translateY(0)'}],{duration:520,delay:order*45,easing:'cubic-bezier(.16,1,.3,1)',fill:'backwards'}));
-    }
-  });
-}
-document.addEventListener('keydown',event=>{
-  const tab=event.target.closest('[data-flow-step]');if(!tab)return;
-  let index=Number(tab.dataset.flowStep);
-  if(['ArrowRight','ArrowDown'].includes(event.key))index=(index+1)%3;
-  else if(['ArrowLeft','ArrowUp'].includes(event.key))index=(index+2)%3;
-  else if(event.key==='Home')index=0;else if(event.key==='End')index=2;else return;
-  event.preventDefault();selectFlowStep(index,true);
+  setupHomeMotion();
 });
 refresh();

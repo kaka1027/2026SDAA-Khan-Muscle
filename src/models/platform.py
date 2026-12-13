@@ -13,6 +13,7 @@ import secrets
 import threading
 import zlib
 from datetime import datetime, timedelta, timezone
+from models.coach import SPORT_TYPES
 from models.messages import payload
 
 ACTIVE_REGISTRATIONS = "('registered','checked_in','completed')"
@@ -1131,6 +1132,11 @@ class Platform:
             data = {**data,'deadline':data.get('deadline') or data.get('start')}
             for field in fields:
                 require(data.get(field) is not None and str(data[field]).strip(),f'缺少活动字段：{field}')
+            if 'sport_type' in data or not key:
+                sport_type = data.get('sport_type')
+                require(sport_type is None or sport_type == '' or sport_type in SPORT_TYPES, '请选择有效运动类型')
+                data['sport_type'] = sport_type or None
+                fields.append('sport_type')
             start, end, deadline = (parse(data[f]) for f in ('start','end','deadline'))
             require(now()<start<end and deadline<=start, '活动须在未来开始，结束晚于开始，截止不晚于开始')
             require(type(data['capacity']) is int and 0<data['capacity']<=2**63-1, '人数上限须为正整数')
@@ -1140,7 +1146,8 @@ class Platform:
                 require(a['status']=='draft', '仅草稿可编辑；发布后请先下架或取消重建')
                 db.execute('UPDATE activities SET '+','.join(f+'=?' for f in fields)+' WHERE id=?', (*values,key))
             else:
-                key = db.execute('INSERT INTO activities('+','.join(fields)+',owner_id,created) VALUES('+','.join('?' for _ in range(12))+')', (*values,user['id'],stamp())).lastrowid
+                fields.extend(('owner_id','created'))
+                key = db.execute('INSERT INTO activities('+','.join(fields)+') VALUES('+','.join('?' for _ in fields)+')', (*values,user['id'],stamp())).lastrowid
         elif action in ('submit_activity','review_activity','cancel_activity','unpublish_activity','change_capacity','review_capacity'):
             if action in ('change_capacity','review_capacity'):
                 return self.capacity_command(db,user,action,data,request)

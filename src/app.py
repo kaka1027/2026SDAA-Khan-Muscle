@@ -49,9 +49,13 @@ def seed(database):
         for account,name,role in [('admin@example.test','林管理员','admin'),('leader@example.test','陈领队','leader'),('user@example.test','李同学','user')]:
             db.execute('INSERT INTO users(account,name,password,role,created) VALUES(?,?,?,?,?)',(account,name,password_hash('TrailDemo2026!'),role,stamp()))
         start=now()+timedelta(days=3)
-        for title,route,place,difficulty,days in [('一起走进山野 · 白云山轻徒步','南门 → 蒲谷 → 摩星岭 → 西门','白云山南门游客中心','入门',0),('湖畔晨行 · 发现城市另一面','大学城绿道环线，全程 8 公里','中心湖地铁站 B 出口','轻松',2),('山脊上的风 · 周末进阶计划','火炉山南坡 → 山顶 → 森林公园','火炉山森林公园南门','进阶',4)]:
+        for title,route,place,difficulty,days,sport_type in [
+            ('一起走进山野 · 白云山轻徒步','南门 → 蒲谷 → 摩星岭 → 西门','白云山南门游客中心','入门',0,'hiking'),
+            ('湖畔晨行 · 发现城市另一面','大学城绿道环线，全程 8 公里','中心湖地铁站 B 出口','轻松',2,'walking'),
+            ('山脊上的风 · 周末进阶计划','火炉山南坡 → 山顶 → 森林公园','火炉山森林公园南门','进阶',4,'hiking'),
+        ]:
             s=start+timedelta(days=days)
-            db.execute('INSERT INTO activities(owner_id,title,description,route,place,start,end,deadline,difficulty,capacity,safety,status,created,first_published) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(2,title,'把周末交给自然。跟随领队放慢脚步，结识一起出发的伙伴。',route,place,stamp(s),stamp(s+timedelta(hours=5)),stamp(s-timedelta(hours=2)),difficulty,12,'请穿防滑鞋、自备饮水；雷雨天气取消，听从领队安排。','published',stamp(),stamp()))
+            db.execute('INSERT INTO activities(owner_id,title,description,route,place,start,end,deadline,difficulty,capacity,safety,status,created,first_published,sport_type) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(2,title,'把周末交给自然。跟随领队放慢脚步，结识一起出发的伙伴。',route,place,stamp(s),stamp(s+timedelta(hours=5)),stamp(s-timedelta(hours=2)),difficulty,12,'请穿防滑鞋、自备饮水；雷雨天气取消，听从领队安排。','published',stamp(),stamp(),sport_type))
         for asset,name,kind in [('TR-001','轻量登山杖 · 双杖','登山杖'),('BP-001','30L 轻徒步背包','背包'),('HL-001','户外充电头灯','照明'),('TR-002','碳纤维登山杖','登山杖')]:
             db.execute('INSERT INTO equipment(owner_id,asset,name,type,description,place,available_from,available_to,status) VALUES(?,?,?,?,?,?,?,?,?)',(2,asset,name,kind,'出发前由领队检查，使用后请清洁并线下归还。','白云山南门装备交接点',stamp(now()-timedelta(days=1)),stamp(now()+timedelta(days=365)),'active'))
 

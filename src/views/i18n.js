@@ -122,7 +122,43 @@ K教练，友好的虚构健身助手|Coach K, a friendly fictional fitness assi
 选一件器材，加入一次活动，把想法变成行动。|Pick your gear, join a session and put your plans in motion.
 先问问运动助手|Ask your fitness coach
 
-运动助手|Fitness coach
+运动助手|Sports guide
+运动入门向导|Getting started with sports
+看清要准备什么，以及到了现场怎么开始。|Find out what to bring and what to do when you arrive.
+选择运动|Choose a sport
+选择一项运动，查看准备清单和流程。|Choose a sport to see what to bring and what to do.
+轻徒步|Easy hiking
+健走|Fitness walking
+核心训练|Core training
+运动类型（选填）|Sport type (optional)
+未指定|Unspecified
+请选择有效运动类型|Choose a valid sport.
+请选择一种指南|Choose one type of guide.
+活动编号无效|Invalid activity ID.
+此活动暂无准备指南|This activity has no preparation guide.
+第一次参加？看准备指南|First time? See the preparation guide
+← 返回活动详情|← Back to activity details
+领队安全提示|Leader’s safety notes
+本场活动的实际要求以领队说明为准。|Follow the leader’s instructions for this activity.
+准备清单|What to bring
+必备|Essential
+可选|Optional
+自备|Bring your own
+可查看平台器材|Browse shared equipment
+查看器材|View equipment
+运动流程|What to do
+准备|Get ready
+热身|Warm up
+正式进行|Get moving
+收尾|Finish up
+使用说明|How to use it
+使用前检查|Before use
+怎么用|How to use it
+使用注意事项|Safety notes
+正在加载指南…|Loading the guide…
+重新加载指南|Reload guide
+当前已加载的器材没有匹配项。可以继续加载。|No matches in the equipment loaded so far. Load more to keep looking.
+当前没有匹配的器材。|No matching equipment at the moment.
 训练时间须为15–120分钟|Session duration must be 15–120 minutes.
 请选择有效训练目标和经验|Choose a valid training goal and experience level.
 今天，怎么练？|What shall we train today?

@@ -1,9 +1,12 @@
 const {chromium}=require('../.tmp/node_modules/playwright');
-const {spawn}=require('node:child_process');
+const {spawn,execFileSync}=require('node:child_process');
+const {mkdtempSync}=require('node:fs');
+const {join}=require('node:path');
 const assert=require('node:assert/strict');
 (async()=>{
  const port=19900+Math.floor(Math.random()*100);
- const server=spawn('python',['src/app.py','--demo','--port',String(port),'--database',`.tmp/theme-test-${port}.sqlite3`],{windowsHide:true});let browser;
+ const database=join(mkdtempSync(join('.tmp','theme-')),'demo.sqlite3');
+ const server=spawn('python',['src/app.py','--demo','--port',String(port),'--database',database],{windowsHide:true});let browser;
  try{
   await new Promise((ok,fail)=>{const timer=setTimeout(()=>fail(Error('startup')),15000);server.stdout.on('data',data=>{if(data.toString().includes('TrailTogether:')){clearTimeout(timer);ok();}});});
   browser=await chromium.launch({channel:'msedge',headless:true});const page=await browser.newPage({viewport:{width:1440,height:1000}});const errors=[];page.on('pageerror',error=>errors.push(error.message));
@@ -14,10 +17,10 @@ const assert=require('node:assert/strict');
   await page.locator('[data-demo=user]').click();await page.locator('#auth-form button').click();await page.locator('nav').waitFor();
   for(const mode of ['light','dark']){
    if(await page.locator('html').getAttribute('data-theme')!==mode)await page.locator('.topbar-tools [data-theme-toggle]').click();
-   await page.locator('nav [data-page=activities]').click();await page.waitForFunction(()=>document.querySelectorAll('.momentum-card').length===4);
-   assert.equal(await page.locator('.momentum-card').count(),4);
-   assert.equal(await page.locator('.momentum-card').evaluateAll(cards=>cards.every(card=>card.tagName==='BUTTON'&&card.getAttribute('aria-label'))),true);
-   await page.screenshot({path:`.tmp/${mode}-momentum.png`,fullPage:true});
+   await page.locator('nav [data-page=activities]').click();await page.locator('#sessions-title').waitFor();
+   assert.deepEqual(await page.locator('#content > section').evaluateAll(nodes=>nodes.map(node=>node.id)),['top','sessions']);
+   assert.equal(await page.locator('.hero-shortcuts button').count(),2);
+   await page.screenshot({path:`.tmp/${mode}-home.png`,fullPage:true});
    for(const route of ['equipment','coach','records','messages']){
     await page.locator(`nav [data-page=${route}]`).click();await page.waitForTimeout(550);await page.screenshot({path:`.tmp/${mode}-${route}.png`,fullPage:true});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
@@ -27,11 +30,7 @@ const assert=require('node:assert/strict');
    await page.locator('#modal [data-theme-toggle]').click();await page.locator('[data-close]').click();await page.locator('#modal').waitFor({state:'hidden'});
   }
   await page.locator('nav [data-page=activities]').click();
-  await page.locator('[data-momentum-route=activities]').click();await page.waitForFunction(()=>location.hash==='#sessions');
-  await page.locator('[data-momentum-route=gear]').click();await page.waitForFunction(()=>location.hash==='#gear');
-  await page.locator('[data-momentum-route=registrations]').click();await page.locator('#my-registrations').waitFor();
-  await page.locator('nav [data-page=activities]').click();await page.locator('[data-momentum-route=reservations]').waitFor();
-  await page.locator('[data-momentum-route=reservations]').click();await page.locator('#my-equipment').waitFor();
+  await page.locator('.hero-shortcuts [data-page=equipment]').click();await page.locator('#equipment-title').waitFor();
   await page.setViewportSize({width:390,height:844});
   await page.locator('.home-brand').click();
   await page.locator('#sessions-title').waitFor();
@@ -78,6 +77,30 @@ const assert=require('node:assert/strict');
   assert.equal(await page.locator('#sessions-title').evaluate(title=>title===document.activeElement),true);
   assert.equal(await page.locator('.hero-muscle').evaluate(art=>getComputedStyle(art).animationName),'none');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);await page.screenshot({path:'.tmp/light-mobile.png',fullPage:true});
+
+  execFileSync('python',['-c',`
+import sqlite3, sys
+with sqlite3.connect(sys.argv[1]) as db:
+    db.execute('UPDATE activities SET sport_type=NULL WHERE id=2')
+    statement = """INSERT INTO equipment(owner_id,asset,name,type,description,place,available_from,available_to,status)
+                   SELECT owner_id,?,?,?,description,place,available_from,available_to,status FROM equipment WHERE id=1"""
+    db.executemany(statement, [(f'PAGING-{i}', '备用背包', '背包') for i in range(51)])
+    db.execute(statement, ('PAGING-BAND', '分页测试弹力带', '弹力带'))
+    db.execute("UPDATE equipment SET status='maintenance' WHERE asset='DEMO-BAND-01'")
+`,database]);
+  await page.reload();
+  await page.locator('[data-action=activity][data-id="2"]').click();
+  await page.locator('[data-action=activity_guide]').click();
+  await page.locator('.guide-activity').waitFor();
+  assert.equal(await page.locator('[data-guide-sport][aria-pressed=true]').count(),0);
+  await page.locator('[data-guide-sport=strength]').click();
+  await page.locator('[data-guide-sport=strength][aria-pressed=true]').waitFor();
+  await page.screenshot({path:'.tmp/sport-guide-mobile.png',fullPage:true});
+  await page.locator('[data-catalog-type="弹力带"]').click();
+  await page.getByText('当前已加载的器材没有匹配项。可以继续加载。',{exact:true}).waitFor();
+  await page.locator('[data-collection=equipment]').click();
+  await page.getByRole('heading',{name:'分页测试弹力带',exact:true}).waitFor();
+  assert.equal(await page.locator('[name=catalog_type]').inputValue(),'弹力带');
   assert.deepEqual(errors,[]);console.log('PASS: themes, forms, mobile scroll reversal, keyboard jump, filters, activity details and reduced motion.');
  }finally{await browser?.close();server.kill();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
