@@ -1355,6 +1355,29 @@ html[data-theme=light] .operations-item { background: transparent; }
 .operations-item span { color: var(--muted); font-size: 12px; }
 .operations-item[aria-current=true] { background: var(--operations-surface); box-shadow: inset 3px 0 #a2c653; }
 .operations-detail { padding: clamp(20px,3vw,38px); border: 1px solid var(--line); border-radius: 16px; background: var(--operations-surface); }
+.operations-detail-with-photo {
+  position: relative;
+  isolation: isolate;
+  align-self: start;
+  min-height: clamp(285px,30vw,390px);
+  overflow: hidden;
+  padding-bottom: max(42px,3vw);
+}
+.operations-detail-with-photo > figure { width: 58%; }
+.operations-detail-with-photo > figure img {
+  mask-image: linear-gradient(to left,#000 0%,#000 20%,#0008 48%,#0002 72%,transparent 100%);
+}
+.operations-detail-with-photo .operations-detail-content { max-width: 66%; }
+.operations-detail-with-photo :is(h2,.operations-detail-meta,p) { max-width: 39ch; }
+.dispatch-tools { grid-column: 1/-1; margin-bottom: 6px; }
+.dispatch-tools-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; }
+.dispatch-tools-heading h2 { font-size: 20px; }
+.dispatch-tools ul { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 28px; list-style: none; margin: 8px 0 0; padding: 0; }
+.dispatch-tools li { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 6px 14px; padding: 13px 0; border-bottom: 1px solid var(--line); }
+.dispatch-tools h3 { font-size: 15px; margin: 0; }
+.dispatch-tools p { color: var(--muted); font-size: 13px; line-height: 1.65; margin: 3px 0 0; }
+.dispatch-tools button { max-width: 17ch; overflow-wrap: anywhere; }
+.dispatch-tools-heading button { max-width: none; }
 .operations-detail h2 { font-size: clamp(22px,2.7vw,35px); overflow-wrap: anywhere; }
 .operations-detail-meta, .operations-empty { color: var(--muted); }
 .operations-detail p, .operations-item { overflow-wrap: anywhere; }
@@ -1412,6 +1435,13 @@ html[data-theme=light] .audit-overview { background: #eaf2e4; }
 @media(max-width:760px) {
   .operations-split { display: block; }
   .operations-split .operations-detail, .operations-detail-open .operations-queue { display: none; }
+  .operations-detail-open .dispatch-tools { display: none; }
+  .operations-detail-with-photo > figure { width: 62%; }
+  .operations-detail-with-photo .operations-detail-content { max-width: 75%; }
+  .operations-detail-with-photo > figure img { mask-image: linear-gradient(to left,#000 0%,#000c 20%,#0005 45%,transparent 85%); }
+  .operations-detail-with-photo > .equipment-photo img { object-position: 70% center; }
+  .dispatch-tools { margin-bottom: 24px; }
+  .dispatch-tools ul { grid-template-columns: minmax(0,1fr); }
   .operations-detail-open .operations-detail { display: block; }
   .operations-workspace .operations-back { display: inline-block; margin-bottom: 14px; }
 }

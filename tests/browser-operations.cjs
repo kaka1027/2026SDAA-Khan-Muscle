@@ -51,6 +51,16 @@ async function open(browser,url,item,size,english=false){
   return {page,context,errors};
 }
 
+async function verifyWorkspacePhoto(page,size,key,asset){
+  const row=page.locator(`[data-workspace-item="${key}"]`);
+  await (size==='mobile'?row.tap():row.press('Enter'));
+  const photo=page.locator('.operations-detail-with-photo img');
+  await photo.waitFor();
+  assert.equal(await photo.getAttribute('src'),`/media/${asset}.webp`);
+  await photo.evaluate(img=>img.decode());
+  assert.equal(await photo.evaluate(img=>getComputedStyle(img).maskImage.includes('linear-gradient')),true);
+}
+
 async function verifyLeader(page,size,english){
   const rows=page.locator('[data-workspace-item^=handover-]');
   assert.ok(await rows.count()>=3);
@@ -70,6 +80,16 @@ async function verifyLeader(page,size,english){
   await page.locator('[data-workspace-item^=handover-]').first().waitFor();
   await page.locator('[data-handover-filter=all]').click();
   assert.equal(await page.locator('.operations-detail [data-action=borrow]').count(),0,'Overdue rows use return handling');
+  await page.locator('[data-workspace-section=activities]').click();
+  await verifyWorkspacePhoto(page,size,'activity-1','activity-baiyun');
+  if(size!=='tablet')await page.screenshot({path:join(output,`leader-${size}-activity-photo.png`)});
+  if(size==='mobile')await page.locator('[data-workspace-back]').tap();
+  await verifyWorkspacePhoto(page,size,'activity-2','activity-central-lake');
+  await page.locator('[data-workspace-section=assets]').click();
+  await verifyWorkspacePhoto(page,size,'asset-1','equipment-poles-light');
+  if(size!=='tablet')await page.screenshot({path:join(output,`leader-${size}-equipment-photo.png`)});
+  if(size==='mobile')await page.locator('[data-workspace-back]').tap();
+  await verifyWorkspacePhoto(page,size,'asset-2','equipment-backpack');
 }
 
 async function verifyAdmin(page,size,english){
@@ -88,6 +108,27 @@ async function verifyAdmin(page,size,english){
   if(size==='mobile')await page.locator('[data-workspace-back]').tap();
   await page.locator('[data-workspace-section=exceptions]').press('Enter');
   assert.equal(await page.locator('[data-workspace-section=exceptions]').getAttribute('aria-pressed'),'true');
+  await page.locator('[data-workspace-section=dispatch]').press('Enter');
+  const tools=page.locator('.dispatch-tools li');
+  assert.equal(await tools.count(),4);
+  if(english)assert.equal(await tools.first().locator('h3').textContent(),'Change the responsible leader');
+  if(size!=='tablet')await page.screenshot({path:join(output,`admin-${size}-dispatch-tools.png`)});
+  for(const [action,field] of [
+    ['transfer','[name=owner_id]'],
+    ['set_independent_limit','[name=hours]'],
+    ['equipment_locks','[data-action=lock_equipment]'],
+    ['course_review','[data-action=record_course_review]']
+  ]){
+    const trigger=tools.locator(`[data-action=${action}]`);
+    const descriptionId=await trigger.getAttribute('aria-describedby');
+    assert.ok((await page.locator(`#${descriptionId}`).textContent()).trim());
+    await trigger.press('Enter');
+    await page.locator(`#modal ${field}`).first().waitFor();
+    await page.locator('[data-close]').click();
+    await page.locator('#modal').waitFor({state:'hidden'});
+  }
+  await verifyWorkspacePhoto(page,size,'cancel_activity-1','activity-baiyun');
+  if(size!=='tablet')await page.screenshot({path:join(output,`admin-${size}-dispatch-photo.png`)});
 }
 
 async function verifyAudit(page,size){

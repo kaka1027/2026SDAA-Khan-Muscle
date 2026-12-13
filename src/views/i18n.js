@@ -169,6 +169,20 @@ Khan 运动助手|Khan Sports Guide
 等待接收人确认|Awaiting recipient confirmation
 业务异常|Operational issues
 调度与移交|Dispatch and transfers
+活动与移交记录|Activities and transfer records
+更换负责领队|Change the responsible leader
+领队交接时，将活动、器材及未完结借还一并交给接任领队。接收方确认清单后，由管理员批准。|Transfer activities, equipment and open loans to an incoming leader. The leader confirms the list before an administrator approves it.
+发起移交|Start transfer
+设置独立预约借期|Set the standalone borrowing limit
+规定单独借器材最多能借多久，仅影响设置后新建的独立预约。|Set the maximum duration for new equipment bookings made separately from activities.
+设置借期|Set duration
+暂停器材预约和借出|Pause equipment bookings and pickups
+器材需要检查时，可临时锁定。锁定期间暂停新预约和借出，已预约未借出的用户会收到提醒。|Lock equipment while it needs inspection. New bookings and pickups pause, and users still waiting to collect it are notified.
+管理锁定|Manage locks
+管理证据保留|Manage evidence retention
+记录课程复查结束时间，并在保留期届满后清理到期的证据附件。|Record when the course review ended and remove evidence attachments once their retention period expires.
+管理证据|Manage evidence
+查看未来 24 小时应还|See returns due within 24 hours
 其他借还|Other loans
 下一步|Next step
 借出|Pickup

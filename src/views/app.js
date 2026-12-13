@@ -671,14 +671,19 @@ function activityPhoto(activity){
   return null;
 }
 
+function listingPhoto(photo,kind){
+  if(!photo)return '';
+  const [src,caption,width,height]=photo;
+  return `<figure class="${kind}-photo">
+    <img src="${src}" alt="" width="${width}" height="${height}" loading="lazy" decoding="async">
+    <figcaption>${caption}</figcaption>
+  </figure>`;
+}
+
 function activityCard(activity){
   const status = activity.status==='published' ? '正在招募' : label(activity.status);
-  const photo = activityPhoto(activity);
   return `<article class="card activity-card">
-    ${photo?`<figure class="activity-photo">
-      <img src="${photo[0]}" alt="" width="${photo[2]}" height="${photo[3]}" loading="lazy" decoding="async">
-      <figcaption>${photo[1]}</figcaption>
-    </figure>`:''}
+    ${listingPhoto(activityPhoto(activity),'activity')}
     <div class="activity-card-content">
       <h3>${userText(activity.title)}</h3>
       <div class="activity-when-where">
@@ -723,14 +728,16 @@ const equipmentPhotos = [
   [/弹力带|阻力带|resistance bands?/i,'band']
 ];
 
-function equipmentCard(item,caption){
+function equipmentPhoto(item){
   const photoType = equipmentPhotos.find(([pattern])=>pattern.test(item.type) || pattern.test(item.name))?.[1];
   const photo = photoType==='poles-light' && /碳纤维|carbon/i.test(item.name) ? 'poles-carbon' : photoType;
+  return photo?[`/media/equipment-${photo}.webp`,'器材参考图',700,475]:null;
+}
+
+function equipmentCard(item,caption){
+  const photo = equipmentPhoto(item);
   return `<article class="card equipment-card${photo?' has-equipment-photo':''}">
-    ${photo? `<figure class="equipment-photo">
-      <img src="/media/equipment-${photo}.webp" width="700" height="475" alt="" loading="lazy" decoding="async">
-      <figcaption>器材参考图</figcaption>
-    </figure>` : `<div class="equipment-thumb" aria-hidden="true">${gearArt(item.type)}</div>`}
+    ${listingPhoto(photo,'equipment') || `<div class="equipment-thumb" aria-hidden="true">${gearArt(item.type)}</div>`}
     <div class="equipment-card-body">
       <h3>${userText(item.name)}</h3>
       <div class="listing-tags">${userText(item.asset)} · <span>${label(item.status)}</span></div>
@@ -1267,6 +1274,7 @@ function workspaceView(role,title,sections,header=''){
   const selection = workspaces[role];
   const section = sections.find(item=>item.id===selection.section) || sections[0];
   const item = section.items.find(item=>item.key===selection.selected) || section.items[0];
+  const photo = item?.photo;
   selection.selected = item?.key;
   if (!item) selection.detail = false;
   return `<section class="operations-workspace" data-operations="${role}" aria-labelledby="operations-title">
@@ -1275,18 +1283,22 @@ function workspaceView(role,title,sections,header=''){
       `<button type="button" data-workspace-section="${entry.id}" aria-pressed="${entry===section}">
         <span>${entry.label}</span> <small>${entry.items.length}</small></button>`).join('')}</div>
     <div class="operations-split ${selection.detail?'operations-detail-open':''}">
+      ${section.tools||''}
       <section class="operations-queue" aria-labelledby="operations-queue-title">
-        <h2 id="operations-queue-title" tabindex="-1">${section.label}</h2>
+        <h2 id="operations-queue-title" tabindex="-1">${section.queueTitle||section.label}</h2>
         ${section.controls||''}
         ${section.items.length?`<ul>${section.items.map(entry=>`<li><button type="button" class="operations-item"
           data-workspace-item="${entry.key}" ${entry===item?'aria-current="true" data-flip-id="operations-selection"':''}>
           <strong>${entry.title}</strong><span>${entry.subtitle}</span></button></li>`).join('')}</ul>`
           :`<p class="operations-empty">${section.empty||'暂无待处理事项'}</p>`}
       </section>
-      <section class="operations-detail" aria-label="事项详情">
+      <section class="operations-detail${photo?' operations-detail-with-photo':''}" aria-label="事项详情">
+        ${photo?listingPhoto(photo,item.photoKind):''}
         ${item?`<button type="button" class="operations-back" data-workspace-back>返回队列</button>
-          <h2 id="operations-detail-title" tabindex="-1">${item.title}</h2>
-          <p class="operations-detail-meta">${item.subtitle}</p>${item.details()}`:'<p class="operations-empty">当前队列没有记录</p>'}
+          <div class="operations-detail-content">
+            <h2 id="operations-detail-title" tabindex="-1">${item.title}</h2>
+            <p class="operations-detail-meta">${item.subtitle}</p>${item.details()}
+          </div>`:'<p class="operations-empty">当前队列没有记录</p>'}
       </section>
     </div>
   </section>`;
@@ -1355,6 +1367,7 @@ function leaderView(){
   const activityItems = [...mine].sort((a,b)=>
     (Date.parse(a.end)<=current)-(Date.parse(b.end)<=current) || Date.parse(a.start)-Date.parse(b.start) || a.id-b.id
   ).map(a=>({key:'activity-'+a.id,title:userText(a.title),
+    photo:activityPhoto(a),photoKind:'activity',
     subtitle:`${date(a.start)} · <span>${label(a.status)}</span> · ${a.enrolled}/${a.capacity}`,
     details:()=>`<div class="row"><div>${a.place?userText(a.place):''}
       ${a.reason?`<p class="muted"><span>处理意见</span> ${userText(a.reason)}</p>`:''}</div>
@@ -1367,6 +1380,7 @@ function leaderView(){
       ${state.cancellation_requests.filter(r=>r.activity_id===a.id&&r.status==='pending')
         .map(r=>taskRow('例外取消申请 #'+r.id,'view_cancellation',r.id,'查看申请')).join('')}`}));
   const assetItems = owned.map(e=>({key:'asset-'+e.id,title:userText(e.name),
+    photo:equipmentPhoto(e),photoKind:'equipment',
     subtitle:`${userText(e.asset)} · <span>${label(e.status)}</span>`,
     details:()=>`<p>${userText(e.place)}</p><div class="actions">${button('edit_equipment',e.id,'编辑资料','primary')}
       ${e.status==='draft'||state.equipment_revisions.some(x=>x.equipment_id===e.id&&x.status==='draft')?button('submit_equipment',e.id,'提交审核'):''}
@@ -1396,6 +1410,25 @@ function changedEquipmentFields(revision){
     +(original?'<th>当前生效资料</th>':'')+'<th>待审核版本</th></tr></thead><tbody>'
     +rows.map(([key,caption])=>`<tr><th scope="row">${caption}</th>${original?`<td>${display(key,original[key])}</td>`:''}
       <td>${display(key,draft[key])}</td></tr>`).join('')+'</tbody></table></div>';
+}
+
+function dispatchTools(){
+  const tools=[
+    ['transfer','更换负责领队','领队交接时，将活动、器材及未完结借还一并交给接任领队。接收方确认清单后，由管理员批准。','发起移交'],
+    ['set_independent_limit','设置独立预约借期','规定单独借器材最多能借多久，仅影响设置后新建的独立预约。','设置借期'],
+    ['equipment_locks','暂停器材预约和借出','器材需要检查时，可临时锁定。锁定期间暂停新预约和借出，已预约未借出的用户会收到提醒。','管理锁定'],
+    ['course_review','管理证据保留','记录课程复查结束时间，并在保留期届满后清理到期的证据附件。','管理证据']
+  ];
+  return `<section class="dispatch-tools" aria-labelledby="dispatch-tools-title">
+    <div class="dispatch-tools-heading">
+      <h2 id="dispatch-tools-title">调度与移交</h2>
+      ${state.due_soon?.length?button('due_soon','','查看未来 24 小时应还','subtle'):''}
+    </div>
+    <ul>${tools.map(([action,title,description,caption])=>`<li>
+      <div><h3>${title}</h3><p id="dispatch-${action}-description">${description}</p></div>
+      <button type="button" data-action="${action}" aria-describedby="dispatch-${action}-description">${caption}</button>
+    </li>`).join('')}</ul>
+  </section>`;
 }
 
 function adminView(){
@@ -1450,15 +1483,16 @@ function adminView(){
   const transfers = state.transfers.filter(item=>item.status==='pending').map(item=>makeTask('approve_transfer',item,
     `<span>责任移交</span> #${item.id}`,`<span>${item.confirmed?'等待管理员批准':'等待接收人确认'}</span>`,
     `<p>${userText(item.reason)}</p>`,'审批移交','',item.confirmed));
-  const schedule = state.activities.filter(a=>['published','running'].includes(a.status)).map(a=>makeTask('cancel_activity',a,
-    userText(a.title),`<span>${label(a.status)}</span> · ${date(a.start)}`,`<p>${userText(a.place)}</p>`,'取消 / 中止活动'));
+  const schedule = state.activities.filter(a=>['published','running'].includes(a.status)).map(a=>({
+    key:'cancel_activity-'+a.id,title:userText(a.title),subtitle:`<span>${label(a.status)}</span> · ${date(a.start)}`,
+    photo:activityPhoto(a),photoKind:'activity',
+    details:()=>`<p>${userText(a.place)}</p><div class="actions">${button('cancel_activity',a.id,'取消 / 中止活动','danger')}</div>`
+  }));
   return workspaceView('admin','管理控制台',[
     {id:'reviews',label:'待审核',items:reviewers},
     {id:'exceptions',label:'业务异常',items:exceptions},
     {id:'people',label:'人员与权限',items:people,controls:button('create_admin','','创建管理员')},
-    {id:'dispatch',label:'调度与移交',items:[...transfers,...schedule],controls:`<div class="operations-filters">
-      ${button('transfer','','移交活动 / 装备责任')}${button('set_independent_limit','','独立预约借期')}
-      ${button('equipment_locks','','临时锁定装备')}${button('course_review','','证据保留与清理')}${state.due_soon?.length?button('due_soon','','查看待归还'):''}</div>`}
+    {id:'dispatch',label:'调度与移交',queueTitle:'活动与移交记录',items:[...transfers,...schedule],tools:dispatchTools()}
   ]);
 }
 
