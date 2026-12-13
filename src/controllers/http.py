@@ -55,9 +55,12 @@ class Controller(BaseHTTPRequestHandler):
         user=None
         try:
             path=urlparse(self.path).path
-            if not post and path in ('/','/app.js','/i18n.js','/theme.js','/style.css','/vendor/gsap.min.js','/vendor/ScrollTrigger.min.js'):
+            if not post and path in ('/','/app.js','/i18n.js','/theme.js','/style.css','/vendor/gsap.min.js',
+                    '/vendor/ScrollTrigger.min.js','/vendor/Flip.min.js','/media/guide-hiking.webp',
+                    '/media/guide-walking.webp','/media/guide-strength.webp','/media/guide-core.webp'):
                 name='index.html' if path=='/' else path[1:]
-                content_type={'/':'text/html; charset=utf-8','/style.css':'text/css; charset=utf-8'}.get(path,'text/javascript; charset=utf-8')
+                content_type={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8',
+                              '.js':'text/javascript; charset=utf-8','.webp':'image/webp'}[Path(name).suffix]
                 return self.reply((Path(__file__).resolve().parents[1]/'views'/name).read_bytes(),content_type=content_type)
             data={}
             if post:

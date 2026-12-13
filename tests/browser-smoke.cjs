@@ -47,12 +47,23 @@ const assert = require('node:assert/strict');
     await page.getByRole('heading',{name:'运动入门向导',exact:true}).waitFor();
     await page.locator('[data-guide-sport]').last().waitFor();
     assert.equal(await page.locator('[data-guide-sport]').count(),4);
+    await page.waitForFunction(()=>[...document.querySelectorAll('.sport-photo')].every(image=>image.complete&&image.naturalWidth));
+    const deck = await page.locator('.sport-deck').boundingBox();
+    await page.mouse.move(deck.x+deck.width*.64,deck.y+deck.height*.5);
+    await page.waitForFunction(()=>[...document.querySelectorAll('.sport-card')]
+      .filter(card=>getComputedStyle(card).transform!=='none').length>=3);
+    await page.locator('.sport-card[data-guide-sport=hiking]').press('ArrowRight');
+    assert.equal(await page.locator('.sport-card[data-guide-sport=walking]').evaluate(card=>card===document.activeElement),true);
     for (const sport of ['walking','strength','core','hiking']) {
       await page.locator('[data-guide-sport="'+sport+'"]').press('Enter');
       await page.locator('[data-guide-sport="'+sport+'"][aria-pressed=true]').waitFor();
       assert.equal(await page.locator('.guide-steps li').count(),4);
     }
     assert.equal(await page.locator('[data-guide-sport=hiking]').evaluate(el=>el===document.activeElement),true);
+    await page.locator('[data-guide-browse]').click();
+    await page.locator('.sport-card[data-guide-sport=hiking]').click();
+    await page.locator('.sport-guide-cover [data-flip-id=sport-hiking]').waitFor();
+    assert.equal(await page.locator('.sport-guide-cover .sport-cover').evaluate(cover=>Flip.isFlipping(cover)),true);
     await page.locator('[data-guide-step="2"]').press('Enter');
     assert.equal(await page.locator('[data-guide-step="2"]').getAttribute('aria-expanded'),'true');
     await page.locator('[data-language]:visible').click();

@@ -108,8 +108,21 @@ with sqlite3.connect(sys.argv[1]) as db:
   await page.locator('[data-action=activity_guide]').click();
   await page.locator('.guide-activity').waitFor();
   assert.equal(await page.locator('[data-guide-sport][aria-pressed=true]').count(),0);
+  assert.equal(await page.locator('[data-guide-pan="-1"]').isDisabled(),true);
+  for(let step=0;step<3;step++){
+   const target=await page.locator('.sport-deck').evaluate((deck,index)=>{
+    const card=deck.querySelectorAll('.sport-card')[index];
+    return Math.min(card.offsetLeft-parseFloat(getComputedStyle(deck).paddingLeft),deck.scrollWidth-deck.clientWidth);
+   },step+1);
+   await page.locator('[data-guide-pan="1"]').click();
+   await page.waitForFunction(left=>Math.abs(document.querySelector('.sport-deck').scrollLeft-left)<4,target);
+  }
+  await page.locator('[data-guide-pan="1"]:disabled').waitFor();
+  await page.locator('[data-guide-pan="-1"]').click();
+  await page.locator('[data-guide-pan="1"]:enabled').waitFor();
   await page.locator('[data-guide-sport=strength]').click();
   await page.locator('[data-guide-sport=strength][aria-pressed=true]').waitFor();
+  assert.equal(await page.locator('.sport-guide-cover .sport-cover').evaluate(cover=>Flip.isFlipping(cover)),false);
   await page.screenshot({path:'.tmp/sport-guide-mobile.png',fullPage:true});
   await page.locator('[data-catalog-type="弹力带"]').click();
   await page.getByText('当前已加载的器材没有匹配项。可以继续加载。',{exact:true}).waitFor();

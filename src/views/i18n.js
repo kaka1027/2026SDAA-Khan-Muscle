@@ -165,6 +165,13 @@ K教练，友好的虚构健身助手|Coach K, a friendly fictional fitness assi
 运动入门向导|Getting started with sports
 看清要准备什么，以及到了现场怎么开始。|Find out what to bring and what to do when you arrive.
 选择运动|Choose a sport
+查看全部运动|View all sports
+上一项运动|Previous sport
+下一项运动|Next sport
+山径行进与下坡准备|Trail walking and descents
+从热身到稳定步频|Warm-up to a steady pace
+热身、基础动作与器材|Warm-up, basic movements and gear
+呼吸控制与稳定动作|Breathing and controlled movement
 选择一项运动，查看准备清单和流程。|Choose a sport to see what to bring and what to do.
 轻徒步|Easy hiking
 健走|Fitness walking

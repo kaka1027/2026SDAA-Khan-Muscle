@@ -648,8 +648,6 @@ html[data-theme=light] .equipment-thumb { color: #405a2e; background: #ecf2e1; }
 .activity-guide-entry button { min-height: 44px; }
 #equipment-title, #guide-title { scroll-margin-top: calc(var(--topbar-height, 90px) + 14px); }
 
-.beginner-guide { max-width: 920px; margin-inline: auto; }
-.beginner-guide h1 { margin-top: 8px; }
 .beginner-guide h2 { margin: 18px 0 10px; }
 .guide-activity {
   margin-top: 20px;
@@ -944,4 +942,178 @@ html[data-theme=light] .view-tabs > button { background: transparent; }
   .inbox-detail-open .inbox-detail { display: block; border-inline-start: 0; padding: 4px 0 12px; }
   .inbox-detail-open .inbox-back { display: inline-block; margin-bottom: 12px; min-height: 44px; }
   .timeline-main { align-items: start; flex-direction: column; }
+}
+
+/* Sport covers form a wide deck, then carry the selection into the guide. */
+.main.guide-main { max-width: 1600px; padding-inline: clamp(16px,3.2vw,54px); }
+.guide-main .workspace-header { display: none; }
+.beginner-guide { max-width: none; padding-top: clamp(26px,4vw,62px); min-height: min(680px,76svh); }
+.beginner-guide h1 {
+  margin-block: 0 clamp(20px,3vw,42px);
+  font-size: clamp(30px,4.2vw,62px);
+  letter-spacing: -.045em;
+  line-height: 1.11;
+  text-wrap: balance;
+}
+.beginner-guide > [data-action=return_from_guide] { margin-bottom: 14px; }
+.beginner-guide #guide-status:not(:empty):has(> .visually-hidden:only-child) { margin-top: 0; }
+.guide-activity { margin-block: 0 18px; }
+.sport-selection-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sport-selection-head h2 { margin: 0; font-size: clamp(17px,1.8vw,23px); }
+.sport-navigation { display: none; gap: 6px; }
+.sport-navigation button { min-width: 44px; min-height: 44px; padding: 0; font-size: 20px; }
+.sport-deck {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  position: relative;
+  gap: clamp(12px,1.5vw,24px);
+  padding-block: 29px 22px;
+  isolation: isolate;
+}
+.sport-deck .sport-card {
+  display: block;
+  position: relative;
+  min-width: 0;
+  height: clamp(260px,30vw,420px);
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  text-align: start;
+  background: transparent;
+  transform-origin: 50% 96%;
+  transition: none;
+  box-shadow: none;
+}
+.sport-deck .sport-card:hover, .sport-deck .sport-card:active { background: transparent; box-shadow: none; }
+.sport-deck .sport-card:focus-visible { z-index: 20 !important; outline: 3px solid #a7c752; outline-offset: 3px; }
+.sport-cover {
+  display: grid;
+  align-content: end;
+  position: relative;
+  isolation: isolate;
+  height: 100%;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid #c8ddb658;
+  color: #f7f9f0;
+  background: #172418;
+}
+.sport-cover::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(180deg,#1117110a 13%,#10171035 41%,#0d150ee8 88%,#0d150e);
+  pointer-events: none;
+}
+.sport-photo {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+[data-flip-id=sport-hiking] .sport-photo { object-position: 53% 50%; }
+[data-flip-id=sport-strength] .sport-photo { object-position: 59% 48%; }
+[data-flip-id=sport-core] .sport-photo { object-position: 61% 50%; }
+.sport-caption {
+  display: grid;
+  gap: 7px;
+  padding: clamp(14px,2.2vw,32px);
+  overflow-wrap: anywhere;
+}
+.sport-caption strong, html[data-theme=light] .sport-caption strong {
+  color: inherit;
+  font-size: clamp(22px,2.25vw,34px);
+  font-weight: 750;
+  line-height: 1.05;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+.sport-caption > span { color: #e0ebd8; font-size: clamp(13px,1.1vw,15px); line-height: 1.38; }
+.sport-arrow {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 37px;
+  height: 37px;
+  border: 1px solid #eef6e677;
+  border-radius: 50%;
+  color: #f6f9e9;
+  background: #142212b5;
+  font-size: 19px;
+  pointer-events: none;
+}
+.sport-card:hover .sport-arrow, .sport-card:focus-visible .sport-arrow, .sport-card[aria-pressed=true] .sport-arrow {
+  background: #d9fa55;
+  color: #17200f;
+  border-color: #d9fa55;
+}
+.sport-switcher {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: clamp(16px,2.8vw,32px);
+}
+.sport-switcher .guide-sports { margin: 0; gap: 3px 14px; }
+.sport-switcher .sport-tab, .sport-switcher .sport-choose {
+  min-height: 44px;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--muted);
+}
+.sport-switcher .sport-tab[aria-pressed=true] {
+  background: transparent;
+  border-bottom: 2px solid #91b947;
+  color: var(--ink);
+}
+.sport-switcher button:hover { background: #829c521a; color: var(--ink); }
+.sport-guide {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(220px,.81fr) minmax(0,1.65fr);
+  gap: clamp(24px,3.6vw,58px);
+}
+.sport-guide-cover { height: clamp(295px,32vw,460px); min-width: 0; }
+.sport-guide-cover .sport-caption strong { font-size: clamp(28px,3.4vw,52px); }
+.sport-guide .guide-columns { gap: clamp(16px,2.5vw,38px); min-width: 0; }
+.sport-guide .guide-columns h2 { margin: 3px 0 12px; font-size: clamp(18px,1.85vw,25px); }
+.sport-guide .guide-checklist, .sport-guide .guide-steps { min-width: 0; }
+
+@media(max-width:1000px) {
+  .sport-guide { grid-template-columns: minmax(195px,.8fr) minmax(0,1.5fr); gap: 24px; }
+}
+@media(max-width:760px) {
+  .beginner-guide { min-height: 0; }
+  .sport-navigation { display: flex; }
+  .sport-deck {
+    display: flex;
+    gap: 12px;
+    width: calc(100% + 16px);
+    margin-inline-start: -8px;
+    padding: 14px 8px 16px;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 8px;
+    scrollbar-width: thin;
+  }
+  .sport-deck .sport-card { flex: 0 0 min(74%,300px); height: clamp(230px,73vw,330px); scroll-snap-align: start; }
+  .sport-cover { border-radius: 13px; }
+  .sport-switcher { align-items: start; gap: 4px; }
+  .sport-switcher .guide-sports { gap: 0 6px; }
+  .sport-switcher .sport-tab { padding-inline: 8px; }
+  .sport-switcher .sport-choose { padding-inline: 8px; }
+  .sport-guide { grid-template-columns: 1fr; gap: 22px; }
+  .sport-guide-cover { height: clamp(155px,46vw,240px); }
+  .sport-guide .guide-columns { grid-template-columns: 1fr; gap: 18px; }
 }

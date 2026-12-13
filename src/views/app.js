@@ -148,6 +148,7 @@ const command=async (action,data)=>{
 
 function renderAuth() {
   resetHomeMotion();
+  resetGuideMotion();
   topbarObserver.disconnect();
   app.innerHTML=`<div class="auth"><section class="auth-story">${brand()}<h1>借到好器材，<br>练出你的<br>下一步。</h1><p>共享健身器材 · 预约运动活动 · 一起变强</p><p class="small">户外健身活动与共享装备协同调度平台</p></section><section class="auth-content"><div class="eyebrow">YOUR NEXT REP STARTS HERE</div><h2>${authMode==='signup'?'加入 K’s Muscle':authMode==='reset'?'找回密码':'欢迎回来'}</h2><p class="muted">${authMode==='reset'?'使用已验证的邮箱或手机号重置密码。':'登录后即可报名活动、预约装备，管理你的户外计划。'}</p><div class="auth-tabs"><button data-auth="login">登录</button><button data-auth="signup">注册</button></div><form id="auth-form">${authMode==='signup'?field('name','你的姓名'):''}${field('account','邮箱 / 手机号')}${authMode!=='reset'?field('password','密码（10–128位）','password'):''}<p id="auth-error" class="form-error" role="alert"></p><button class="primary">${authMode==='signup'?'验证并注册':authMode==='reset'?'获取验证码':'登录并探索'}</button></form><button class="subtle" data-auth="reset">忘记密码</button><div class="demo">本机教学账号（须以 --demo 启动）<br>统一密码：TrailDemo2026!<br><button data-demo="user">普通用户</button><button data-demo="leader">活动领队</button><button data-demo="admin">管理员</button></div></section></div>`;
   document.querySelector('#auth-form').onsubmit=async event=>{
@@ -179,6 +180,7 @@ function render() {
   if(!state.user.active) nav.splice(0,3);
   if(!nav.some(item=>item[0]===page))page=state.user.active?'activities':'records';
   resetHomeMotion();
+  resetGuideMotion();
   topbarObserver.disconnect();
   const navItems = nav.map(([id,name,shortName])=>{
     const attrs = `data-page="${id}" class="${page===id?'active':''}" aria-label="${name}" ${page===id?'aria-current="page"':''}`;
@@ -192,6 +194,7 @@ function render() {
   setTopbarHeight(topbar);
   topbarObserver.observe(topbar);
   const renderers={activities:activitiesView,equipment:equipmentView,coach:coachView,records:recordsView,messages:messagesView,leader:leaderView,admin:adminView,audit:auditView};
+  document.querySelector('.main').classList.toggle('guide-main',page==='coach');
   document.querySelector('#content').innerHTML=(renderers[page]||activitiesView)();
   mountPagination();
   setupHomeMotion();
@@ -200,7 +203,10 @@ function render() {
   setupRecordLists(document.querySelector('#content'));
   const searchInput=document.querySelector('#search');
   if(searchInput)searchInput.oninput=event=>{search=event.target.value;renderActivityResults();};
-  if(page==='coach' && !guideData) loadGuide();
+  if (page==='coach') {
+    if (guideData) setupSportDeck();
+    else loadGuide();
+  }
 }
 function mountPagination(){
   for(const [collection,paging] of Object.entries(state.pagination||{})){
@@ -245,12 +251,27 @@ let guideOrigin = null;
 let guideData;
 let guideRequest = 0;
 let guideStep = 0;
+let guideBrowse = false;
+let focusedSport = '';
+const sportArtwork = {
+  hiking: [650,432,'山径行进与下坡准备'],
+  walking: [650,433,'从热身到稳定步频'],
+  strength: [720,480,'热身、基础动作与器材'],
+  core: [720,454,'呼吸控制与稳定动作']
+};
+
+function sportCover(sport){
+  const art = Object.hasOwn(sportArtwork,sport.id) ? sportArtwork[sport.id] : null;
+  return `<span class="sport-cover" data-flip-id="sport-${text(sport.id)}">
+    ${art?`<img class="sport-photo" src="/media/guide-${sport.id}.webp" width="${art[0]}" height="${art[1]}" alt="" draggable="false">`:''}
+    <span class="sport-caption"><strong>${userText(sport.name)}</strong>${art?`<span>${art[2]}</span>`:''}</span>
+  </span>`;
+}
 
 function coachView(){
   return `<section class="beginner-guide" aria-labelledby="guide-title">
     ${guideOrigin?button('return_from_guide',guideSelection.activity_id,'← 返回活动详情','subtle'):''}
     <h1 id="guide-title" tabindex="-1">运动入门向导</h1>
-    <p class="muted">看清要准备什么，以及到了现场怎么开始。</p>
     <div id="guide-status" role="status"></div>
     <div id="guide-content">${guideData?guideContent(guideData):''}</div>
   </section>`;
@@ -258,6 +279,7 @@ function coachView(){
 
 function guideContent({sports,activity,guide}){
   const stages = ['准备','热身','正式进行','收尾'];
+  const browsing = guideBrowse || !guide;
   const activityInfo = activity ? `<section class="guide-activity">
     <h2>${userText(activity.title)}</h2>
     <p>${date(activity.start)} — ${date(activity.end)} <span class="guide-place">${userText(activity.place)}</span></p>
@@ -269,11 +291,25 @@ function guideContent({sports,activity,guide}){
       <p class="small muted">本场活动的实际要求以领队说明为准。</p>
     </details>
   </section>` : '';
-  return `${activityInfo}<h2 id="guide-sports-title">选择运动</h2>
-    <div class="guide-sports" role="group" aria-labelledby="guide-sports-title">
-      ${sports.map(sport=>`<button type="button" data-guide-sport="${text(sport.id)}" aria-pressed="${guide?.sport===sport.id}">${userText(sport.name)}</button>`).join('')}
-    </div>
-    ${guide?`<section aria-label="${text(guide.name)}">
+  const choices = sports.map(sport=>{
+    const name = text(sport.name);
+    return `<button type="button" class="${browsing?'sport-card':'sport-tab'}" data-guide-sport="${text(sport.id)}"
+      aria-label="${name}" aria-pressed="${guide?.sport===sport.id}">${browsing? sportCover(sport):userText(sport.name)}
+      ${browsing?'<span class="sport-arrow" aria-hidden="true">↗</span>':''}</button>`;
+  }).join('');
+  const selector = browsing ? `<div class="sport-selection">
+      <div class="sport-selection-head"><h2 id="guide-sports-title">选择运动</h2>
+        <div class="sport-navigation"><button type="button" data-guide-pan="-1" aria-label="上一项运动">←</button>
+          <button type="button" data-guide-pan="1" aria-label="下一项运动">→</button></div>
+      </div>
+      <div class="sport-deck" role="group" aria-labelledby="guide-sports-title">${choices}</div>
+    </div>` : `<div class="sport-switcher">
+      <div class="guide-sports" role="group" aria-label="选择运动">${choices}</div>
+      <button type="button" class="subtle sport-choose" data-guide-browse>查看全部运动 <span aria-hidden="true">↗</span></button>
+    </div>`;
+  return `${activityInfo}${selector}
+    ${!browsing?`<section class="sport-guide" aria-label="${text(guide.name)}">
+      <div class="sport-guide-cover">${sportCover({id:guide.sport,name:guide.name})}</div>
       <div class="guide-columns">
         <section class="guide-checklist"><h2>准备清单</h2>
           <ul>${guide.kit.map(item=>`<li>
@@ -291,7 +327,121 @@ function guideContent({sports,activity,guide}){
           </li>`).join('')}</ol>
         </section>
       </div>
-    </section>`:'<p class="muted">选择一项运动，查看准备清单和流程。</p>'}`;
+    </section>`:''}`;
+}
+
+let sportMotion;
+let sportFlip;
+let sportReveal;
+let sportDeckEvents;
+const narrowSportDeck = window.matchMedia('(max-width: 760px)');
+
+function resetGuideMotion(){
+  sportDeckEvents?.abort();
+  sportDeckEvents = undefined;
+  sportFlip?.progress(1);
+  sportFlip = undefined;
+  sportReveal?.cancel();
+  sportReveal = undefined;
+  sportMotion?.revert();
+  sportMotion = undefined;
+}
+
+function setupSportDeck(){
+  const deck = document.querySelector('.sport-deck');
+  if (!deck) return;
+  const cards = [...deck.querySelectorAll('.sport-card')];
+  const previous = deck.parentElement.querySelector('[data-guide-pan="-1"]');
+  const next = deck.parentElement.querySelector('[data-guide-pan="1"]');
+  sportDeckEvents = new AbortController();
+  const {signal} = sportDeckEvents;
+  const sync = ()=>{
+    previous.disabled = deck.scrollLeft < 4;
+    next.disabled = deck.scrollLeft >= deck.scrollWidth-deck.clientWidth-4;
+  };
+  deck.addEventListener('scroll',sync,{passive:true,signal});
+  window.addEventListener('resize',sync,{passive:true,signal});
+  const restoreScroll = ()=>{
+    if (!narrowSportDeck.matches) return;
+    const focused = cards.find(card=>card.dataset.guideSport===focusedSport);
+    if (focused) deck.scrollTo({left:focused.offsetLeft-parseFloat(getComputedStyle(deck).paddingLeft),behavior:'instant'});
+  };
+  narrowSportDeck.addEventListener('change',restoreScroll,{signal});
+  restoreScroll();
+  sync();
+  const {gsap} = window;
+  if (!gsap) return;
+  sportMotion = gsap.matchMedia();
+  sportMotion.add('(min-width: 761px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)',()=>{
+    const listeners = new AbortController();
+    const {signal} = listeners;
+    const moves = cards.map(card=>({
+      card,
+      x:gsap.quickTo(card,'x',{duration:.4,ease:'power3.out'}),
+      y:gsap.quickTo(card,'y',{duration:.4,ease:'power3.out'}),
+      turn:gsap.quickTo(card,'rotation',{duration:.4,ease:'power3.out'}),
+    }));
+    deck.addEventListener('pointermove',event=>{
+      if (event.pointerType!=='mouse') return;
+      const rect = deck.getBoundingClientRect();
+      const index = gsap.utils.clamp(0,cards.length-1,(event.clientX-rect.left)*cards.length/rect.width-.5);
+      moves.forEach(({card,x,y,turn},position)=>{
+        const distance = position-index;
+        const lift = Math.max(0,1-Math.abs(distance));
+        const stack = Math.round(lift*10);
+        if (card.style.zIndex!==String(stack)) card.style.zIndex = stack;
+        x(gsap.utils.clamp(-1,1,distance)*13);
+        y(-lift*20);
+        turn(gsap.utils.clamp(-1,1,distance)*5);
+      });
+    },{signal,passive:true});
+    const flatten = ()=>moves.forEach(({card,x,y,turn})=>{
+      card.style.zIndex = '';
+      x(0);y(0);turn(0);
+    });
+    deck.addEventListener('pointerleave',flatten,{signal});
+    deck.addEventListener('pointercancel',flatten,{signal});
+    return ()=>{
+      listeners.abort();
+      cards.forEach(card=>{card.style.zIndex='';});
+    };
+  });
+}
+
+function panSportDeck(direction){
+  const deck = document.querySelector('.sport-deck');
+  const cards = [...deck.querySelectorAll('.sport-card')];
+  const padding = parseFloat(getComputedStyle(deck).paddingLeft);
+  const maximum = deck.scrollWidth-deck.clientWidth;
+  const stops = cards.map(card=>Math.min(card.offsetLeft-padding,maximum));
+  const stop = direction>0 ? stops.find(left=>left>deck.scrollLeft+4)
+    : stops.findLast(left=>left<deck.scrollLeft-4);
+  if (stop!==undefined) deck.scrollTo({left:stop,behavior:reducedMotion.matches?'instant':'smooth'});
+}
+
+function drawGuide(content, data, sport, reveal){
+  const noticesOpen = content.querySelector('.guide-activity details')?.open;
+  const source = sport && content.querySelector(`[data-flip-id="sport-${CSS.escape(sport)}"]`);
+  const {gsap,Flip} = window;
+  let snapshot;
+  if (source && !reducedMotion.matches && gsap && Flip) {
+    gsap.registerPlugin(Flip);
+    snapshot = Flip.getState(source);
+  }
+  resetGuideMotion();
+  content.innerHTML = guideContent(data);
+  if (noticesOpen && data.activity) content.querySelector('.guide-activity details').open = true;
+  setupSportDeck();
+  if (snapshot) {
+    const target = content.querySelector(`[data-flip-id="sport-${CSS.escape(sport)}"]`);
+    if (target) sportFlip = Flip.from(snapshot,{targets:target,duration:.64,ease:'power3.inOut',scale:true,
+      zIndex:10,clearProps:true});
+  }
+  const body = reveal && content.querySelector('.guide-columns');
+  if (body && !reducedMotion.matches) {
+    sportReveal = body.animate([{opacity:0,transform:'translateX(18px)'},{opacity:1,transform:'translateX(0)'}],
+      {duration:360,delay:snapshot?160:0,easing:'cubic-bezier(.2,.65,.35,1)',fill:'backwards'});
+  }
 }
 
 async function loadGuide(sport, restoreFocus=false){
@@ -299,25 +449,33 @@ async function loadGuide(sport, restoreFocus=false){
   const request = ++guideRequest;
   const status = document.querySelector('#guide-status');
   const content = document.querySelector('#guide-content');
-  status.textContent = I18n.t('正在加载指南…');
+  const pending = document.createElement('span');
+  pending.className = guideData ? 'visually-hidden' : '';
+  pending.textContent = I18n.t('正在加载指南…');
+  status.replaceChildren(pending);
   content.setAttribute('aria-busy','true');
   try {
     const data = await api('guide?'+new URLSearchParams({...guideSelection,lang:I18n.language}));
     if (request !== guideRequest || !content.isConnected) return;
     const activeStep = document.activeElement?.dataset.guideStep;
+    const activeSport = document.activeElement?.dataset.guideSport;
     const focusSelection = document.activeElement?.matches('[data-guide-sport],[data-action=retry_guide]');
     const changedSport = guideData?.guide?.sport!==data.guide?.sport;
     if (changedSport) guideStep = 0;
-    const noticesOpen = content.querySelector('.guide-activity details')?.open;
-    guideData = data;
-    content.innerHTML = guideContent(data);
-    if (noticesOpen && data.activity) content.querySelector('.guide-activity details').open = true;
-    if (changedSport) enterView(content.querySelector('.guide-columns'));
+    const animateSport = Boolean(sport) && (guideBrowse || changedSport);
+    if (sport) {
+      guideBrowse = false;
+      focusedSport = sport;
+    }
     status.textContent = '';
+    drawGuide(content,data,animateSport && data.guide?.sport,animateSport);
+    guideData = data;
     if (activeStep!==undefined) {
       content.querySelector(`[data-guide-step="${activeStep}"]`)?.focus({preventScroll:true});
     } else if (restoreFocus && focusSelection) {
       (content.querySelector('[aria-pressed=true]') || content.querySelector('[data-guide-sport]'))?.focus({preventScroll:true});
+    } else if (activeSport) {
+      content.querySelector(`[data-guide-sport="${CSS.escape(activeSport)}"]`)?.focus({preventScroll:true});
     }
   } catch(error) {
     if (request !== guideRequest || !content.isConnected) return;
@@ -335,6 +493,8 @@ function openActivityGuide(id){
   guideSelection = {activity_id:id};
   guideData = undefined;
   guideStep = 0;
+  guideBrowse = false;
+  focusedSport = '';
   modal.close();
   page = pendingPage = 'coach';
   render();
@@ -984,6 +1144,15 @@ document.addEventListener('click',async event=>{
     return;
   }
   if(target.dataset.scroll){const behavior=reducedMotion.matches?'instant':'smooth';if(target.dataset.scroll==='top')window.scrollTo({top:0,behavior});else document.getElementById(target.dataset.scroll)?.scrollIntoView({behavior,block:'start'});return;}
+  if(target.dataset.guidePan) return panSportDeck(Number(target.dataset.guidePan));
+  if(target.hasAttribute('data-guide-browse') && guideData){
+    guideBrowse = true;
+    focusedSport = guideData.guide.sport;
+    drawGuide(document.querySelector('#guide-content'),guideData,focusedSport,false);
+    window.scrollTo({top:0,behavior:'instant'});
+    document.querySelector('.sport-card[aria-pressed=true]')?.focus({preventScroll:true});
+    return;
+  }
   if(target.dataset.guideSport) return loadGuide(target.dataset.guideSport,true);
   if(target.dataset.guideStep!==undefined){
     const step = Number(target.dataset.guideStep);
@@ -1048,7 +1217,7 @@ document.addEventListener('click',async event=>{
     pendingPage=next;
     await transitionContent(()=>{
       page=next;filter='全部';search='';
-      if (next==='coach') {guideOrigin=null;guideSelection={};guideData=undefined;guideStep=0;}
+      if (next==='coach') {guideOrigin=null;guideSelection={};guideData=undefined;guideStep=0;guideBrowse=false;focusedSport='';}
       if (next==='equipment') gearType='';
       history.replaceState(null,'','/'+(next==='records'?'#'+recordsSection:''));
       render();
@@ -1244,5 +1413,22 @@ window.addEventListener('scroll',()=>{if(!progressFrame)progressFrame=requestAni
 reducedMotion.addEventListener('change',()=>{
   resetHomeMotion();
   setupHomeMotion();
+  resetGuideMotion();
+  setupSportDeck();
+});
+document.addEventListener('keydown',event=>{
+  const current = event.target.closest('[data-guide-sport]');
+  if (!current || !['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+  const choices = [...current.parentElement.querySelectorAll('[data-guide-sport]')];
+  const index = choices.indexOf(current);
+  const next = {ArrowLeft:Math.max(0,index-1),ArrowRight:Math.min(choices.length-1,index+1),
+    Home:0,End:choices.length-1}[event.key];
+  event.preventDefault();
+  choices[next].focus({preventScroll:true});
+  const deck = current.closest('.sport-deck');
+  if (deck && narrowSportDeck.matches) {
+    deck.scrollTo({left:choices[next].offsetLeft-parseFloat(getComputedStyle(deck).paddingLeft),
+      behavior:reducedMotion.matches?'instant':'smooth'});
+  }
 });
 refresh();
