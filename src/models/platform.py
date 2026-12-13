@@ -618,7 +618,7 @@ class Platform:
             equipment = [dict(x) for x in db.execute('SELECT e.*,u.name AS owner_name FROM equipment e JOIN users u ON u.id=e.owner_id WHERE '+equipment_clause+' ORDER BY e.id LIMIT ? OFFSET ?',(*equipment_params,page_limit,offsets['equipment']))]
             registration_clause='r.user_id=? OR a.owner_id=? OR ?';registration_params=(uid,manager,admin)
             registration_total=db.execute('SELECT COUNT(*) FROM registrations r JOIN activities a ON a.id=r.activity_id WHERE '+registration_clause,registration_params).fetchone()[0]
-            registrations = [dict(x) for x in db.execute('SELECT r.*,u.name AS user_name,a.title FROM registrations r JOIN users u ON u.id=r.user_id JOIN activities a ON a.id=r.activity_id WHERE '+registration_clause+' ORDER BY r.id DESC LIMIT ? OFFSET ?',(*registration_params,page_limit,offsets['registrations']))]
+            registrations = [dict(x) for x in db.execute('SELECT r.*,u.name AS user_name,a.title,a.start AS activity_start,a.end AS activity_end FROM registrations r JOIN users u ON u.id=r.user_id JOIN activities a ON a.id=r.activity_id WHERE '+registration_clause+' ORDER BY r.id DESC LIMIT ? OFFSET ?',(*registration_params,page_limit,offsets['registrations']))]
             reservation_filter='1' if admin else 'r.user_id=?'
             reservation_params=[] if admin else [uid]
             if manager!=-1:
@@ -639,6 +639,8 @@ class Platform:
             self.attach_evidence_ids(db,'reservations',[r for r in reservations if 'user_id' in r])
             result = {'user': {k:user[k] for k in ('id','name','account','role','active')}, 'activities': activities, 'equipment': equipment, 'registrations': registrations, 'reservations': reservations}
             for booking in reservations:
+                if booking.get('user_id')==uid and booking['status']=='reserved':
+                    booking['pickup_deadline'] = stamp(pickup_deadline(booking))
                 if booking.get('terms'):
                     booking['handover'] = json.loads(booking['terms'])
                 if booking.get('received') and booking['status']=='borrowed':

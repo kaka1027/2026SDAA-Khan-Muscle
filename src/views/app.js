@@ -64,7 +64,10 @@ async function refresh() {
   try {
     state=await api('state');
     const section = location.hash.slice(1);
-    if (firstRender && Object.hasOwn(sections,section)) page = sections[section];
+    if (firstRender && Object.hasOwn(sections,section)) {
+      page = sections[section];
+      if (page==='records') recordsSection = section;
+    }
     render();
     if (firstRender && Object.hasOwn(sections,section)) revealSection(section,'instant');
   }
@@ -190,26 +193,7 @@ function render() {
   topbarObserver.observe(topbar);
   const renderers={activities:activitiesView,equipment:equipmentView,coach:coachView,records:recordsView,messages:messagesView,leader:leaderView,admin:adminView,audit:auditView};
   document.querySelector('#content').innerHTML=(renderers[page]||activitiesView)();
-  for(const [collection,paging] of Object.entries(state.pagination||{})){
-    if(!paging.has_more)continue;
-    if (page==='coach' || (page==='activities' && collection!=='activities')
-        || (page==='equipment' && collection!=='equipment')) continue;
-    const more=document.createElement('button');more.type='button';more.dataset.collection=collection;
-    more.append('加载更多',' · ',label(collection));
-    more.onclick=async()=>{
-      more.disabled=true;
-      try{
-        const result=await api('state?'+new URLSearchParams({[collection+'_offset']:state[collection].length}));
-        state[collection].push(...result[collection]);state.pagination[collection]=result.pagination[collection];
-        if (more.isConnected) {
-          render();
-          document.querySelector(`[data-collection="${collection}"]`)?.focus({preventScroll:true});
-        }
-      }catch(error){toast(error.message);more.disabled=false;}
-    };
-    const host = {activities:'#session-pagination',equipment:'#equipment-pagination'}[page] || '#content';
-    document.querySelector(host).append(more);
-  }
+  mountPagination();
   setupHomeMotion();
   updateScrollProgress();
   setupCoachPickers();
@@ -218,11 +202,49 @@ function render() {
   if(searchInput)searchInput.oninput=event=>{search=event.target.value;renderActivityResults();};
   if(page==='coach' && !guideData) loadGuide();
 }
+function mountPagination(){
+  for(const [collection,paging] of Object.entries(state.pagination||{})){
+    if(!paging.has_more)continue;
+    if (page==='coach' || (page==='activities' && collection!=='activities')
+        || (page==='equipment' && collection!=='equipment')) continue;
+    if (page==='records' && collection!==recordCollection()) continue;
+    if (page==='messages' && !(messageSection==='inbox' ? collection==='notifications'
+        : ['violations','appeals','restrictions'].includes(collection))) continue;
+    const more=document.createElement('button');more.type='button';more.dataset.collection=collection;
+    more.append('加载更多',' · ',label(collection));
+    more.onclick=async()=>{
+      more.disabled=true;
+      const snapshot = state;
+      try{
+        const result=await api('state?'+new URLSearchParams({[collection+'_offset']:paging.offset+paging.limit}));
+        if (state!==snapshot || state.pagination[collection]!==paging) return;
+        const records = new Map(state[collection].map(record=>[record.id,record]));
+        for (const record of result[collection]) records.set(record.id,record);
+        state[collection]=[...records.values()];
+        state.pagination[collection]=result.pagination[collection];
+        if (more.isConnected) {
+          const top = scrollY;
+          if (page==='messages') redrawMessages();
+          else {
+            render();
+            window.scrollTo({top,behavior:'instant'});
+          }
+          (document.querySelector(`[data-collection="${collection}"]`) ||
+            document.querySelector('#sessions-title, #equipment-title, .records-timeline, #messages-title'))?.focus({preventScroll:true});
+        }
+      }catch(error){toast(error.message);more.disabled=false;}
+    };
+    const host = {activities:'#session-pagination',equipment:'#equipment-pagination',
+      records:'#records-pagination',messages:'#messages-pagination'}[page] || '#content';
+    document.querySelector(host).append(more);
+  }
+}
 function heading(english,title,subtitle,extra=''){return `<div class="page-title"><div><div class="eyebrow">${english}</div><h1>${title}</h1><p class="muted">${subtitle}</p></div>${extra}</div>`;}
 let guideSelection = {};
 let guideOrigin = null;
 let guideData;
 let guideRequest = 0;
+let guideStep = 0;
 
 function coachView(){
   return `<section class="beginner-guide" aria-labelledby="guide-title">
@@ -236,16 +258,17 @@ function coachView(){
 
 function guideContent({sports,activity,guide}){
   const stages = ['准备','热身','正式进行','收尾'];
-  const activityInfo = activity ? `<details class="guide-activity" open>
-    <summary>${userText(activity.title)}</summary>
-    <dl class="detail-list">
-      <dt>时间（北京时间）</dt><dd>${date(activity.start)} — ${date(activity.end)}</dd>
-      <dt>集合地点</dt><dd>${userText(activity.place)}</dd>
-      <dt>路线</dt><dd>${userText(activity.route)}</dd>
-      <dt>领队安全提示</dt><dd>${userText(activity.safety)}</dd>
-    </dl>
-    <p class="small muted">本场活动的实际要求以领队说明为准。</p>
-  </details>` : '';
+  const activityInfo = activity ? `<section class="guide-activity">
+    <h2>${userText(activity.title)}</h2>
+    <p>${date(activity.start)} — ${date(activity.end)} <span class="guide-place">${userText(activity.place)}</span></p>
+    <details><summary>本场须知</summary>
+      <dl class="detail-list">
+        <dt>路线</dt><dd>${userText(activity.route)}</dd>
+        <dt>领队安全提示</dt><dd>${userText(activity.safety)}</dd>
+      </dl>
+      <p class="small muted">本场活动的实际要求以领队说明为准。</p>
+    </details>
+  </section>` : '';
   return `${activityInfo}<h2 id="guide-sports-title">选择运动</h2>
     <div class="guide-sports" role="group" aria-labelledby="guide-sports-title">
       ${sports.map(sport=>`<button type="button" data-guide-sport="${text(sport.id)}" aria-pressed="${guide?.sport===sport.id}">${userText(sport.name)}</button>`).join('')}
@@ -260,7 +283,12 @@ function guideContent({sports,activity,guide}){
           </li>`).join('')}</ul>
         </section>
         <section class="guide-steps"><h2>运动流程</h2>
-          <ol>${guide.steps.map((step,index)=>`<li><strong>${stages[index]}</strong><p>${userText(step)}</p></li>`).join('')}</ol>
+          <ol>${guide.steps.map((step,index)=>`<li class="${index<=guideStep?'is-reached':''}">
+            <button type="button" data-guide-step="${index}" aria-expanded="${index===guideStep}" aria-controls="guide-step-${index}">
+              <span class="step-node" aria-hidden="true"></span><span>${stages[index]}</span><span class="disclosure-mark" aria-hidden="true">+</span>
+            </button>
+            ${disclosure('guide-step-'+index,`<p>${userText(step)}</p>`,index===guideStep)}
+          </li>`).join('')}</ol>
         </section>
       </div>
     </section>`:'<p class="muted">选择一项运动，查看准备清单和流程。</p>'}`;
@@ -276,11 +304,19 @@ async function loadGuide(sport, restoreFocus=false){
   try {
     const data = await api('guide?'+new URLSearchParams({...guideSelection,lang:I18n.language}));
     if (request !== guideRequest || !content.isConnected) return;
-    const focusSelection = restoreFocus && document.activeElement?.matches('[data-guide-sport],[data-action=retry_guide]');
+    const activeStep = document.activeElement?.dataset.guideStep;
+    const focusSelection = document.activeElement?.matches('[data-guide-sport],[data-action=retry_guide]');
+    const changedSport = guideData?.guide?.sport!==data.guide?.sport;
+    if (changedSport) guideStep = 0;
+    const noticesOpen = content.querySelector('.guide-activity details')?.open;
     guideData = data;
     content.innerHTML = guideContent(data);
+    if (noticesOpen && data.activity) content.querySelector('.guide-activity details').open = true;
+    if (changedSport) enterView(content.querySelector('.guide-columns'));
     status.textContent = '';
-    if (focusSelection) {
+    if (activeStep!==undefined) {
+      content.querySelector(`[data-guide-step="${activeStep}"]`)?.focus({preventScroll:true});
+    } else if (restoreFocus && focusSelection) {
       (content.querySelector('[aria-pressed=true]') || content.querySelector('[data-guide-sport]'))?.focus({preventScroll:true});
     }
   } catch(error) {
@@ -298,6 +334,7 @@ function openActivityGuide(id){
   guideOrigin = {page, scroll:scrollY};
   guideSelection = {activity_id:id};
   guideData = undefined;
+  guideStep = 0;
   modal.close();
   page = pendingPage = 'coach';
   render();
@@ -356,10 +393,6 @@ function activitiesView(){
       <h1><span class="hero-intro">你的力量，从这里开始</span> <span class="hero-title">装备共享。</span> <span class="hero-title accent-text">力量，不设限。</span></h1>
       <div class="hero-actions">
         <a class="primary" href="#sessions" data-section-link="sessions"><span>浏览活动</span><span aria-hidden="true">↓</span></a>
-        <div class="hero-shortcuts">
-          <button class="ghost" data-page="coach"><span>运动助手</span><span aria-hidden="true">↗</span></button>
-          <button class="ghost" data-page="equipment"><span>健身器材</span><span aria-hidden="true">↗</span></button>
-        </div>
       </div>
     </div>
     <div class="hero-scene" aria-hidden="true"><div class="scene-ring"></div><div class="scene-ring ring-two"></div><div class="hero-muscle">${muscleArt}</div><span class="scene-word">STRONGER.</span></div>
@@ -374,6 +407,16 @@ function activitiesView(){
     <div id="activity-results" aria-live="polite">${activityResults()}</div>
     <div id="session-pagination"></div>
   </section>
+  <div class="home-section home-shortcuts">
+    <button type="button" class="shortcut" data-page="coach"><span class="shortcut-face">
+      <span class="shortcut-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 35 24 23 37 12"/><circle cx="11" cy="35" r="4"/><circle cx="24" cy="23" r="4"/><circle cx="37" cy="12" r="4"/></svg></span>
+      <strong>运动助手</strong><span class="shortcut-copy">看准备清单和四步运动流程</span><span class="shortcut-arrow" aria-hidden="true">↗</span>
+    </span></button>
+    <button type="button" class="shortcut" data-page="equipment"><span class="shortcut-face">
+      <span class="shortcut-icon" aria-hidden="true">${dumbbellArt}</span>
+      <strong>健身器材</strong><span class="shortcut-copy">找可借器材、看用法、选时段</span><span class="shortcut-arrow" aria-hidden="true">↗</span>
+    </span></button>
+  </div>
   `;
 }
 let gearType='';
@@ -389,13 +432,32 @@ function equipmentView(){
     <div id="equipment-pagination"></div>
   </section>`;
 }
-function reservationRow(r,leader=false){
+function reservationRow(r,leader=false,timeline=false){
   const open=['borrowed','overdue'].includes(r.status);
   const batch=state.batches?.[r.batch];
   const replacement=state.replacements.find(x=>x.reservation_id===r.id && x.status==='pending');
   const handover=r.handover?.place ? '<br>'+userText(r.handover.place) : '';
   const received=r.received ? '<br>实际交回 '+date(r.received)+(r.returned?' · 验收完成 '+date(r.returned):'') : '';
   const batchInfo=batch?.total>1 ? '<br>整批 '+label(batch.status)+(batch.partial_cancelled?' · 部分取消':'')+(batch.partial_borrowed?' · 部分借出':'')+' · '+Object.entries(batch.counts).map(([status,count])=>label(status)+' '+count).join(' / ') : '';
+  if (timeline) {
+    const deadline = r.status==='reserved' ? `<span>取用截止</span> ${date(reservationDue(r))}`
+      : open && !r.pending_inspection ? `<span>应还时间</span> ${date(r.end)}` : '';
+    return recordRow({
+      id:'reservation-'+r.id, title:r.handover?.name||r.equipment_name,
+      status:r.pending_inspection?'pending_inspection':r.status,
+      time:date(r.start)+' — '+date(r.end), deadline,
+      primary:replacement?button('accept_replacement',replacement.id,'处理换装提议'):'',
+      details:`<div class="timeline-booking">
+        <p><span>预约 #</span>${r.id} · ${r.registration_id?`<span>关联报名 #</span>${r.registration_id}`:'独立预约'}</p>
+        ${handover?`<p><span>交接地点</span> ${userText(r.handover.place)}</p>`:''}
+        ${received?`<span>实际交回</span> ${date(r.received)} ${r.returned?`· <span>验收完成</span> ${date(r.returned)}`:''}`:''}
+        ${batchInfo}${r.risk?`<p class="danger">${text(r.risk)}</p>`:''}${r.note?`<p>${userText(r.note)}</p>`:''}
+        <div class="actions">${r.status==='reserved'?button('cancel_reservation',r.id,'取消预约'):''}
+          ${state.user.active&&open?button('report_damage',r.id,'报告损坏'):''}
+          ${r.status==='completed'?button('reservation_evidence',r.id,'补充归还证据'):''}</div>
+      </div>`,
+    });
+  }
   return `<div class="row"><div><strong>${userText(r.handover?.name||r.equipment_name)} ${badge(r.pending_inspection?'pending_inspection':r.status)}</strong><div class="meta">${leader?userText(r.user_name)+' · ':''}预约 #${r.id} · ${r.registration_id?'关联报名 #'+r.registration_id:'独立预约'}<br>${date(r.start)} → ${date(r.end)}${handover}${received}${batchInfo}${r.risk?'<br><span class="danger">'+text(r.risk)+'</span>':''}${r.note?'<br>'+userText(r.note):''}</div></div><div class="actions">${!leader&&r.status==='reserved'?button('cancel_reservation',r.id,'取消预约'):''}${!leader&&replacement?button('accept_replacement',replacement.id,'处理换装提议'):''}${!leader&&state.user.active&&open?button('report_damage',r.id,'报告损坏'):''}${!leader&&r.status==='completed'?button('reservation_evidence',r.id,'补充归还证据'):''}${leader&&['reserved','borrowed','overdue'].includes(r.status)?button('reservation_contact',r.id,'业务联系'):''}${leader&&r.status==='reserved'?button('borrow',r.id,'确认借出','primary')+button('flag_equipment_terms',r.id,'标记交接异常'):''}${leader&&open?button('receive_return',r.id,r.received?'更正交回时间':'登记实物交回')+button('return',r.id,'归还验收','primary'):''}</div></div>`;
 }
 function registrationActions(r) {
@@ -428,14 +490,154 @@ function workspaceActions(admin) {
   if(state.due_soon?.length) rows.push(taskRow('未来 24 小时待归还 '+state.due_soon.length+' 件','due_soon','','查看待归还'));
   return rows.join('');
 }
-function recordsView(){
-  const registrations=state.registrations.filter(r=>r.user_id===state.user.id);
-  const reservations=state.reservations.filter(r=>r.user_id===state.user.id);
-  return heading('MY OUTDOOR PLANS','我的行程与装备','报名不自动占用装备；请为你的行程单独完成装备预约。')+`<section class="panel" id="my-registrations"><h2>活动报名</h2>${registrations.map(r=>`<div class="row"><div><strong>${userText(r.title)} ${badge(r.status)}</strong><span class="meta">报名 #${r.id} · ${date(r.created)}</span></div><div class="actions">${button('activity',r.activity_id,'活动详情')}${registrationActions(r)}${state.user.active&&['registered','checked_in'].includes(r.status)?button('linked_reserve',r.id,'关联装备','primary'):''}</div></div>`).join('')||empty('还没有报名记录，去发现一场活动吧。')}</section><section class="panel" id="my-equipment"><h2>装备预约与借还</h2>${reservations.map(r=>reservationRow(r)).join('')||empty('还没有装备预约')}</section>`;
+let recordsSection = 'my-registrations';
+const expandedRecords = new Set();
+
+function recordCollection(){
+  return recordsSection==='my-equipment' ? 'reservations' : 'registrations';
 }
+
+function reservationDue(item){
+  if (item.status!=='reserved') return item.end;
+  return item.pickup_deadline || new Date(Math.min(Date.parse(item.end),Date.parse(item.start)+7200000)).toISOString();
+}
+
+function disclosure(id, body, open=false){
+  return `<div class="disclosure" id="${id}" ${open?'':'inert'}><div>${body}</div></div>`;
+}
+
+function recordRow({id, title, status, time, deadline, primary, details}){
+  return `<li class="timeline-row">
+    <div class="timeline-main">
+      <div class="timeline-text"><h3>${userText(title)}</h3><p>${time} ${badge(status)}</p>${deadline?`<p class="timeline-deadline">${deadline}</p>`:''}</div>
+      <div class="timeline-controls">${primary}<button type="button" data-record-expand="${id}" aria-controls="${id}" aria-expanded="${expandedRecords.has(id)}">
+        <span class="show-more">展开</span><span class="show-less">收起</span>
+      </button></div>
+    </div>
+    ${disclosure(id,details,expandedRecords.has(id))}
+  </li>`;
+}
+
+function recordsView(){
+  const isEquipment = recordsSection==='my-equipment';
+  const byUser = state[recordCollection()].filter(item=>item.user_id===state.user.id);
+  const current = Date.now();
+  const timeOf = item=>Date.parse(isEquipment?item.start:(item.activity_start||item.created));
+  const isPending = item=>isEquipment
+    ? ['reserved','borrowed','overdue'].includes(item.status) && !item.pending_inspection
+    : item.status==='registered' && timeOf(item)>current;
+  const isHistory = item=>isEquipment
+    ? ['completed','cancelled'].includes(item.status)
+    : ['completed','cancelled'].includes(item.status) || Date.parse(item.activity_end||item.activity_start||item.created)<=current;
+  const due = item=>isEquipment ? Date.parse(reservationDue(item)) : timeOf(item);
+  const pending = byUser.filter(isPending).sort((a,b)=>due(a)-due(b));
+  const underway = byUser.filter(item=>!isPending(item)&&!isHistory(item)).sort((a,b)=>timeOf(a)-timeOf(b));
+  const history = byUser.filter(item=>!isPending(item)&&isHistory(item)).sort((a,b)=>timeOf(b)-timeOf(a));
+  const groups = [['待处理',pending],['进行中',underway],['历史记录',history]];
+  const renderRow = item=>{
+    if (isEquipment) return reservationRow(item,false,true);
+    const canReserve = state.user.active && ['registered','checked_in'].includes(item.status);
+    return recordRow({
+      id:'registration-'+item.id, title:item.title, status:item.status,
+      time:date(item.activity_start||item.created),
+      primary:button('activity',item.activity_id,'活动详情'),
+      details:`<p class="muted"><span>报名时间</span> ${date(item.created)} ${item.activity_end?`· <span>活动结束</span> ${date(item.activity_end)}`:''}</p>
+        <div class="actions">${registrationActions(item)}${canReserve?button('linked_reserve',item.id,'关联装备','primary'):''}</div>`,
+    });
+  };
+  return `<section class="activity-workspace" aria-labelledby="records-title">
+    <h1 id="records-title" tabindex="-1">我的行程</h1>
+    <nav class="view-tabs" aria-label="我的行程">
+      <a href="#my-registrations" data-section-link="my-registrations" ${!isEquipment?'aria-current="true"':''}>活动报名</a>
+      <a href="#my-equipment" data-section-link="my-equipment" ${isEquipment?'aria-current="true"':''}>器材借还</a>
+    </nav>
+    <div id="${recordsSection}" class="records-timeline" tabindex="-1">
+      ${groups.filter(([,items])=>items.length).map(([name,items])=>`<section><h2>${name}</h2><ol>${items.map(renderRow).join('')}</ol></section>`).join('')}
+      ${byUser.length?'':`<p class="muted">${isEquipment?'还没有装备预约':'还没有报名记录，去发现一场活动吧。'}</p>`}
+      <div id="records-pagination"></div>
+    </div>
+  </section>`;
+}
+
+let messageSection = 'inbox';
+let unreadOnly = false;
+let selectedMessage = null;
+let mobileMessageOpen = false;
+let inboxScroll = 0;
+let messageSettingsOpen = false;
+const narrowInbox = window.matchMedia('(max-width: 760px)');
+const notificationTitles = {
+  'booking.timeout':'预约取用超时', 'booking.cancelled':'预约已取消', 'booking.borrowed':'器材已借出',
+  'booking.returned':'器材已归还', 'loan.overdue':'器材逾期未还', 'booking.risk':'器材预约提醒',
+  'booking.link_cancelled':'关联预约已取消', 'booking.link_return':'关联器材归还提醒',
+  'violation.created':'违规记录', 'violation.reviewed':'违规核定', 'activity.approved':'活动审核通过',
+  'activity.rejected':'活动审核驳回', 'activity.cancelled':'活动取消或中止',
+  'registration.cancelled':'报名已取消', 'cancellation.reviewed':'例外取消处理结果',
+  'equipment.changed':'器材状态更新', 'appeal.reviewed':'申诉处理结果',
+  'responsibility.transferred':'责任移交', 'credit.restricted':'信用限制', 'account.changed':'账号状态更新'
+};
+
+function notificationText(message){
+  return `<span data-notification="${text(message.message_key||'legacy.text')}" data-params="${text(message.message_params||'{}')}" data-fallback="${text(message.message)}">${text(message.message)}</span>`;
+}
+
+function inboxView(){
+  const items = state.notifications.filter(item=>!unreadOnly || !item.read)
+    .sort((a,b)=>Date.parse(b.created)-Date.parse(a.created)||b.id-a.id);
+  const selected = items.find(item=>item.id===selectedMessage);
+  const title = item=>notificationTitles[item.message_key]||'站内通知';
+  const showDetail = Boolean(mobileMessageOpen && selected);
+  return `<div class="inbox ${showDetail?'inbox-detail-open':''}">
+    <section class="inbox-list" aria-labelledby="inbox-title">
+      <h2 id="inbox-title" class="visually-hidden">站内通知</h2>
+      <div class="view-tabs inbox-filters" role="group" aria-label="消息筛选">
+        <button type="button" data-unread="all" aria-pressed="${!unreadOnly}">全部</button>
+        <button type="button" data-unread="unread" aria-pressed="${unreadOnly}">未读</button>
+      </div>
+      ${items.length?`<ul>${items.map(item=>`<li><button type="button" class="inbox-item ${item.read?'':'is-unread'}" data-message-id="${item.id}" aria-pressed="${item.id===selected?.id}">
+        <span class="inbox-dot" aria-hidden="true"></span><span class="visually-hidden">${item.read?'已读':'未读'}</span>
+        <span class="inbox-summary">${notificationTitles[item.message_key]?`<strong>${title(item)}</strong>`:''}${notificationText(item)}</span><span class="inbox-time">${date(item.created)}</span>
+      </button></li>`).join('')}</ul>`:`<p class="muted inbox-empty">${unreadOnly?'当前已加载的消息中没有未读消息。':'暂时没有新消息'}</p>`}
+      <div id="messages-pagination"></div>
+    </section>
+    <section class="inbox-detail" aria-label="消息详情">
+      ${selected?`<button type="button" class="inbox-back" data-inbox-back>返回消息列表</button>
+        <h2 id="inbox-detail-title" tabindex="-1">${title(selected)}</h2>
+        <p class="muted">${date(selected.created)} <span>${selected.read?'已读':'未读'}</span></p>
+        <div class="inbox-body">${notificationText(selected)}</div>
+        ${selected.read?'':button('read_notification',selected.id,'标记已读','primary')}`
+        :'<p class="muted">选择一条消息查看详情。</p>'}
+    </section>
+  </div>`;
+}
+
 function messagesView(){
   const restrictions=state.restrictions.filter(r=>r.user_id===state.user.id&&!r.revoked&&new Date(r.end)>new Date());
-  return heading('MESSAGES & TRUST','每个进展，都有回音','查看站内通知、违规依据与申诉处理结果。')+restrictions.map(r=>`<div class="notice warning">新增报名与预约受限：${date(r.start)} — ${date(r.end)}。归还、查询和申诉不受影响。</div>`).join('')+`<div class="split"><section class="panel"><h2>站内通知</h2>${state.user.active?button('contact_settings','','验证备用联系方式')+button('reminder_preference','',state.reminder_preference?'关闭普通提醒':'开启普通提醒'):''}${button('operation_lookup','','查询操作结果')}${state.notifications.map(n=>`<div class="row"><div><p data-notification="${text(n.message_key||'legacy.text')}" data-params="${text(n.message_params||'{}')}" data-fallback="${text(n.message)}">${text(n.message)}</p><span class="meta">${date(n.created)} · ${n.read?'已读':'未读'}</span></div>${!n.read?button('read_notification',n.id,'已读'):''}</div>`).join('')||empty('暂时没有新消息')}</section><section class="panel"><h2>信用与申诉</h2>${state.violations.filter(v=>v.user_id===state.user.id).map(v=>`<div class="row"><div><strong>${label(v.kind)} ${badge(v.status)}</strong><p class="small">${userText(v.evidence)}</p><div class="meta">发生于 ${date(v.event_time)}</div>${state.appeals.filter(a=>a.violation_id===v.id).map(a=>`<p class="small">申诉：${label(a.status)} ${userText(a.decision||'')}</p>`).join('')}</div>${v.status==='effective'?button('violation_detail',v.id,'查看违规详情'):''}</div>`).join('')||empty('暂无违规记录，请继续文明参与。')}</section></div>`;
+  const violations=state.violations.filter(v=>v.user_id===state.user.id);
+  const credit = `<section class="credit-feed">
+    <h2>信用与申诉</h2>
+    ${restrictions.map(r=>`<div class="notice warning"><span>新增报名与预约受限：</span> ${date(r.start)} — ${date(r.end)}<span>。归还、查询和申诉不受影响。</span></div>`).join('')}
+    ${violations.length?`<ul>${violations.map(v=>`<li><strong>${label(v.kind)} ${badge(v.status)}</strong>
+      <p class="muted">${date(v.event_time)}</p><p>${userText(v.evidence)}</p>
+      ${state.appeals.filter(a=>a.violation_id===v.id).map(a=>`<p><span>申诉：</span><span>${label(a.status)}</span> ${userText(a.decision||'')}</p>`).join('')}
+      ${v.status==='effective'?button('violation_detail',v.id,'查看违规详情'):''}</li>`).join('')}</ul>`
+      :'<p class="muted">暂无违规记录，请继续文明参与。</p>'}
+    <div id="messages-pagination"></div>
+  </section>`;
+  return `<section class="activity-workspace" aria-labelledby="messages-title">
+    <div class="workspace-title"><h1 id="messages-title" tabindex="-1">消息与信用</h1>
+      <details id="message-settings" ${messageSettingsOpen?'open':''}><summary>设置与查询</summary>
+        <div class="actions">${state.user.active?button('contact_settings','','验证备用联系方式')+
+          button('reminder_preference','',state.reminder_preference?'关闭普通提醒':'开启普通提醒'):''}
+          ${button('operation_lookup','','查询操作结果')}</div>
+      </details>
+    </div>
+    <div class="view-tabs" role="group" aria-label="消息与信用">
+      <button type="button" data-message-section="inbox" aria-pressed="${messageSection==='inbox'}">站内通知</button>
+      <button type="button" data-message-section="credit" aria-pressed="${messageSection==='credit'}">信用与申诉</button>
+    </div>
+    ${messageSection==='inbox'?inboxView():credit}
+  </section>`;
 }
 function leaderView(){
   const mine=state.activities.filter(a=>a.owner_id===state.user.id);
@@ -552,10 +754,36 @@ async function handle(action,id){
     } catch (error) { if(pending.isConnected) pending.textContent = error.message; }
     return;
   }
+  if(action==='read_notification'){
+    const userId = state.user.id;
+    await command(action,{id});
+    if (state?.user.id!==userId) return;
+    const item = state.notifications.find(message=>message.id===id);
+    if (item) item.read = 1;
+    const count = document.querySelector('.notification-count');
+    if (count && state.reminder_preference) count.textContent = String(state.notifications.filter(message=>!message.read).length);
+    if (!state.reminder_preference) {
+      try {
+        const snapshot = await api('state?limit=1');
+        if (state?.user.id!==userId) return;
+        state.important_unread = snapshot.important_unread;
+        if (count?.isConnected) count.textContent = String(state.important_unread);
+      } catch { /* Notification was already marked as read. */ }
+    }
+    if(page!=='messages' || messageSection!=='inbox')return;
+    const reading = selectedMessage===id;
+    if(unreadOnly && reading) { selectedMessage=null; mobileMessageOpen=false; }
+    redrawMessages(unreadOnly?'[data-unread=unread]':'#inbox-detail-title',reading);
+    if(unreadOnly && reading && narrowInbox.matches) window.scrollTo({top:inboxScroll,behavior:'instant'});
+    return;
+  }
   if(action==='logout'){
     await api('logout',{});
     state=null;page='activities';filter='全部';search='';gearType='';
     guideSelection={};guideOrigin=null;guideData=undefined;
+    expandedRecords.clear();recordsSection='my-registrations';
+    messageSection='inbox';unreadOnly=false;selectedMessage=null;mobileMessageOpen=false;messageSettingsOpen=false;
+    history.replaceState(null,'','/');
     renderAuth();return;
   }
   if(action==='activity'){
@@ -694,12 +922,47 @@ function revealSection(id, behavior){
   section.scrollIntoView({behavior,block:'start'});
 }
 
+function enterView(element){
+  if (element && !reducedMotion.matches) {
+    element.animate([{opacity:.65,transform:'translateY(4px)'},{opacity:1,transform:'translateY(0)'}],
+      {duration:160,easing:'ease-out'});
+  }
+}
+
+function setDisclosure(control, open){
+  control.setAttribute('aria-expanded',String(open));
+  document.getElementById(control.getAttribute('aria-controls')).inert = !open;
+}
+
+function redrawMessages(selector, moveFocus=false){
+  const content = document.querySelector('#content');
+  const scroll = scrollY;
+  content.innerHTML = messagesView();
+  mountPagination();
+  const focus = selector && (content.querySelector(selector) || content.querySelector('#messages-title'));
+  if (focus && moveFocus) focus.focus({preventScroll:true});
+  window.scrollTo({top:scroll,behavior:'instant'});
+  enterView(content.querySelector(narrowInbox.matches && !mobileMessageOpen ? '.inbox-list, .credit-feed' : '.inbox-detail, .credit-feed'));
+}
+
 document.addEventListener('click',async event=>{
   const sectionLink = event.target.closest('a[data-section-link]');
   if (sectionLink && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
     event.preventDefault();
     const section = sectionLink.dataset.sectionLink;
-    if (section === 'sessions' && page !== 'activities') {
+    if (Object.hasOwn(sections,section) && sections[section]==='records') {
+      recordsSection = section;
+      if (page !== 'records') {
+        pendingPage = 'records';
+        await transitionContent(()=>{page='records';render();revealSection(section,'instant');});
+      } else {
+        document.querySelector('#content').innerHTML = recordsView();
+        mountPagination();
+        history.replaceState(null,'','#'+section);
+        document.querySelector(`[data-section-link="${section}"]`).focus({preventScroll:true});
+        enterView(document.getElementById(section));
+      }
+    } else if (section === 'sessions' && page !== 'activities') {
       pendingPage = 'activities';
       await transitionContent(()=>{
         page = 'activities';
@@ -722,6 +985,49 @@ document.addEventListener('click',async event=>{
   }
   if(target.dataset.scroll){const behavior=reducedMotion.matches?'instant':'smooth';if(target.dataset.scroll==='top')window.scrollTo({top:0,behavior});else document.getElementById(target.dataset.scroll)?.scrollIntoView({behavior,block:'start'});return;}
   if(target.dataset.guideSport) return loadGuide(target.dataset.guideSport,true);
+  if(target.dataset.guideStep!==undefined){
+    const step = Number(target.dataset.guideStep);
+    guideStep = step===guideStep ? -1 : step;
+    document.querySelectorAll('[data-guide-step]').forEach((control,index)=>{
+      control.closest('li').classList.toggle('is-reached',index<=guideStep);
+      setDisclosure(control,index===guideStep);
+    });
+    return;
+  }
+  if(target.dataset.recordExpand){
+    const id = target.dataset.recordExpand;
+    const open = !expandedRecords.has(id);
+    if(open) expandedRecords.add(id);
+    else expandedRecords.delete(id);
+    setDisclosure(target,open);
+    return;
+  }
+  if(target.dataset.messageSection){
+    messageSection = target.dataset.messageSection;
+    mobileMessageOpen = false;
+    redrawMessages(`[data-message-section="${messageSection}"]`,true);
+    return;
+  }
+  if(target.dataset.unread){
+    unreadOnly = target.dataset.unread==='unread';
+    mobileMessageOpen = false;
+    redrawMessages(`[data-unread="${target.dataset.unread}"]`,true);
+    return;
+  }
+  if(target.dataset.messageId){
+    inboxScroll = scrollY;
+    selectedMessage = Number(target.dataset.messageId);
+    mobileMessageOpen = true;
+    redrawMessages('#inbox-detail-title',true);
+    if(narrowInbox.matches) document.querySelector('#inbox-detail-title').scrollIntoView({block:'start',behavior:'instant'});
+    return;
+  }
+  if(target.hasAttribute('data-inbox-back')){
+    mobileMessageOpen = false;
+    redrawMessages(`[data-message-id="${selectedMessage}"]`,true);
+    window.scrollTo({top:inboxScroll,behavior:'instant'});
+    return;
+  }
   if(target.dataset.catalogType){
     gearType = target.dataset.catalogType;
     pendingPage = 'equipment';
@@ -742,16 +1048,30 @@ document.addEventListener('click',async event=>{
     pendingPage=next;
     await transitionContent(()=>{
       page=next;filter='全部';search='';
-      if (next==='coach') {guideOrigin=null;guideSelection={};guideData=undefined;}
+      if (next==='coach') {guideOrigin=null;guideSelection={};guideData=undefined;guideStep=0;}
       if (next==='equipment') gearType='';
-      history.replaceState(null,'','/');
+      history.replaceState(null,'','/'+(next==='records'?'#'+recordsSection:''));
       render();
       window.scrollTo({top:0,behavior:'instant'});
+      document.querySelector('.workspace-title h1, #records-title, #guide-title, #equipment-title')?.focus({preventScroll:true});
     });
     return;
   }
   if(target.dataset.filter){if(filter===target.dataset.filter)return;filter=target.dataset.filter;renderActivityResults();return;}
   if(target.dataset.action){target.disabled=true;try{await handle(target.dataset.action,Number(target.dataset.id)||undefined);}catch(error){toast(error.message);}finally{target.disabled=false;}}
+});
+
+document.addEventListener('toggle',event=>{
+  if(event.target.id==='message-settings') messageSettingsOpen = event.target.open;
+},true);
+
+window.addEventListener('hashchange',()=>{
+  const section = location.hash.slice(1);
+  if (!state || !Object.hasOwn(sections,section)) return;
+  page = pendingPage = sections[section];
+  if (page==='records') recordsSection = section;
+  render();
+  revealSection(section,'instant');
 });
 
 let pickerSequence=0;
@@ -824,6 +1144,7 @@ document.addEventListener('pointerdown',event=>{
 let progressFrame=0;
 let homeMotion;
 let activityEntrance;
+let shortcutMotion;
 let heroPlayed = false;
 let activityCardsPlayed = false;
 let topbarHeight = 0;
@@ -838,6 +1159,8 @@ function setTopbarHeight(topbar){
 const topbarObserver = new ResizeObserver(([entry])=>setTopbarHeight(entry.target));
 
 function resetHomeMotion(){
+  shortcutMotion?.revert();
+  shortcutMotion = undefined;
   activityEntrance?.revert();
   activityEntrance = undefined;
   homeMotion?.revert();
@@ -850,6 +1173,29 @@ function setupHomeMotion(){
   if (!hero || reducedMotion.matches || !gsap || !ScrollTrigger) return;
 
   gsap.registerPlugin(ScrollTrigger);
+  shortcutMotion = gsap.matchMedia();
+  shortcutMotion.add('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)',()=>{
+    const listeners = new AbortController();
+    const {signal} = listeners;
+    document.querySelectorAll('.shortcut').forEach(card=>{
+      const face = card.querySelector('.shortcut-face');
+      const icon = card.querySelector('.shortcut-icon');
+      const tilt = gsap.quickTo(face,'rotationY',{duration:.25,ease:'power2.out'});
+      const shift = gsap.quickTo(icon,'x',{duration:.25,ease:'power2.out'});
+      const reset = ()=>{tilt(0);shift(0);};
+      card.addEventListener('pointermove',event=>{
+        if (event.pointerType!=='mouse') return;
+        const {left,width} = card.getBoundingClientRect();
+        const direction = gsap.utils.clamp(-1,1,2*(event.clientX-left)/width-1);
+        tilt(direction*7);
+        shift(direction*6);
+      },{signal});
+      card.addEventListener('pointerleave',reset,{signal});
+      card.addEventListener('pointercancel',reset,{signal});
+      card.addEventListener('blur',reset,{signal});
+    });
+    return ()=>listeners.abort();
+  });
   const scene = hero.querySelector('.hero-scene');
   const muscle = hero.querySelector('.hero-muscle');
   const band = document.querySelector('.motion-band > div');

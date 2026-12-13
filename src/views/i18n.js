@@ -123,6 +123,45 @@ K教练，友好的虚构健身助手|Coach K, a friendly fictional fitness assi
 先问问运动助手|Ask your fitness coach
 
 运动助手|Sports guide
+看准备清单和四步运动流程|See what to bring and the four steps
+找可借器材、看用法、选时段|Find gear, see how to use it and choose a time
+本场须知|Activity notes
+待处理|To do
+历史记录|History
+器材借还|Equipment loans
+报名时间|Registered on
+活动结束|Activity ends
+取用截止|Pickup deadline
+应还时间|Return due
+实际交回|Returned in person
+验收完成|Inspection completed
+展开|Expand
+收起|Collapse
+消息筛选|Filter messages
+消息详情|Message details
+当前已加载的消息中没有未读消息。|No unread messages in the records loaded so far.
+返回消息列表|Back to notifications
+标记已读|Mark as read
+选择一条消息查看详情。|Choose a notification to read it.
+设置与查询|Settings and lookup
+预约取用超时|Pickup expired
+预约已取消|Booking cancelled
+器材已借出|Equipment checked out
+器材已归还|Equipment returned
+器材逾期未还|Equipment overdue
+器材预约提醒|Equipment booking reminder
+关联预约已取消|Linked booking cancelled
+关联器材归还提醒|Linked equipment return reminder
+违规记录|Violation record
+信用限制|Standing restriction
+活动审核通过|Activity approved
+活动审核驳回|Activity rejected
+活动取消或中止|Activity cancelled or stopped
+报名已取消|Registration cancelled
+例外取消处理结果|Cancellation exception decision
+器材状态更新|Equipment status changed
+申诉处理结果|Appeal decision
+账号状态更新|Account updated
 运动入门向导|Getting started with sports
 看清要准备什么，以及到了现场怎么开始。|Find out what to bring and what to do when you arrive.
 选择运动|Choose a sport
