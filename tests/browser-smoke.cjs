@@ -18,7 +18,7 @@ const assert = require('node:assert/strict');
       server.stdout.on('data', data => { if (data.toString().includes('TrailTogether:')) { clearTimeout(timer); ok(); } });
       server.on('error', fail);
     });
-    browser = await chromium.launch({ channel: 'msedge', headless: true });
+    browser = await chromium.launch({ channel: 'msedge', headless: true, args: ['--enable-unsafe-swiftshader'] });
     const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -42,14 +42,45 @@ const assert = require('node:assert/strict');
       await page.locator('#auth-form button').click();
       await page.locator('h1').filter({ hasText: '你的力量' }).waitFor();
     };
-    await login('user');
-    const stacked = page.waitForFunction(()=>{
-      const cards = [...document.querySelectorAll('.sport-card')];
-      return cards.length===4 && Math.abs(cards[0].getBoundingClientRect().left-cards[3].getBoundingClientRect().left)<42;
+    const modelRequests = [];
+    page.on('request',request=>{
+      if (request.url().endsWith('/media/khan.glb')) modelRequests.push(request);
     });
-    await page.locator('.home-shortcuts [data-page="coach"]').click();
-    await stacked;
+    await login('user');
+    assert.equal(modelRequests.length,0);
+    const homeKhan = page.locator('.home-shortcuts [data-page="coach"]');
+    await homeKhan.evaluate(card=>card.scrollIntoView({block:'center',behavior:'instant'}));
+    const viewer = page.locator('.khan-avatar model-viewer');
+    await viewer.waitFor();
+    await page.waitForFunction(()=>document.querySelector('model-viewer')?.currentTime>0);
+    assert.deepEqual(await viewer.evaluate(model=>[...model.availableAnimations].sort()),['Stand','Wave']);
+    await page.waitForFunction(()=>{
+      const model=document.querySelector('model-viewer');
+      return model?.animationName==='Stand' && model.paused;
+    });
+    assert.equal(modelRequests.length,1);
+    await page.evaluate(()=>{
+      window.khanDeckStart=undefined;
+      function sample(){
+        const cards=[...document.querySelectorAll('.sport-card')];
+        if (cards.length===4) {
+          const centers=cards.map(card=>{
+            const rect=card.getBoundingClientRect();
+            return rect.left+rect.width/2;
+          });
+          window.khanDeckStart=Math.max(...centers)-Math.min(...centers);
+        } else requestAnimationFrame(sample);
+      }
+      requestAnimationFrame(sample);
+    });
+    await homeKhan.click();
+    await page.waitForFunction(()=>window.khanDeckStart!==undefined);
+    assert.ok(await page.evaluate(()=>window.khanDeckStart<42));
     await page.getByRole('heading',{name:'Khan 运动助手',exact:true}).waitFor();
+    await page.waitForFunction(()=>{
+      const model=document.querySelector('.guide-heading model-viewer');
+      return model?.animationName==='Stand' && model.paused;
+    });
     await page.locator('[data-guide-sport]').last().waitFor();
     assert.equal(await page.locator('[data-guide-sport]').count(),4);
     await page.waitForFunction(()=>[...document.querySelectorAll('.sport-card')]
@@ -66,6 +97,7 @@ const assert = require('node:assert/strict');
       await page.locator('[data-guide-sport="'+sport+'"][aria-pressed=true]').waitFor();
       assert.equal(await page.locator('.guide-steps li').count(),4);
     }
+    await page.waitForFunction(()=>document.querySelector('.guide-heading model-viewer')?.animationName==='Wave');
     assert.equal(await page.locator('[data-guide-sport=hiking]').evaluate(el=>el===document.activeElement),true);
     await page.locator('[data-guide-browse]').click();
     await page.locator('.sport-card[data-guide-sport=hiking]').click();
@@ -227,6 +259,8 @@ const assert = require('node:assert/strict');
     assert.equal(await page.locator('.will-reveal:not(.is-visible)').count(),0,'Scrolling must reveal every section');
     await page.emulateMedia({reducedMotion:'reduce'});
     assert.equal(await page.locator('.hero-muscle').evaluate(el=>getComputedStyle(el).animationName),'none');
+    await page.locator('.khan-shortcut model-viewer').waitFor({state:'detached'});
+    assert.equal(await page.locator('.khan-shortcut .khan-avatar img').isVisible(),true);
     assert.deepEqual(errors, []);
     console.log('PASS: registration, linked reservation, cancellation cascade, activity draft/review, statistics, audit, mobile layout; no browser errors.');
     console.log('Screenshots:', resolve('.tmp/desktop.png'), resolve('.tmp/mobile.png'));

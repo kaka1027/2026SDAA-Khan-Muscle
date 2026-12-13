@@ -1,0 +1,236 @@
+"""Build the original Khan mascot with Blender 5.3 and export its web assets.
+
+Run with blender --background --python scripts/build_khan.py
+or with Python 3.13 and bpy 5.3 installed.
+"""
+
+from math import radians
+from pathlib import Path
+
+import bpy
+from mathutils import Vector
+
+
+MEDIA = Path(__file__).resolve().parents[1] / "src" / "views" / "media"
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+scene.render.fps = 30
+
+
+def material(name, color, roughness=0.72):
+    surface = bpy.data.materials.new(name)
+    surface.diffuse_color = (*color, 1)
+    surface.use_nodes = True
+    shader = surface.node_tree.nodes.get("Principled BSDF")
+    shader.inputs["Base Color"].default_value = (*color, 1)
+    shader.inputs["Roughness"].default_value = roughness
+    return surface
+
+
+skin = material("Warm bronze", (0.58, 0.28, 0.125))
+skin_shadow = material("Skin shadow", (0.32, 0.105, 0.055))
+hair = material("Midnight curls", (0.021, 0.019, 0.024))
+hair_light = material("Curl highlights", (0.053, 0.040, 0.032))
+jacket = material("Forest bomber", (0.043, 0.102, 0.078))
+trim = material("Bomber trim", (0.025, 0.047, 0.04))
+accent = material("Lime details", (0.62, 0.91, 0.13))
+shirt = material("Off-white tee", (0.78, 0.75, 0.62))
+pants = material("Charcoal trousers", (0.056, 0.064, 0.087))
+shoe = material("Dark sneakers", (0.045, 0.056, 0.052))
+lens = material("Smoky lenses", (0.017, 0.032, 0.032), 0.22)
+glare = material("Lens reflection", (0.11, 0.23, 0.196), 0.35)
+
+
+def finish(obj, name, surface, parent):
+    obj.name = name
+    obj.data.materials.append(surface)
+    obj.parent = parent
+    for face in obj.data.polygons:
+        face.use_smooth = True
+    return obj
+
+
+def oval(name, center, scale, surface, parent=None):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=10, location=center)
+    obj = bpy.context.object
+    obj.scale = scale
+    return finish(obj, name, surface, parent)
+
+
+def soft_box(name, center, size, radius, surface, parent=None):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=center)
+    obj = bpy.context.object
+    obj.dimensions = size
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    bevel = obj.modifiers.new("Rounded edges", "BEVEL")
+    bevel.width = radius
+    bevel.segments = 3
+    obj.modifiers.new("Face normals", "WEIGHTED_NORMAL")
+    return finish(obj, name, surface, parent)
+
+
+def pivot(name, center, parent=None):
+    obj = bpy.data.objects.new(name, None)
+    scene.collection.objects.link(obj)
+    obj.parent = parent
+    obj.location = center
+    return obj
+
+
+def capsule(name, start, end, radius, surface, parent=None):
+    start, end = Vector(start), Vector(end)
+    direction = end - start
+    obj = oval(name, (start + end) / 2, (radius, radius, direction.length / 2 + radius), surface, parent)
+    obj.rotation_euler = direction.to_track_quat("Z", "Y").to_euler()
+    return obj
+
+
+body = pivot("Khan", (0, 0, 0))
+oval("Trousers waist", (0, 0.025, 1.02), (.31, .226, .22), pants, body)
+for side in (-1, 1):
+    x = side * .172
+    capsule("Trouser leg", (x, .035, 1.02), (x * 1.20, .04, .37), .146, pants, body)
+    sneaker = soft_box("Sneaker", (x * 1.27, -.072, .199), (.30, .48, .20), .095, shoe, body)
+    sneaker.rotation_euler.z = side * .13
+    sole = soft_box("Rubber sole", (x * 1.27, -.072, .125), (.31, .49, .080), .037, shirt, body)
+    sole.rotation_euler.z = sneaker.rotation_euler.z
+    for z in (0, .059):
+        soft_box("Laces", (x * 1.26, -.201 + z, .271 + z * .18), (.103, .024, .013), .005, shirt, body)
+
+oval("Bomber body", (0, .028, 1.47), (.415, .249, .50), jacket, body)
+oval("T-shirt", (0, -.175, 1.49), (.195, .097, .408), shirt, body)
+oval("Jacket waistband", (0, -.007, 1.115), (.314, .224, .114), trim, body)
+for side in (-1, 1):
+    oval("Jacket front", (side * .237, -.163, 1.474), (.16, .102, .389), jacket, body)
+    capsule("Jacket opening", (side * .12, -.235, 1.775), (side * .128, -.252, 1.227), .023, trim, body)
+    capsule("Collar", (side * .08, -.062, 1.91), (side * .212, -.2, 1.759), .047, trim, body)
+    capsule("Collar piping", (side * .104, -.094, 1.905), (side * .215, -.213, 1.784), .012, accent, body)
+    capsule("Pocket seam", (side * .23, -.245, 1.35), (side * .314, -.194, 1.443), .012, trim, body)
+oval("Khan badge", (-.263, -.264, 1.617), (.035, .015, .035), accent, body)
+oval("Neck", (0, .002, 1.925), (.129, .121, .174), skin, body)
+
+head = pivot("Head", (0, .01, 2.02), body)
+oval("Face", (0, -.006, .302), (.327, .254, .365), skin, head)
+oval("Jaw", (0, -.063, .158), (.244, .187, .204), skin, head)
+oval("Nose", (0, -.26, .261), (.059, .075, .061), skin, head)
+capsule("Smile", (-.056, -.247, .143), (0, -.252, .127), .009, skin_shadow, head)
+capsule("Smile", (0, -.252, .127), (.052, -.247, .148), .009, skin_shadow, head)
+oval("Hair cap", (0, .044, .49), (.336, .25, .239), hair, head)
+for index in range(10):
+    x = (index - 4.5) * .053
+    lock = oval("Swept curls", (x, -.127 + .035 * (index % 3), .548 + index * .007),
+                (.1, .139, .127 + .017 * (index % 2)), hair_light if index % 4 == 0 else hair, head)
+    lock.rotation_euler.y = .35
+for side in (-1, 1):
+    oval("Ear", (side * .31, .002, .272), (.064, .073, .093), skin, head)
+    oval("Sideburn", (side * .296, -.038, .385), (.035, .067, .088), hair, head)
+    frame = soft_box("Sunglass frame", (side * .144, -.245, .342), (.266, .079, .154), .046, hair, head)
+    frame.rotation_euler.z = side * .18
+    glass = soft_box("Sunglass lens", (side * .144, -.284, .342), (.225, .030, .118), .026, lens, head)
+    glass.rotation_euler.z = frame.rotation_euler.z
+    capsule("Lens glint", (side * .144 - .047, -.303, .367),
+            (side * .144 + .057, -.303, .378), .007, glare, head)
+    capsule("Sunglass arm", (side * .267, -.225, .370), (side * .322, -.02, .336), .014, hair, head)
+capsule("Sunglass bridge", (-.045, -.273, .361), (.045, -.273, .361), .018, hair, head)
+
+
+def arm(side):
+    upper = pivot("Right shoulder" if side == -1 else "Left shoulder",
+                  (side * .331, .014, 1.733), body)
+    capsule("Upper sleeve", (0, 0, -.013), (0, 0, -.31), .111, jacket, upper)
+    lower = pivot("Elbow", (0, 0, -.38), upper)
+    capsule("Lower sleeve", (0, 0, .014), (0, -.006, -.216), .092, jacket, lower)
+    oval("Knit cuff", (0, -.004, -.263), (.094, .094, .063), trim, lower)
+    oval("Cuff stripe", (0, -.004, -.288), (.095, .095, .020), accent, lower)
+    hand = pivot("Wrist", (0, -.005, -.333), lower)
+    oval("Palm", (0, -.014, -.051), (.071, .042, .082), skin, hand)
+    for finger, length in zip((-.043, -.014, .015, .044), (.067, .09, .083, .062)):
+        capsule("Finger", (finger, -.013, -.088), (finger, -.014, -.088 - length), .015, skin, hand)
+    capsule("Thumb", (-side * .048, -.019, -.044), (-side * .086, -.026, -.080), .022, skin, hand)
+    return upper, lower, hand
+
+
+right_upper, right_lower, right_hand = arm(-1)
+left_upper, left_lower, _ = arm(1)
+
+
+def pose(frame, shoulder=15, elbow=-6, wrist=0, nod=0):
+    rotations = (
+        (right_upper, (-7, shoulder, -5)),
+        (right_lower, (9, elbow, 0)),
+        (right_hand, (0, wrist, 0)),
+        (left_upper, (-4, -15, 0)),
+        (left_lower, (11, 6, 0)),
+        (head, (nod, 0, 0)),
+    )
+    for obj, angles in rotations:
+        obj.rotation_euler = tuple(radians(angle) for angle in angles)
+        obj.keyframe_insert(data_path="rotation_euler", frame=frame)
+
+
+def bind_clip(name):
+    for obj in scene.objects:
+        if obj.animation_data and obj.animation_data.action:
+            action = obj.animation_data.action
+            slot = obj.animation_data.action_slot
+            obj.animation_data.action = None
+            track = obj.animation_data.nla_tracks.new()
+            track.name = name
+            strip = track.strips.new(name, 1, action)
+            strip.action_slot = slot
+
+
+pose(1)
+pose(31, nod=-1.5)
+pose(61)
+bind_clip("Stand")
+pose(1)
+pose(14, 79, 87, -5, -3)
+pose(21, 80, 88, -23, -4)
+pose(28, 79, 86, 20, -3)
+pose(35, 80, 88, -23, -4)
+pose(42, 79, 86, 18, -2)
+pose(56)
+pose(62)
+bind_clip("Wave")
+
+scene.frame_set(1)
+bpy.ops.export_scene.gltf(filepath=str(MEDIA / "khan.glb"), export_format="GLB",
+                         export_animation_mode="NLA_TRACKS", export_yup=True)
+
+
+def aim(obj, point):
+    obj.rotation_euler = (Vector(point) - obj.location).to_track_quat("-Z", "Y").to_euler()
+
+
+bpy.ops.object.camera_add(location=(-.64, -7, 1.95))
+camera = bpy.context.object
+aim(camera, (0, 0, 1.4))
+camera.data.type = "ORTHO"
+camera.data.ortho_scale = 3.02
+scene.camera = camera
+
+for position, power, size, color in (
+    ((-3.4, -4, 5), 470, 3, (1, .88, .76)),
+    ((3.5, -3, 3.2), 275, 3.5, (.86, .95, 1)),
+    ((1, 2.4, 4.6), 430, 2, (.78, 1, .64)),
+):
+    bpy.ops.object.light_add(type="AREA", location=position)
+    light = bpy.context.object
+    light.data.energy = power
+    light.data.shape = "DISK"
+    light.data.size = size
+    light.data.color = color
+    aim(light, (0, 0, 1.5))
+
+scene.render.engine = "CYCLES"
+scene.cycles.samples = 24
+scene.cycles.use_denoising = True
+scene.render.film_transparent = True
+scene.render.resolution_x = 384
+scene.render.resolution_y = 384
+scene.render.image_settings.file_format = "WEBP"
+scene.render.image_settings.color_mode = "RGBA"
+scene.render.image_settings.quality = 88
+scene.render.filepath = str(MEDIA / "khan-poster.webp")
+bpy.ops.render.render(write_still=True)

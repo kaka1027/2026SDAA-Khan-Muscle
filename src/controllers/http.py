@@ -38,7 +38,8 @@ class Controller(BaseHTTPRequestHandler):
         self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('X-Frame-Options', 'DENY')
-        self.send_header('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+        # model-viewer's shadow DOM template contains a fixed stylesheet.
+        self.send_header('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
         if cookie:
             self.send_header('Set-Cookie', cookie)
         self.end_headers()
@@ -55,7 +56,8 @@ class Controller(BaseHTTPRequestHandler):
         user=None
         try:
             path=urlparse(self.path).path
-            if not post and path in ('/','/app.js','/i18n.js','/theme.js','/style.css','/trip-map.js','/vendor/gsap.min.js',
+            if not post and path in ('/','/app.js','/i18n.js','/theme.js','/style.css','/trip-map.js','/khan-avatar.js','/vendor/gsap.min.js',
+                    '/vendor/model-viewer.min.js','/vendor/model-viewer.LICENSE.txt','/media/khan.glb','/media/khan-poster.webp',
                     '/vendor/maplibre-gl-csp.js','/vendor/maplibre-gl-csp-worker.js','/vendor/maplibre-gl.css',
                     '/vendor/maplibre-gl.LICENSE.txt','/media/guangzhou-map.geojson',
                     '/vendor/ScrollTrigger.min.js','/vendor/Flip.min.js','/vendor/chart.umd.min.js',
@@ -66,7 +68,7 @@ class Controller(BaseHTTPRequestHandler):
                     '/media/equipment-headlamp.webp','/media/equipment-dumbbell.webp','/media/equipment-mat.webp','/media/equipment-band.webp'):
                 name='index.html' if path=='/' else path[1:]
                 content_type={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8',
-                              '.js':'text/javascript; charset=utf-8','.webp':'image/webp',
+                              '.js':'text/javascript; charset=utf-8','.webp':'image/webp','.glb':'model/gltf-binary',
                               '.geojson':'application/geo+json','.txt':'text/plain; charset=utf-8'}[Path(name).suffix]
                 return self.reply((Path(__file__).resolve().parents[1]/'views'/name).read_bytes(),content_type=content_type)
             data={}

@@ -158,6 +158,7 @@ const command=async (action,data)=>{
 };
 
 function renderAuth() {
+  window.KhanAvatar?.mount(null);
   disposeTripMap();
   resetHomeMotion();
   resetGuideMotion();
@@ -309,6 +310,12 @@ function render() {
   document.querySelector('.main').classList.toggle('guide-main',page==='coach');
   document.querySelector('.main').classList.toggle('messages-main',page==='messages');
   document.querySelector('#content').innerHTML=(renderers[page]||activitiesView)();
+  const avatar = app.querySelector('.khan-avatar');
+  if (avatar) {
+    const poster = avatar.querySelector('img');
+    poster.decode().then(()=>avatar.classList.add('has-portrait')).catch(()=>{});
+  }
+  window.KhanAvatar?.mount(avatar);
   setupTripMap();
   mountEquipmentLoans();
   mountPagination();
@@ -389,10 +396,27 @@ function sportCover(sport){
   </span>`;
 }
 
+const khanAvatar = `<span class="khan-avatar" aria-hidden="true" inert>
+  <span class="khan-poster">
+    <svg viewBox="0 0 96 128" width="96" height="128">
+      <path d="M31 89h34l-3 22H51l-3-14-3 14H34z" fill="#353b48"/>
+      <path d="M34 110h11v5H30zm17 0h11l4 5H51z" fill="#d8dbc5"/>
+      <path d="M39 56h18c12 0 18 10 20 28l-9 4-5-14v17H33V74l-5 14-9-4c2-18 8-28 20-28z" fill="#345446"/>
+      <path d="M42 58h12l2 31H40z" fill="#eee9d5"/>
+      <circle cx="38" cy="72" r="2.4" fill="#c4e653"/>
+      <rect x="29" y="22" width="38" height="36" rx="17" fill="#b87e51"/>
+      <path d="M29 31c-5-21 24-24 32-16 7 1 10 9 6 16l-5-9c-10 8-15 5-26 5l-5 8z" fill="#26272a"/>
+      <path d="M31 33h34m-32 0h12v7H33zm18 0h12v7H51z" fill="#243633" stroke="#243633" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M45 48q3 3 7 0" fill="none" stroke="#76492f" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>
+    <img src="/media/khan-poster.webp" alt="" width="384" height="384" decoding="async">
+  </span>
+</span>`;
+
 function coachView(){
   return `<section class="beginner-guide" aria-labelledby="guide-title">
     ${guideOrigin?button('return_from_guide',guideSelection.activity_id,'← 返回活动详情','subtle guide-back'):'<button type="button" class="subtle guide-back" data-page="equipment"><span aria-hidden="true">← </span><span>返回健身器材</span></button>'}
-    <h1 id="guide-title" tabindex="-1">Khan 运动助手</h1>
+    <div class="guide-heading"><h1 id="guide-title" tabindex="-1">Khan 运动助手</h1>${khanAvatar}</div>
     <div id="guide-status" role="status"></div>
     <div id="guide-content">${guideData?guideContent(guideData):''}</div>
   </section>`;
@@ -627,6 +651,7 @@ async function loadGuide(sport, restoreFocus=false){
     }
     status.textContent = '';
     drawGuide(content,data,animateSport && data.guide?.sport,animateSport,!guideData && !data.guide);
+    if (animateSport && data.guide) window.KhanAvatar?.greet();
     guideData = data;
     if (activeStep!==undefined) {
       content.querySelector(`[data-guide-step="${activeStep}"]`)?.focus({preventScroll:true});
@@ -781,7 +806,7 @@ function activitiesView(){
         <button type="button" class="shortcut-cta" data-page="equipment"><span>查看器材目录</span> <span aria-hidden="true">→</span></button>
       </div>
       <button type="button" class="khan-shortcut" data-page="coach" aria-labelledby="home-khan-title home-khan-cta" aria-describedby="home-khan-copy">
-        <span class="shortcut-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 35 24 23 37 12"/><circle cx="11" cy="35" r="4"/><circle cx="24" cy="23" r="4"/><circle cx="37" cy="12" r="4"/></svg></span>
+        ${khanAvatar}
         <strong id="home-khan-title">Khan 运动助手</strong>
         <span class="shortcut-copy" id="home-khan-copy">嗨，我是 Khan！第一次参加，或者想省点准备功夫？告诉我你想玩哪项运动，我来帮你理清要带什么、哪些器材可以借，以及到了现场先做哪一步。</span>
         <span class="shortcut-cta"><span id="home-khan-cta">找 Khan 带我入门</span> <span aria-hidden="true">↗</span></span>
