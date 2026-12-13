@@ -123,6 +123,10 @@ K教练，友好的虚构健身助手|Coach K, a friendly fictional fitness assi
 先问问运动助手|Ask your fitness coach
 
 运动助手|Sports guide
+白云山|Baiyun Mountain
+大学城中心湖|University Town Central Lake
+火炉山|Mount Huolu
+场景参考图|Illustrative photo
 看准备清单和四步运动流程|See what to bring and the four steps
 找可借器材、看用法、选时段|Find gear, see how to use it and choose a time
 本场须知|Activity notes

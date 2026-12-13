@@ -64,6 +64,12 @@ docs/
 - **运动入门向导**：从四张运动卡进入准备清单和运动流程，选中的卡会移到指南封面。手机可横划或使用箭头切换，支持键盘和减少动态效果。活动详情可带入集合信息与领队提示。器材目录提供使用说明，实际可借时段由预约流程校验。
 
 运动卡封面采用 Unsplash 摄影，图片随项目本地加载。 [轻徒步](https://images.unsplash.com/photo-1501555088652-021faa106b9b) · [健走](https://images.unsplash.com/photo-1476480862126-209bfaa8edc8) · [基础力量](https://images.unsplash.com/photo-1517836357463-d25dfeac3438) · [核心训练](https://images.unsplash.com/photo-1544367567-0f2fcb009e0b) · [图片许可](https://unsplash.com/license)
+
+活动地点照片来自 Wikimedia Commons。项目缩放并转换为 WebP，卡片显示时裁切并应用透明渐变。
+
+- 白云山，Popolon，CC BY-SA 3.0。 [原图](https://commons.wikimedia.org/wiki/File:Guangzhou_BaiyunShan.jpg) · [许可](https://creativecommons.org/licenses/by-sa/3.0/)
+- 大学城中心湖，Jasonjiang.1998，CC BY-SA 4.0。 [原图](https://commons.wikimedia.org/wiki/File:Lake_View,_Guangzhou_Higher_Education_Mega_Center_Central_Lake_Park_20251025-B.jpg) · [许可](https://creativecommons.org/licenses/by-sa/4.0/)
+- 火炉山凤凰亭眺望，Jasonjiang.1998，CC BY-SA 4.0。 [原图](https://commons.wikimedia.org/wiki/File:View_from_Fenghuang_Pavilion,_Mount_Huolu_20251209-A.jpg) · [许可](https://creativecommons.org/licenses/by-sa/4.0/)
 - **柔和交互**：按钮按压回弹、运动助手圆角浮层选择、页面定向轻滑与淡入；支持键盘操作和减少动态效果。
 
 - 账号注册、登录、退出、教学密码重置，角色授权及责任移交。

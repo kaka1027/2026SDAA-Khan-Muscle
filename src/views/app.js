@@ -538,18 +538,43 @@ function openActivityGuide(id){
   window.scrollTo({top:0,behavior:'instant'});
   document.querySelector('#guide-title').focus({preventScroll:true});
 }
+function activityPhoto(activity){
+  const place = activity.place || '';
+  if (/白云山|baiyun mountain/i.test(place)) return ['/media/activity-baiyun.webp','白云山',780,585];
+  if (/中心湖地铁站 B 出口|大学城中心湖|^Central Lake Metro Station, Exit B$/i.test(place)) {
+    return ['/media/activity-central-lake.webp','大学城中心湖',780,585];
+  }
+  if (/火炉山|huolu mountain/i.test(place)) return ['/media/activity-huolu.webp','火炉山',780,585];
+  if (['strength','core','hiking','walking'].includes(activity.sport_type)) {
+    const [width,height] = sportArtwork[activity.sport_type];
+    return [`/media/guide-${activity.sport_type}.webp`,'场景参考图',width,height];
+  }
+  if (/校园运动中心|campus sports centre/i.test(place)) {
+    return ['/media/guide-strength.webp','场景参考图',...sportArtwork.strength.slice(0,2)];
+  }
+  return null;
+}
+
 function activityCard(activity){
-  const status = activity.status==='published' ? '<span class="activity-status">正在招募</span>' : badge(activity.status);
+  const status = activity.status==='published' ? '正在招募' : label(activity.status);
+  const photo = activityPhoto(activity);
   return `<article class="card activity-card">
-    <h3>${userText(activity.title)}</h3>
-    <div class="listing-tags"><span>${text(activity.difficulty)}</span> · ${status}</div>
-    <div class="listing-details">
-      <div>${date(activity.start)} — ${date(activity.end)}</div>
-      <div>${userText(activity.place)}</div>
-    </div>
-    <div class="card-footer">
-      <small>${activity.enrolled} / ${activity.capacity} 人已报名</small>
-      ${button('activity',activity.id,'查看活动 →')}
+    ${photo?`<figure class="activity-photo">
+      <img src="${photo[0]}" alt="" width="${photo[2]}" height="${photo[3]}" loading="lazy" decoding="async">
+      <figcaption>${photo[1]}</figcaption>
+    </figure>`:''}
+    <div class="activity-card-content">
+      <h3>${userText(activity.title)}</h3>
+      <div class="activity-when-where">
+        <div class="activity-time">${date(activity.start)} — ${date(activity.end)}</div>
+        <div class="activity-place">${userText(activity.place)}</div>
+      </div>
+      <div class="activity-meta">
+        <span class="activity-state ${activity.status==='published'?'is-open':''}">${status}</span>
+        <span>${text(activity.difficulty)}</span>
+        <span>${activity.enrolled} / ${activity.capacity} 人已报名</span>
+      </div>
+      ${button('activity',activity.id,'查看活动 →','activity-link')}
     </div>
   </article>`;
 }

@@ -57,7 +57,8 @@ class Controller(BaseHTTPRequestHandler):
             path=urlparse(self.path).path
             if not post and path in ('/','/app.js','/i18n.js','/theme.js','/style.css','/vendor/gsap.min.js',
                     '/vendor/ScrollTrigger.min.js','/vendor/Flip.min.js','/media/guide-hiking.webp',
-                    '/media/guide-walking.webp','/media/guide-strength.webp','/media/guide-core.webp'):
+                    '/media/guide-walking.webp','/media/guide-strength.webp','/media/guide-core.webp',
+                    '/media/activity-baiyun.webp','/media/activity-central-lake.webp','/media/activity-huolu.webp'):
                 name='index.html' if path=='/' else path[1:]
                 content_type={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8',
                               '.js':'text/javascript; charset=utf-8','.webp':'image/webp'}[Path(name).suffix]
