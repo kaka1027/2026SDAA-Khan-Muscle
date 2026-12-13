@@ -147,6 +147,7 @@ const command=async (action,data)=>{
 };
 
 function renderAuth() {
+  disposeTripMap();
   resetHomeMotion();
   resetGuideMotion();
   topbarObserver.disconnect();
@@ -249,6 +250,7 @@ function setupEquipmentNav(topbar) {
 }
 
 function render() {
+  disposeTripMap();
   const pages=[['activities','发现活动','活动'],['equipment','健身器材','器材'],['coach','Khan 运动助手','Khan'],['records','我的行程','行程'],['messages','消息与信用','消息']];
   if(state.user.active && state.user.role==='leader')pages.push(['leader','领队工作台','领队']);
   if(state.user.active && state.user.role==='admin')pages.push(['admin','管理控制台','管理'],['audit','审计与统计','审计']);
@@ -293,6 +295,7 @@ function render() {
   const renderers={activities:activitiesView,equipment:equipmentView,coach:coachView,records:recordsView,messages:messagesView,leader:leaderView,admin:adminView,audit:auditView};
   document.querySelector('.main').classList.toggle('guide-main',page==='coach');
   document.querySelector('#content').innerHTML=(renderers[page]||activitiesView)();
+  setupTripMap();
   mountPagination();
   setupHomeMotion();
   updateScrollProgress();
@@ -804,7 +807,7 @@ function registrationActions(r) {
   if(r.status!=='registered') return '';
   const pending=state.cancellation_requests.find(x=>x.registration_id===r.id && x.status==='pending');
   if(pending) return badge('pending')+button('cancellation_evidence',pending.id,'补充证据');
-  const left=new Date(state.activities.find(a=>a.id===r.activity_id)?.start)-Date.now();
+  const left=Date.parse(r.activity_start || state.activities.find(a=>a.id===r.activity_id)?.start)-Date.now();
   if(left<=0) return '';
   return left<86400000 ? button('request_cancellation',r.id,'申请例外取消') : button('cancel_registration',r.id,'取消报名');
 }
@@ -832,6 +835,72 @@ function workspaceActions(admin) {
 }
 let recordsSection = 'my-registrations';
 const expandedRecords = new Set();
+let selectedTripId;
+let tripMap;
+let upcomingTrips = [];
+
+function disposeTripMap(){
+  tripMap?.remove();
+  tripMap = undefined;
+}
+
+function tripFocus(item){
+  const canReserve = state.user.active && ['registered','checked_in'].includes(item.status);
+  const tripActions = registrationActions(item);
+  return `
+    <p class="trip-date">${date(item.activity_start||item.created)} <span>${label(item.status)}</span></p>
+    <h2 id="trip-focus-title">${userText(item.title)}</h2>
+    <p class="trip-place"><span>集合地点</span><strong>${userText(item.activity_place || state.activities.find(activity=>activity.id===item.activity_id)?.place || '待确认')}</strong></p>
+    <div class="trip-actions">${button('activity',item.activity_id,'活动详情','primary')}${canReserve?button('linked_reserve',item.id,'关联装备'):''}</div>
+    ${tripActions?`<details class="trip-management"><summary>报名管理</summary><div class="actions">${tripActions}</div></details>`:''}
+  `;
+}
+
+function tripOverview(pending){
+  upcomingTrips = pending;
+  const selected = pending.find(item=>item.id===selectedTripId) || pending[0];
+  selectedTripId = selected?.id;
+  if (!selected) return '';
+  return `<section class="trip-overview" aria-labelledby="trip-overview-title">
+    <div class="trip-focus-pane">
+      <p id="trip-overview-title" class="trip-kicker">下一场</p>
+      <div class="trip-focus" id="trip-focus" aria-live="polite">${tripFocus(selected)}</div>
+    </div>
+    ${pending.length>1?`<div class="trip-switcher" role="group" aria-label="切换即将开始的活动">${pending.map(item=>`
+      <button type="button" data-trip-id="${item.id}" aria-controls="trip-focus" aria-pressed="${item.id===selectedTripId}">
+        ${date(item.activity_start||item.created)}<strong>${userText(item.title)}</strong>
+      </button>`).join('')}</div>`:''}
+    <figure class="trip-map" aria-label="集合点地图">
+      <div class="trip-map-viewport"></div>
+      <div class="trip-map-caption" hidden><span>广州</span><strong data-user-content></strong></div>
+      <p class="trip-map-status" role="status">正在加载集合点地图…</p>
+      <div class="trip-map-controls" hidden>
+        <button type="button" data-trip-zoom="1" aria-label="放大地图">+</button>
+        <button type="button" data-trip-zoom="-1" aria-label="缩小地图">−</button>
+      </div>
+      <figcaption class="trip-map-attribution" hidden>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></figcaption>
+    </figure>
+  </section>`;
+}
+
+function setupTripMap(){
+  const panel = document.querySelector('.trip-map');
+  if (!panel) return;
+  tripMap = window.TripMap.mount(panel,reducedMotion);
+  const selected = upcomingTrips.find(item=>item.id===selectedTripId);
+  tripMap.show(selected?.activity_place || state.activities.find(item=>item.id===selected?.activity_id)?.place);
+}
+
+function selectTrip(id){
+  const selected = upcomingTrips.find(item=>item.id===id);
+  if (!selected || id===selectedTripId) return;
+  selectedTripId = id;
+  document.querySelector('#trip-focus').innerHTML = tripFocus(selected);
+  document.querySelectorAll('[data-trip-id]').forEach(button=>{
+    button.setAttribute('aria-pressed',String(Number(button.dataset.tripId)===id));
+  });
+  tripMap?.show(selected.activity_place || state.activities.find(item=>item.id===selected.activity_id)?.place);
+}
 
 function recordCollection(){
   return recordsSection==='my-equipment' ? 'reservations' : 'registrations';
@@ -873,7 +942,7 @@ function recordsView(){
   const pending = byUser.filter(isPending).sort((a,b)=>due(a)-due(b));
   const underway = byUser.filter(item=>!isPending(item)&&!isHistory(item)).sort((a,b)=>timeOf(a)-timeOf(b));
   const history = byUser.filter(item=>!isPending(item)&&isHistory(item)).sort((a,b)=>timeOf(b)-timeOf(a));
-  const groups = [['待处理',pending],['进行中',underway],['历史记录',history]];
+  const groups = [['待处理',isEquipment?pending:[]],['进行中',underway],['历史记录',isEquipment?history:[]]];
   const renderRow = item=>{
     if (isEquipment) return reservationRow(item,false,true);
     const canReserve = state.user.active && ['registered','checked_in'].includes(item.status);
@@ -892,7 +961,9 @@ function recordsView(){
       <a href="#my-equipment" data-section-link="my-equipment" ${isEquipment?'aria-current="true"':''}>器材借还</a>
     </nav>
     <div id="${recordsSection}" class="records-timeline" tabindex="-1">
+      ${isEquipment?'':tripOverview(pending)}
       ${groups.filter(([,items])=>items.length).map(([name,items])=>`<section><h2>${name}</h2><ol>${items.map(renderRow).join('')}</ol></section>`).join('')}
+      ${!isEquipment && history.length?`<details class="trip-history"><summary><span>历史记录</span> <span class="muted">${history.length}</span></summary><ol>${history.map(renderRow).join('')}</ol></details>`:''}
       ${byUser.length?'':`<p class="muted">${isEquipment?'还没有装备预约':'还没有报名记录，去发现一场活动吧。'}</p>`}
       <div id="records-pagination"></div>
     </div>
@@ -1121,7 +1192,7 @@ async function handle(action,id){
     await api('logout',{});
     state=null;page='activities';filter='全部';search='';gearType='';
     guideSelection={};guideOrigin=null;guideData=undefined;
-    expandedRecords.clear();recordsSection='my-registrations';
+    expandedRecords.clear();recordsSection='my-registrations';selectedTripId=undefined;
     messageSection='inbox';unreadOnly=false;selectedMessage=null;mobileMessageOpen=false;messageSettingsOpen=false;
     history.replaceState(null,'','/');
     renderAuth();return;
@@ -1291,12 +1362,18 @@ document.addEventListener('click',async event=>{
     event.preventDefault();
     const section = sectionLink.dataset.sectionLink;
     if (Object.hasOwn(sections,section) && sections[section]==='records') {
+      if (page==='records' && recordsSection===section) {
+        revealSection(section,'instant');
+        return;
+      }
       recordsSection = section;
       if (page !== 'records') {
         pendingPage = 'records';
         await transitionContent(()=>{page='records';render();revealSection(section,'instant');});
       } else {
+        disposeTripMap();
         document.querySelector('#content').innerHTML = recordsView();
+        setupTripMap();
         mountPagination();
         history.replaceState(null,'','#'+section);
         document.querySelector(`[data-section-link="${section}"]`).focus({preventScroll:true});
@@ -1324,6 +1401,7 @@ document.addEventListener('click',async event=>{
     return;
   }
   if(target.dataset.scroll){const behavior=reducedMotion.matches?'instant':'smooth';if(target.dataset.scroll==='top')window.scrollTo({top:0,behavior});else document.getElementById(target.dataset.scroll)?.scrollIntoView({behavior,block:'start'});return;}
+  if(target.dataset.tripId){selectTrip(Number(target.dataset.tripId));return;}
   if(target.dataset.guidePan) return panSportDeck(Number(target.dataset.guidePan));
   if(target.hasAttribute('data-guide-browse') && guideData){
     guideBrowse = true;

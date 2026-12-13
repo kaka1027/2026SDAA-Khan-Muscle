@@ -55,7 +55,9 @@ class Controller(BaseHTTPRequestHandler):
         user=None
         try:
             path=urlparse(self.path).path
-            if not post and path in ('/','/app.js','/i18n.js','/theme.js','/style.css','/vendor/gsap.min.js',
+            if not post and path in ('/','/app.js','/i18n.js','/theme.js','/style.css','/trip-map.js','/vendor/gsap.min.js',
+                    '/vendor/maplibre-gl-csp.js','/vendor/maplibre-gl-csp-worker.js','/vendor/maplibre-gl.css',
+                    '/vendor/maplibre-gl.LICENSE.txt','/media/guangzhou-map.geojson',
                     '/vendor/ScrollTrigger.min.js','/vendor/Flip.min.js','/media/guide-hiking.webp',
                     '/media/guide-walking.webp','/media/guide-strength.webp','/media/guide-core.webp',
                     '/media/activity-baiyun.webp','/media/activity-central-lake.webp','/media/activity-huolu.webp',
@@ -63,7 +65,8 @@ class Controller(BaseHTTPRequestHandler):
                     '/media/equipment-headlamp.webp','/media/equipment-dumbbell.webp','/media/equipment-mat.webp','/media/equipment-band.webp'):
                 name='index.html' if path=='/' else path[1:]
                 content_type={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8',
-                              '.js':'text/javascript; charset=utf-8','.webp':'image/webp'}[Path(name).suffix]
+                              '.js':'text/javascript; charset=utf-8','.webp':'image/webp',
+                              '.geojson':'application/geo+json','.txt':'text/plain; charset=utf-8'}[Path(name).suffix]
                 return self.reply((Path(__file__).resolve().parents[1]/'views'/name).read_bytes(),content_type=content_type)
             data={}
             if post:

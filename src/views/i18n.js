@@ -141,6 +141,16 @@ Khan 运动助手|Khan Sports Guide
 本场须知|Activity notes
 待处理|To do
 历史记录|History
+下一场|Upcoming
+报名管理|Manage registration
+切换即将开始的活动|Switch upcoming activity
+集合点地图|Meeting point map
+放大地图|Zoom in
+缩小地图|Zoom out
+地图位置待确认|Map location to be confirmed
+广州|Guangzhou
+正在加载集合点地图…|Loading the meeting point map…
+地图暂不可用，请按文字地址集合。|Map unavailable. Use the meeting address shown.
 器材借还|Equipment loans
 报名时间|Registered on
 活动结束|Activity ends
@@ -708,6 +718,17 @@ TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature 
   // Curated translations for bundled demo content. Never rewrite database values.
   const contentCatalog = new Map([
     ['力量入门 · 全身基础训练','Strength basics · Full-body session'],
+    ['白云山 · 山脚热身徒步','Baiyun Mountain · Foothill hike'],
+    ['大学城中心湖 · 湖畔健走','University Town Central Lake · Lakeside walk'],
+    ['火炉山 · 南门森林徒步','Huolu Mountain · South Gate forest hike'],
+    ['白云山风景区公交站','Baiyun Mountain Scenic Area bus stop'],
+    ['广州自行车轮滑极限运动中心','Guangzhou Cycling and Roller Sports Centre'],
+    ['火炉山森林公园南门停车场','Huolu Mountain Forest Park South Gate car park'],
+    ['白云山风景区公交站 → 南门','Baiyun Mountain Scenic Area bus stop → South Gate'],
+    ['广州自行车轮滑极限运动中心 → 中心湖环湖步道','Guangzhou Cycling and Roller Sports Centre → Central Lake loop'],
+    ['火炉山森林公园南门停车场 → 南坡步道','Huolu Mountain Forest Park South Gate car park → South Slope trail'],
+    ['教学演示：用于体验行程地图。','Demo activity for trying the itinerary map.'],
+    ['请穿防滑鞋、自备饮水；雨天留意领队通知。','Wear shoes with good grip and bring drinking water. Check the leader’s updates if it rains.'],
     ['核心稳定 · 周中训练课','Core stability · Midweek session'],
     ['周末循环训练 · 已取消示例','Weekend circuit · Cancellation example'],
     ['教学演示：领队指导热身、分组训练与拉伸放松。','Demo: leader-guided warm-up, group training and cool-down stretches.'],

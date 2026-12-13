@@ -618,7 +618,7 @@ class Platform:
             equipment = [dict(x) for x in db.execute('SELECT e.*,u.name AS owner_name FROM equipment e JOIN users u ON u.id=e.owner_id WHERE '+equipment_clause+' ORDER BY e.id LIMIT ? OFFSET ?',(*equipment_params,page_limit,offsets['equipment']))]
             registration_clause='r.user_id=? OR a.owner_id=? OR ?';registration_params=(uid,manager,admin)
             registration_total=db.execute('SELECT COUNT(*) FROM registrations r JOIN activities a ON a.id=r.activity_id WHERE '+registration_clause,registration_params).fetchone()[0]
-            registrations = [dict(x) for x in db.execute('SELECT r.*,u.name AS user_name,a.title,a.start AS activity_start,a.end AS activity_end FROM registrations r JOIN users u ON u.id=r.user_id JOIN activities a ON a.id=r.activity_id WHERE '+registration_clause+' ORDER BY r.id DESC LIMIT ? OFFSET ?',(*registration_params,page_limit,offsets['registrations']))]
+            registrations = [dict(x) for x in db.execute('SELECT r.*,u.name AS user_name,a.title,a.place AS activity_place,a.start AS activity_start,a.end AS activity_end FROM registrations r JOIN users u ON u.id=r.user_id JOIN activities a ON a.id=r.activity_id WHERE '+registration_clause+' ORDER BY r.id DESC LIMIT ? OFFSET ?',(*registration_params,page_limit,offsets['registrations']))]
             reservation_filter='1' if admin else 'r.user_id=?'
             reservation_params=[] if admin else [uid]
             if manager!=-1:

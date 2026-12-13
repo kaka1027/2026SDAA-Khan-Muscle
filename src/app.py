@@ -15,7 +15,7 @@ from urllib.request import Request, urlopen
 from controllers.http import Server
 from models.database import Database
 from models.platform import Platform, now, password_hash, stamp
-from models.demo import seed_walkthrough
+from models.demo import seed_trip_map, seed_walkthrough
 
 
 def send_verification_code(account, code):
@@ -83,6 +83,7 @@ def main():
         seed(database)
         if not args.no_walkthrough:
             seed_walkthrough(database)
+            seed_trip_map(database)
     model=Platform(database,send_verification_code if os.environ.get('MUSCLE_SMTP_HOST') or os.environ.get('MUSCLE_SMS_URL') else None)
     server=Server((args.host,args.port),model,args.demo)
     stopped=threading.Event()

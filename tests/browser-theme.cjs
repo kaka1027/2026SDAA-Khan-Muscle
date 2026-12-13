@@ -10,6 +10,16 @@ const assert=require('node:assert/strict');
  try{
   await new Promise((ok,fail)=>{const timer=setTimeout(()=>fail(Error('startup')),15000);server.stdout.on('data',data=>{if(data.toString().includes('TrailTogether:')){clearTimeout(timer);ok();}});});
   browser=await chromium.launch({channel:'msedge',headless:true});const page=await browser.newPage({viewport:{width:1440,height:1000}});const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  await page.route('**/vendor/maplibre-gl-csp.js',async route=>{
+   const response=await route.fetch();
+   const source=await response.text();
+   await route.fulfill({response,body:source+`
+    const originalFlyTo = maplibregl.Map.prototype.flyTo;
+    const originalJumpTo = maplibregl.Map.prototype.jumpTo;
+    maplibregl.Map.prototype.flyTo = function(...args){ window.testTripMap=this; return originalFlyTo.apply(this,args); };
+    maplibregl.Map.prototype.jumpTo = function(...args){ window.testTripMap=this; return originalJumpTo.apply(this,args); };
+   `});
+  });
   await page.goto(`http://127.0.0.1:${port}`);
   await page.locator('[name=account]').fill('keep@example.test');await page.locator('.auth-tabs [data-theme-toggle]').click();
   assert.equal(await page.locator('html').getAttribute('data-theme'),'light');assert.equal(await page.locator('[name=account]').inputValue(),'keep@example.test');
@@ -109,6 +119,32 @@ const assert=require('node:assert/strict');
      await page.waitForFunction(()=>Array.from(document.querySelectorAll('.equipment-photo img')).every(image=>image.naturalWidth===700));
      assert.match(await photos.first().evaluate(image=>getComputedStyle(image).maskImage),/^linear-gradient\(to left,/);
     }
+    if(mode==='dark' && route==='records'){
+     const map=page.locator('.trip-map-viewport');
+     await map.locator('canvas').waitFor();
+     await page.locator('.trip-map-viewport.is-visible').waitFor();
+     const center=()=>page.evaluate(()=>window.testTripMap.getCenter().toArray());
+     const moveMap=async(name,expected)=>{
+      await page.getByRole('button',{name:new RegExp(name)}).click();
+      await page.waitForFunction(()=>window.testTripMap.isMoving());
+      await page.waitForFunction(endpoint=>{
+       const map=window.testTripMap, view=map.getCenter();
+       return !map.isMoving() && Math.abs(view.lng-endpoint[0])<.00005 && Math.abs(view.lat-endpoint[1])<.00005;
+      },expected);
+     };
+     await moveMap('湖畔健走',[113.3917956,23.0534493]);
+     await moveMap('南门森林徒步',[113.3776017,23.1784195]);
+     await moveMap('山脚热身徒步',[113.2901258,23.1587116]);
+     await page.locator('.trip-overview').screenshot({path:'.tmp/trip-map-desktop.png'});
+     await page.getByRole('button',{name:/全身基础训练/}).click();
+     await page.getByText('地图位置待确认',{exact:true}).waitFor();
+     assert.equal(await map.evaluate(node=>node.inert),true);
+     await page.emulateMedia({reducedMotion:'reduce'});
+     await page.getByRole('button',{name:/湖畔健走/}).click();
+     assert.equal(await page.evaluate(()=>window.testTripMap.isMoving()),false);
+     assert.ok(Math.abs((await center())[0]-113.3917956)<.00005);
+     await page.emulateMedia({reducedMotion:'no-preference'});
+    }
     await page.screenshot({path:`.tmp/${mode}-${route}.png`,fullPage:true});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
    }
@@ -151,8 +187,8 @@ const assert=require('node:assert/strict');
   await page.keyboard.press('Tab');
   assert.equal(await page.locator('#search').evaluate(input=>input===document.activeElement),true);
   await page.locator('#search').fill('Baiyun');
-  assert.equal(await page.locator('.activity-card').count(),1);
-  const placePhoto = page.locator('.activity-photo img');
+  assert.equal(await page.locator('.activity-card').count(),2);
+  const placePhoto = page.locator('.activity-photo img').first();
   assert.equal(await placePhoto.getAttribute('src'),'/media/activity-baiyun.webp');
   await page.waitForFunction(()=>document.querySelector('.activity-photo img')?.naturalWidth>0);
   assert.match(await placePhoto.evaluate(img=>getComputedStyle(img).maskImage),/^linear-gradient/);
@@ -280,6 +316,12 @@ with sqlite3.connect(sys.argv[1]) as db:
   await touch.locator('.topbar-tools .language-toggle').tap();
   await touch.getByRole('heading',{name:'Khan 运动助手'}).waitFor();
   await touch.locator('.topbar').screenshot({path:'.tmp/khan-nav-mobile.png'});
+  await touch.locator('nav [data-page=records]').tap();
+  await touch.locator('.trip-map-viewport.is-visible').waitFor();
+  await touch.getByRole('button',{name:/湖畔健走/}).tap();
+  await touch.locator('.trip-map-caption strong').getByText('广州自行车轮滑极限运动中心',{exact:true}).waitFor();
+  await touch.locator('.trip-overview').screenshot({path:'.tmp/trip-map-mobile.png'});
+  assert.equal(await touch.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   await touch.close();
 
   execFileSync('python',['-c',`

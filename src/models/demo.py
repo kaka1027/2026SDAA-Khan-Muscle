@@ -1,6 +1,38 @@
 """Fictional, opt-in walkthrough records; never overwrite existing business data."""
 from datetime import timedelta
-from models.platform import now, stamp
+from models.platform import BEIJING, now, stamp
+
+
+def seed_trip_map(database):
+    with database.transaction() as db:
+        db.execute('CREATE TABLE IF NOT EXISTS demo_versions(version TEXT PRIMARY KEY)')
+        version = 'muscle-trip-map-v1'
+        if db.execute('SELECT 1 FROM demo_versions WHERE version=?', (version,)).fetchone():
+            return
+        user = db.execute("SELECT id FROM users WHERE account='user@example.test'").fetchone()
+        leader = db.execute("SELECT id FROM users WHERE account='leader@example.test'").fetchone()
+        if not user or not leader:
+            return
+        current = now()
+        outings = [
+            ('白云山 · 山脚热身徒步', '白云山风景区公交站', '白云山风景区公交站 → 南门', 'hiking', 2),
+            ('大学城中心湖 · 湖畔健走', '广州自行车轮滑极限运动中心', '广州自行车轮滑极限运动中心 → 中心湖环湖步道', 'walking', 4),
+            ('火炉山 · 南门森林徒步', '火炉山森林公园南门停车场', '火炉山森林公园南门停车场 → 南坡步道', 'hiking', 6),
+        ]
+        for title, place, route, sport_type, days in outings:
+            start = (current.astimezone(BEIJING) + timedelta(days=days)).replace(hour=9, minute=0, second=0, microsecond=0)
+            end = start + timedelta(hours=2)
+            activity = db.execute(
+                '''INSERT INTO activities
+                   (owner_id,title,description,route,place,start,end,deadline,difficulty,capacity,safety,status,created,first_published,sport_type)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+                (leader['id'], title, '教学演示：用于体验行程地图。', route, place, stamp(start), stamp(end),
+                 stamp(start-timedelta(hours=2)), '入门', 12, '请穿防滑鞋、自备饮水；雨天留意领队通知。',
+                 'published', stamp(current), stamp(current), sport_type),
+            ).lastrowid
+            db.execute('INSERT INTO registrations(user_id,activity_id,status,created) VALUES(?,?,?,?)',
+                       (user['id'], activity, 'registered', stamp(current)))
+        db.execute('INSERT INTO demo_versions VALUES(?)', (version,))
 
 
 def seed_walkthrough(database):
