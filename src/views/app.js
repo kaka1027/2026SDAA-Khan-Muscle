@@ -27,19 +27,23 @@ const button = (action,id,caption,cls='') => `<button class="${cls}" data-action
 const badge = value => `<span class="badge ${['pending','overdue','maintenance'].includes(value)?'warn':''}">${text(label(value))}</span>`;
 const empty = message => `<div class="empty">${message}</div>`;
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const sections = {
+  sessions:'activities', gear:'activities', 'my-registrations':'records', 'my-equipment':'records'
+};
 let transitionVersion = 0;
-async function transitionContent(update, cardsOnly = false) {
+async function transitionContent(update) {
   const version = ++transitionVersion;
-  const current = document.querySelector(cardsOnly ? '#content .grid' : '#content');
-  const direction = cardsOnly ? 1 : (['activities','equipment','coach','records','messages','leader','admin','audit'].indexOf(pendingPage) >= ['activities','equipment','coach','records','messages','leader','admin','audit'].indexOf(page) ? 1 : -1);
+  const current = document.querySelector('#content');
+  const pages = ['activities','equipment','coach','records','messages','leader','admin','audit'];
+  const direction = pages.indexOf(pendingPage) >= pages.indexOf(page) ? 1 : -1;
   if (current && !reducedMotion.matches) {
     await current.animate([{opacity:1,transform:'translateX(0) scale(1)'},{opacity:0,transform:`translateX(${-direction*12}px) scale(.992)`}],
       {duration:140,easing:'cubic-bezier(.4,0,1,1)',fill:'forwards'}).finished.catch(()=>{});
   }
   if (version !== transitionVersion) return;
   update();
-  const next = document.querySelector(cardsOnly ? '#content .grid' : '#content');
-  if (next && !reducedMotion.matches) {
+  const next = document.querySelector('#content');
+  if (next && page !== 'activities' && !reducedMotion.matches) {
     next.animate([{opacity:0,transform:`translateX(${direction*28}px) scale(.995)`},{opacity:1,transform:'translateX(0) scale(1)'}],
       {duration:460,easing:'cubic-bezier(.16,1,.3,1)'});
   }
@@ -54,7 +58,14 @@ async function api(path,data) {
 }
 function toast(message) { const el=document.querySelector('#toast');el.textContent=message;el.classList.add('visible');setTimeout(()=>el.classList.remove('visible'),4500); }
 async function refresh() {
-  try {state=await api('state');render();}
+  const firstRender = !state;
+  try {
+    state=await api('state');
+    const section = location.hash.slice(1);
+    if (firstRender && Object.hasOwn(sections,section)) page = sections[section];
+    render();
+    if (firstRender && Object.hasOwn(sections,section)) revealSection(section,'instant');
+  }
   catch(error) {if(error.status===401){state=null;renderAuth();}else toast(error.message);}
 }
 function field(name,title,type='text',value='',required=true) {return `<label>${title}<input name="${name}" type="${type}" value="${text(value)}" ${required?'required':''}></label>`;}
@@ -95,6 +106,9 @@ document.querySelector('#modal-form').onsubmit=async event=>{
 const command=(action,data)=>api('commands/'+action,data);
 
 function renderAuth() {
+  resetHomeMotion();
+  flowObserver?.disconnect();
+  topbarObserver.disconnect();
   app.innerHTML=`<div class="auth"><section class="auth-story">${brand()}<h1>借到好器材，<br>练出你的<br>下一步。</h1><p>共享健身器材 · 预约运动活动 · 一起变强</p><p class="small">户外健身活动与共享装备协同调度平台</p></section><section class="auth-content"><div class="eyebrow">YOUR NEXT REP STARTS HERE</div><h2>${authMode==='signup'?'加入 K’s Muscle':authMode==='reset'?'找回密码':'欢迎回来'}</h2><p class="muted">${authMode==='reset'?'教学环境支持一次性重置令牌。':'登录后即可报名活动、预约装备，管理你的户外计划。'}</p><div class="auth-tabs"><button data-auth="login">登录</button><button data-auth="signup">注册</button></div><form id="auth-form">${authMode==='signup'?field('name','你的姓名'):''}${field('account','邮箱 / 手机号')}${authMode!=='reset'?field('password','密码（10–128位）','password'):''}<p id="auth-error" class="form-error" role="alert"></p><button class="primary">${authMode==='signup'?'创建账号':authMode==='reset'?'获取教学重置令牌':'登录并探索'}</button></form><button class="subtle" data-auth="reset">忘记密码</button><div class="demo">本机教学账号（须以 --demo 启动）<br>统一密码：TrailDemo2026!<br><button data-demo="user">普通用户</button><button data-demo="leader">活动领队</button><button data-demo="admin">管理员</button></div></section></div>`;
   document.querySelector('#auth-form').onsubmit=async event=>{
     event.preventDefault(); const b=event.target.querySelector('button');b.disabled=true;
@@ -113,11 +127,23 @@ function requireReset(result) {
   dialog('重置密码',`<p class="notice">本机教学验证通道，不代表已发送邮件或短信。</p>${field('password','新密码（10–128位）','password')}`,data=>api('reset',{...data,token:result.reset_token}));
 }
 function render() {
-  const nav=[['activities','⌁','发现活动'],['equipment','♧','健身器材'],['coach','✦','运动助手'],['records','▤','我的行程'],['messages','◇','消息与信用']];
-  if(state.user.active && state.user.role==='leader')nav.push(['leader','⚑','领队工作台']);
-  if(state.user.active && state.user.role==='admin')nav.push(['admin','▦','管理控制台'],['audit','≡','审计与统计']);
+  const nav=[['activities','发现活动','活动'],['equipment','健身器材','器材'],['coach','运动助手','助手'],['records','我的行程','行程'],['messages','消息与信用','消息']];
+  if(state.user.active && state.user.role==='leader')nav.push(['leader','领队工作台','领队']);
+  if(state.user.active && state.user.role==='admin')nav.push(['admin','管理控制台','管理'],['audit','审计与统计','审计']);
   if(!nav.some(item=>item[0]===page))page='activities';
-  app.innerHTML=`<div class="shell ${page==='activities'?'is-home':''}"><aside class="topbar">${brand()}<nav aria-label="主导航">${nav.map(([id,icon,name])=>`<button data-page="${id}" class="${page===id?'active':''}" ${page===id?'aria-current="page"':''}><span class="icon">${icon}</span><span>${name}</span></button>`).join('')}</nav><div class="topbar-tools"><button class="message-shortcut" data-page="messages" aria-label="消息与信用">◇<span class="notification-count">${state.notifications.filter(n=>!n.read).length}</span></button><div class="profile"><span class="avatar">${text(state.user.name[0])}</span><span class="profile-name">${userText(state.user.name)}</span><button data-action="logout" title="退出">↗</button></div></div></aside><main class="main"><header class="workspace-header"><span class="crumb">K's Muscle &nbsp; / &nbsp; ${nav.find(n=>n[0]===page)?.[2]||''}</span><span class="live">今天，也要比昨天更强一点</span></header><div id="content"></div><footer class="footer"><div>${brand()}<p>K's Muscle · 让每一份力量被共享</p></div><div><span>线下交接 · 线上协同</span><small>时间统一显示为北京时间 UTC+8</small></div><button data-scroll="top" aria-label="回到顶部">↑</button></footer></main><button class="coach-orb" data-page="coach" aria-label="运动助手"><span>✦</span><span>运动助手</span></button><div class="scroll-progress" aria-hidden="true"></div></div>`;
+  resetHomeMotion();
+  topbarObserver.disconnect();
+  const navItems = nav.map(([id,name,shortName])=>{
+    const attrs = `data-page="${id}" class="${page===id?'active':''}" aria-label="${name}" ${page===id?'aria-current="page"':''}`;
+    const caption = `<span class="nav-full">${name}</span><span class="nav-short" aria-hidden="true">${shortName}</span>`;
+    return id==='activities'
+      ? `<a ${attrs} href="/#sessions" data-section-link="sessions">${caption}</a>`
+      : `<button ${attrs}>${caption}</button>`;
+  }).join('');
+  app.innerHTML=`<div class="shell ${page==='activities'?'is-home':''}"><a class="skip-link" href="#app-main" data-section-link="app-main">跳到主要内容</a><aside class="topbar"><a class="home-brand" href="/" aria-label="K's Muscle 首页">${brand()}</a><nav aria-label="主导航">${navItems}</nav><div class="topbar-tools"><button class="message-shortcut" data-page="messages" aria-label="消息与信用">◇<span class="notification-count">${state.notifications.filter(n=>!n.read).length}</span></button><div class="profile"><span class="avatar">${text(state.user.name[0])}</span><span class="profile-name">${userText(state.user.name)}</span><button data-action="logout" title="退出" aria-label="退出">↗</button></div></div></aside><main class="main" id="app-main" tabindex="-1"><header class="workspace-header"><span class="crumb">K's Muscle &nbsp; / &nbsp; ${nav.find(n=>n[0]===page)?.[2]||''}</span></header><div id="content"></div><footer class="footer"><div>${brand()}<p>K's Muscle · 让每一份力量被共享</p></div><div><span>线下交接 · 线上协同</span><small>时间统一显示为北京时间 UTC+8</small></div><button data-scroll="top" aria-label="回到顶部">↑</button></footer></main><div class="scroll-progress" aria-hidden="true"></div></div>`;
+  const topbar = app.querySelector('.topbar');
+  setTopbarHeight(topbar);
+  topbarObserver.observe(topbar);
   const renderers={activities:activitiesView,equipment:equipmentView,coach:coachView,records:recordsView,messages:messagesView,leader:leaderView,admin:adminView,audit:auditView};
   document.querySelector('#content').innerHTML=(renderers[page]||activitiesView)();
   for(const [collection,paging] of Object.entries(state.pagination||{})){
@@ -130,13 +156,14 @@ function render() {
         state[collection].push(...result[collection]);state.pagination[collection]=result.pagination[collection];render();
       }catch(error){toast(error.message);more.disabled=false;}
     };
-    document.querySelector('#content').append(more);
+    const host = collection==='activities' && page==='activities' ? '#session-pagination' : '#content';
+    document.querySelector(host).append(more);
   }
   setupFlowMotion();
   setupCoachPickers();
   setupRecordLists(document.querySelector('#content'));
   const searchInput=document.querySelector('#search');
-  if(searchInput)searchInput.oninput=event=>{search=event.target.value;const pos=event.target.selectionStart;render();const input=document.querySelector('#search');input.focus();input.setSelectionRange(pos,pos);};
+  if(searchInput)searchInput.oninput=event=>{search=event.target.value;renderActivityResults();};
 }
 function heading(english,title,subtitle,extra=''){return `<div class="page-title"><div><div class="eyebrow">${english}</div><h1>${title}</h1><p class="muted">${subtitle}</p></div>${extra}</div>`;}
 let coachResult=null;
@@ -150,45 +177,96 @@ function coachView(){
 function coachResultView(result){
   return `<section class="panel"><h2>你的训练安排</h2><p class="muted">${text(result.summary)}</p><p>${text(result.focus)}</p><div class="stats">${Object.entries(result.plan).map(([key,value])=>`<div class="stat"><small>${{warmup:'热身',training:'训练',cooldown:'放松'}[key]}</small><p>${text(value)}</p></div>`).join('')}</div><p class="notice warning">${text(result.safety)}</p></section><section class="panel"><h2>推荐器材与使用指南</h2>${result.equipment.map(e=>`<div class="coach-guide"><div class="panel-head"><h3>${userText(e.name)}</h3>${button('reserve',e.id,'预约器材 →')}</div><p class="meta">${text(e.asset)} · ${text(e.title)}</p><p>${text(e.preparation)}</p><ol>${e.steps.map(step=>`<li>${text(step)}</li>`).join('')}</ol><p class="notice">${text(e.caution)}</p></div>`).join('')||empty('当前没有匹配的在役器材，可先进行轻松步行和徒手热身。')}</section><section class="panel"><h2>可以参加的活动</h2>${result.activities.map(a=>`<div class="row"><div><strong>${userText(a.title)}</strong><span>${text(a.difficulty)}</span> · ${date(a.start)}</div>${button('activity',a.id,'活动详情')}</div>`).join('')||empty('当前没有符合条件的开放活动，请稍后查看。')}</section>`;
 }
-function activityCard(a,index){
-  return `<article class="card" tabindex="0" aria-label="${text(a.title)}"><div class="card-art art${index%3}"><span class="art-caption">EXPLORE THE OUTDOORS / 0${index+1}</span></div><div class="card-body"><div>${badge(a.status)} &nbsp; <span class="small muted"><span>${text(a.difficulty)}</span> · ${userText(a.owner_name)}</span></div><h3>${userText(a.title)}</h3><div class="meta">◷ &nbsp; ${date(a.start)} — ${date(a.end)}<br>⌖ &nbsp; ${userText(a.place)}</div><div class="card-footer"><small>${a.enrolled} / ${a.capacity} 人已报名</small>${button('activity',a.id,'查看活动 →')}</div></div></article>`;
+function activityCard(activity){
+  const status = activity.status==='published' ? '<span class="activity-status">正在招募</span>' : badge(activity.status);
+  return `<article class="card activity-card">
+    <h3>${userText(activity.title)}</h3>
+    <div class="listing-tags"><span>${text(activity.difficulty)}</span> · ${status}</div>
+    <div class="listing-details">
+      <div>${date(activity.start)} — ${date(activity.end)}</div>
+      <div>${userText(activity.place)}</div>
+    </div>
+    <div class="card-footer">
+      <small>${activity.enrolled} / ${activity.capacity} 人已报名</small>
+      ${button('activity',activity.id,'查看活动 →')}
+    </div>
+  </article>`;
+}
+function activityResults(){
+  const query = search.trim().toLocaleLowerCase(I18n.language);
+  const matches = state.activities.filter(activity=>
+    ['published','running','ended'].includes(activity.status) &&
+    (filter==='全部'||activity.difficulty===filter) &&
+    [activity.title,I18n.content(activity.title,'en')].some(title=>title.toLocaleLowerCase(I18n.language).includes(query))
+  );
+  return matches.length
+    ? `<div class="grid activity-grid">${matches.map(activityCard).join('')}</div>`
+    : empty('暂时没有符合条件的活动，换个条件试试。');
+}
+function renderActivityResults(){
+  document.querySelector('#activity-results').innerHTML=activityResults();
+  document.querySelectorAll('[data-filter]').forEach(control=>{
+    const selected = filter===control.dataset.filter;
+    control.classList.toggle('selected',selected);
+    control.setAttribute('aria-pressed',String(selected));
+  });
+}
+function equipmentCard(item,caption){
+  return `<article class="card equipment-card">
+    <div class="equipment-thumb" aria-hidden="true">${gearArt(item.type)}</div>
+    <div class="equipment-card-body">
+      <h3>${userText(item.name)}</h3>
+      <div class="listing-tags">${userText(item.asset)} · <span>${label(item.status)}</span></div>
+      <div class="listing-details">${userText(item.place)}</div>
+      <div class="card-footer">${button('reserve',item.id,caption)}</div>
+    </div>
+  </article>`;
 }
 function activitiesView(){
-  const published=state.activities.filter(a=>a.status==='published');
-  const list=state.activities.filter(a=>['published','running','ended'].includes(a.status)&&(filter==='全部'||a.difficulty===filter)&&a.title.includes(search));
   const gear=state.equipment.filter(e=>e.status==='active');
-  return `<section class="hero flow-hero" id="top"><div class="hero-grid" aria-hidden="true"></div><div class="hero-copy"><div class="eyebrow"><span class="status-dot"></span> BUILT FOR YOUR NEXT MOVE</div><h1>你的力量，从这里开始</h1><h2><span>器材共享。</span><br><span class="accent-text">力量，不设限。</span></h2><p>不必拥有所有器材，也能开始认真训练。按时预约、线下取用，和伙伴一起把热爱练成日常。</p><div class="hero-actions"><button class="primary" data-page="equipment"><span>探索健身器材</span><span aria-hidden="true">↗</span></button><button class="ghost" data-scroll="flow"><span>看看如何开始</span><span aria-hidden="true">↓</span></button></div><div class="hero-footnote"><span>01 — RESERVE</span><span>02 — TRAIN</span><span>03 — REPEAT</span></div></div><div class="hero-scene" aria-hidden="true"><div class="scene-ring ring-one"></div><div class="scene-ring ring-two"></div><span class="scene-coordinate">K/M — TRAINING SYSTEM</span><div class="hero-muscle">${muscleArt}</div><div class="floating-tag tag-one"><span class="status-dot"></span> READY WHEN YOU ARE</div><div class="floating-tag tag-two"><span>↗</span> YOUR NEXT LEVEL</div><span class="scene-word">STRONGER.</span></div><div class="scroll-cue"><span>SCROLL TO MOVE</span><i></i></div></section>
-  <div class="motion-band" aria-hidden="true"><div>${Array.from({length:4},()=>'<span>GEAR UP</span><b>✳</b><span class="outline-word">GET STRONG</span><b>✳</b><span>TOGETHER</span><b>✳</b>').join('')}</div></div>
-  <section class="home-section session-overview" data-reveal><div class="section-heading"><div><div class="eyebrow">YOUR MOMENTUM</div><h2>每一步，都算数。</h2></div><button data-page="records"><span>查看我的行程</span> ↗</button></div><div class="stats momentum-cards">
-  <button class="stat momentum-card momentum-card-activities" data-momentum-route="activities" aria-label="浏览正在招募的活动">
-    <span class="momentum-top"><span class="momentum-icon"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M8 31h8l5-15 8 22 5-13h7" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="37" cy="12" r="4" fill="currentColor"/></svg></span><span class="momentum-index">01 / MOVE</span></span>
-    <span class="momentum-label">正在招募的活动</span><strong class="momentum-value">${state.momentum.open_activities.toString().padStart(2,'0')}</strong><span class="momentum-link">找一场活动 <b>↗</b></span><span class="momentum-orbit"></span>
-  </button>
-  <button class="stat momentum-card momentum-card-gear" data-momentum-route="gear" aria-label="探索在役共享装备">
-    <span class="momentum-top"><span class="momentum-icon"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M12 24h24M9 17v14m6-19v24m24-19v14m-6-19v24" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></span><span class="momentum-index">02 / GEAR</span></span>
-    <span class="momentum-label">在役共享装备</span><strong class="momentum-value">${state.momentum.active_equipment.toString().padStart(2,'0')}</strong><span class="momentum-link">看看有什么 <b>↗</b></span><span class="momentum-orbit"></span>
-  </button>
-  <button class="stat momentum-card momentum-card-plans" data-momentum-route="registrations" aria-label="查看我的有效报名">
-    <span class="momentum-top"><span class="momentum-icon"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="21" cy="17" r="7" stroke="currentColor" stroke-width="3"/><path d="M8 39c1-8 6-12 13-12 4 0 7 1 9 4m0 3 5 5 9-11" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="momentum-index">03 / YOUR PLAN</span></span>
-    <span class="momentum-label">我的有效报名</span><strong class="momentum-value">${state.momentum.active_registrations.toString().padStart(2,'0')}</strong><span class="momentum-link">打开我的行程 <b>↗</b></span><span class="momentum-orbit"></span>
-  </button>
-  <button class="stat momentum-card momentum-card-pickup" data-momentum-route="reservations" aria-label="查看我的待取用装备">
-    <span class="momentum-top"><span class="momentum-icon"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M11 18h26l-2 21H13l-2-21Z" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M18 18v-4a6 6 0 0 1 12 0v4m-6 8v7m-3-4 3 4 3-4" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="momentum-index">04 / PICK UP</span></span>
-    <span class="momentum-label">我的待取用装备</span><strong class="momentum-value">${state.momentum.pickup_reservations.toString().padStart(2,'0')}</strong><span class="momentum-link">查看预约 <b>↗</b></span><span class="momentum-orbit"></span>
-  </button>
-</div></section>
+  const metrics = [
+    ['activities','正在招募的活动','浏览正在招募的活动',state.momentum.open_activities],
+    ['gear','在役共享装备','探索在役共享装备',state.momentum.active_equipment],
+    ['registrations','我的有效报名','查看我的有效报名',state.momentum.active_registrations],
+    ['reservations','我的待取用装备','查看我的待取用装备',state.momentum.pickup_reservations]
+  ];
+  return `<section class="hero flow-hero" id="top">
+    <div class="hero-grid" aria-hidden="true"></div>
+    <div class="hero-copy">
+      <h1><span class="hero-intro">你的力量，从这里开始</span> <span class="hero-title">装备共享。</span> <span class="hero-title accent-text">力量，不设限。</span></h1>
+      <div class="hero-actions"><a class="primary" href="#sessions" data-section-link="sessions"><span>浏览活动</span><span aria-hidden="true">↓</span></a><button class="ghost" data-page="equipment"><span>探索健身器材</span><span aria-hidden="true">↗</span></button></div>
+    </div>
+    <div class="hero-scene" aria-hidden="true"><div class="scene-ring"></div><div class="scene-ring ring-two"></div><div class="hero-muscle">${muscleArt}</div><span class="scene-word">STRONGER.</span></div>
+  </section>
+  <div class="motion-band" aria-hidden="true"><div>${Array.from({length:5},()=>'<span>GEAR UP</span><b>✳</b><span class="outline-word">GET STRONG</span><b>✳</b><span>TOGETHER</span><b>✳</b>').join('')}</div></div>
+  <section class="home-section activity-section" id="sessions" aria-labelledby="sessions-title">
+    <div class="section-heading"><h2 id="sessions-title" tabindex="-1">发现活动</h2></div>
+    <div class="filters">
+      <input type="search" id="search" aria-label="搜索活动" placeholder="搜索活动名称…" value="${text(search)}">
+      <div class="activity-filters" role="group" aria-label="难度">${['全部','入门','轻松','进阶'].map(f=>`<button data-filter="${f}" aria-pressed="${filter===f}" class="${filter===f?'selected':''}">${f}</button>`).join('')}</div>
+    </div>
+    <div id="activity-results" aria-live="polite">${activityResults()}</div>
+    <div id="session-pagination"></div>
+  </section>
+  <section class="home-section session-overview">
+    <div class="section-heading"><h2>活动与预约概览</h2><button data-page="records"><span>查看我的行程</span> ↗</button></div>
+    <div class="momentum-cards">${metrics.map(([route,name,action,value])=>`<button class="momentum-card" data-momentum-route="${route}" aria-label="${action}" aria-describedby="metric-${route}"><span>${name}</span><strong id="metric-${route}">${new Intl.NumberFormat(I18n.language).format(value)}</strong><span aria-hidden="true">↗</span></button>`).join('')}</div>
+  </section>
   <section class="home-section flow-section" id="flow"><div class="flow-intro" data-reveal><div class="eyebrow">A LITTLE GUIDANCE. A LOT OF POTENTIAL.</div><h2><span>从想练，</span><br><span class="accent-text">到开始练。</span></h2><p>让器材、指导和伙伴，一路就位。</p><div class="flow-tabs" role="tablist" aria-label="训练准备步骤">${[['选目标','找到自己的节奏'],['选器材','合适的，才是好的'],['学用法','每一次动作都有底气']].map(([title,subtitle],i)=>`<button class="flow-tab ${i===0?'selected':''}" data-flow-step="${i}" id="flow-tab-${i}" role="tab" aria-selected="${i===0}" aria-controls="flow-stage-${i}" tabindex="${i===0?0:-1}"><span class="step-number">0${i+1}</span><span><strong>${title}</strong><small>${subtitle}</small></span><span class="step-arrow">↗</span></button>`).join('')}</div></div><div class="flow-stage-wrap" data-reveal>
   <section class="flow-stage" id="flow-stage-0" role="tabpanel" aria-labelledby="flow-tab-0"><div class="stage-meta"><span>01 / FIND YOUR FOCUS</span><span class="status-dot"></span></div><h3>今天，想怎样变强？</h3><p>从力量、户外有氧到灵活与核心，为自己的状态选一个起点。</p><div class="focus-visual"><span>STRENGTH</span><div>${muscleArt}</div><span>MOBILITY & CORE</span></div><button class="primary" data-page="coach"><span>和运动助手一起规划</span> ↗</button></section>
   <section class="flow-stage" id="flow-stage-1" role="tabpanel" aria-labelledby="flow-tab-1" hidden><div class="stage-meta"><span>02 / FIND YOUR GEAR</span><span class="status-dot"></span></div><h3>好器材，不必独自拥有。</h3><p>查看实际在役器材，选择借用时段；预约成功后，线下核验取用。</p><div class="stage-gear">${dumbbellArt}<span>SHARE THE GEAR.<br>OWN THE EFFORT.</span></div><button class="primary" data-page="equipment"><span>去选择器材</span> ↗</button></section>
   <section class="flow-stage" id="flow-stage-2" role="tabpanel" aria-labelledby="flow-tab-2" hidden><div class="stage-meta"><span>03 / MOVE WITH CONFIDENCE</span><span class="status-dot"></span></div><h3>先学会，再练好。</h3><p>了解使用前检查、动作步骤与注意事项；取用时请领队现场示范。</p><ol class="guide-preview"><li><b>01</b><span>使用前，检查器材状态</span></li><li><b>02</b><span>从可控的轻强度开始</span></li><li><b>03</b><span>使用后，清洁并验收归还</span></li></ol><button class="primary" data-page="coach"><span>查看使用指南</span> ↗</button></section></div></section>
-  <section class="home-section gear-preview" id="gear" data-reveal><div class="section-heading"><div><div class="eyebrow">THE SHARED LOCKER / 01</div><h2>器材就位，你来开练</h2></div><button data-page="equipment"><span>查看全部器材</span> ↗</button></div><div class="grid">${gear.slice(0,3).map((e,i)=>`<article class="card gear-card" data-reveal><div class="equipment-symbol">${gearArt(e.type)}<span class="asset-tag">${text(e.asset)}</span><span class="gear-number">0${i+1}</span></div><div class="card-body">${badge(e.status)}<h3>${userText(e.name)}</h3><p class="meta">${userText(e.place)}</p><div class="card-footer"><small>按件预约 · 线下交接</small>${button('reserve',e.id,'预约器材 →')}</div></div></article>`).join('')||empty('暂时没有在役装备')}</div></section>
-  <section class="home-section activity-section" id="sessions" data-reveal><div class="section-heading"><div><div class="eyebrow">FIND YOUR PEOPLE / 02</div><h2>一起动起来</h2></div><span class="muted small">找到你的节奏，也找到你的伙伴</span></div><div class="filters">${['全部','入门','轻松','进阶'].map(f=>`<button data-filter="${f}" class="${filter===f?'selected':''}">${f}</button>`).join('')}<input id="search" aria-label="搜索活动" placeholder="搜索感兴趣的活动…" value="${text(search)}"></div><div class="grid">${list.map(activityCard).join('')}</div>${!list.length?empty('暂时没有符合条件的活动，换个条件试试。'):''}</section>
+  <section class="home-section gear-preview" id="gear" aria-labelledby="gear-title"><div class="section-heading"><h2 id="gear-title" tabindex="-1">共享器材</h2><button data-page="equipment"><span>查看全部器材</span> ↗</button></div>${gear.length?`<div class="grid equipment-grid">${gear.slice(0,3).map(e=>equipmentCard(e,'预约器材 →')).join('')}</div>`:empty('暂时没有在役装备')}</section>
   <section class="closing-section" data-reveal><div class="eyebrow">NO PERFECT START. JUST YOUR NEXT MOVE.</div><h2><span>下一步，</span><span class="accent-text">现在开始。</span></h2><p>选一件器材，加入一次活动，把想法变成行动。</p><div class="hero-actions"><button class="primary" data-page="equipment"><span>探索健身器材</span> ↗</button><button class="ghost" data-page="coach"><span>先问问运动助手</span> ✦</button></div></section>`;
 }
 let gearType='';
 function equipmentView(){
   const list=state.equipment.filter(e=>e.status==='active' && (!gearType || e.type===gearType));
-  return heading('THE EQUIPMENT LOCKER','选好器材，开始你的训练','按实物资产预约；以提交时的时段校验结果为准。',button('reserve','','预约装备','primary'))+`${select('catalog_type','装备类型',[['','全部'],...Array.from(new Set(state.equipment.map(e=>e.type))).map(t=>[t,t])],gearType)}<div class="notice">装备采用线下交接，无支付和押金。不同预约可首尾衔接；逾期未还的装备暂停新增预约。</div><div class="grid">${list.map(e=>`<article class="card"><div class="equipment-symbol">${gearArt(e.type)}</div><div class="card-body">${badge(e.status)}<h3>${userText(e.name)}</h3><div class="meta">${userText(e.type)} · ${userText(e.asset)}<br>⌖ ${userText(e.place)}<br>负责人：${userText(e.owner_name)}</div><p class="small muted">${userText(e.description)}</p><div class="card-footer"><small>按实例 · 按时段预约</small>${button('reserve',e.id,'选择时段 →')}</div></div></article>`).join('')}</div>${!list.length?empty('暂时没有在役装备'):''}`;
+  return `<section class="equipment-catalog" aria-labelledby="equipment-title">
+    <div class="page-title"><h1 id="equipment-title">健身器材</h1>${button('reserve','','预约装备','primary')}</div>
+    <div class="catalog-filter">${select('catalog_type','装备类型',[['','全部'],...Array.from(new Set(state.equipment.map(e=>e.type))).map(t=>[t,t])],gearType)}</div>
+    ${list.length?`<div class="grid equipment-grid">${list.map(e=>equipmentCard(e,'选择时段 →')).join('')}</div>`:empty('暂时没有在役装备')}
+  </section>`;
 }
 function reservationRow(r,leader=false){
   return `<div class="row"><div><strong>${userText(r.equipment_name)} ${badge(r.status)}</strong><div class="meta">${leader?userText(r.user_name)+' · ':''}预约 #${r.id} · ${r.registration_id?'关联报名 #'+r.registration_id:'独立预约'}<br>${date(r.start)} → ${date(r.end)}${r.risk?'<br><span class="danger">'+text(r.risk)+'</span>':''}${r.note?'<br>'+userText(r.note):''}</div></div><div class="actions">${!leader&&r.status==='reserved'?button('cancel_reservation',r.id,'取消预约'):''}${leader&&['reserved','borrowed','overdue'].includes(r.status)?button('reservation_contact',r.id,'业务联系'):''}${leader&&r.status==='reserved'?button('borrow',r.id,'确认借出','primary'):''}${leader&&['borrowed','overdue'].includes(r.status)?button('return',r.id,'归还验收','primary'):''}</div></div>`;
@@ -239,7 +317,14 @@ function reserve(equipmentId,registrationId){
   const equipment=state.equipment.filter(e=>e.status==='active');
   function chooseTime(ids){
     const start=a?.start||new Date(Date.now()+3600000).toISOString(),end=a?new Date(Math.ceil(new Date(a.end).getTime()/60000)*60000).toISOString():new Date(Date.now()+5*3600000).toISOString();
-    dialog(a?'为活动预约装备':'预约共享装备',`<p class="notice">${ids.map(id=>userText(equipment.find(e=>e.id===id).name)).join(' · ')}</p>${a?'<p>关联活动：'+userText(a.title)+'</p>':''}${field('start','取用时间 · 北京时间','datetime-local',local(start))}${field('end','应还时间 · 北京时间','datetime-local',local(end))}<p class="small muted">可多选；任一装备冲突时全部失败，不产生部分占用。</p>`,data=>command('reserve',{operation_id:operationId,start:zoned(data.start),end:zoned(data.end),registration_id:registrationId,equipment_ids:ids}));
+    const selected = ids.map(id=>equipment.find(item=>item.id===id));
+    const details = selected.map(item=>`<div class="booking-item">
+      <strong>${userText(item.name)}</strong>
+      <div>${userText(item.place)}</div>
+      <div><span>负责人：</span> ${userText(item.owner_name)}</div>
+      ${item.description?`<div>${userText(item.description)}</div>`:''}
+    </div>`).join('');
+    dialog(a?'为活动预约装备':'预约共享装备',`${details}${a?'<p>关联活动：'+userText(a.title)+'</p>':''}${field('start','取用时间 · 北京时间','datetime-local',local(start))}${field('end','应还时间 · 北京时间','datetime-local',local(end))}<p class="notice">装备采用线下交接，无支付和押金。不同预约可首尾衔接；逾期未还的装备暂停新增预约。</p><p class="small muted">可多选；任一装备冲突时全部失败，不产生部分占用。</p>`,data=>command('reserve',{operation_id:operationId,start:zoned(data.start),end:zoned(data.end),registration_id:registrationId,equipment_ids:ids}));
     const notice=document.createElement('p');notice.className='notice';notice.setAttribute('aria-live','polite');
     const check=document.createElement('button');check.type='button';check.textContent=I18n.t('检查所选器械可用性');
     check.onclick=async()=>{
@@ -321,24 +406,50 @@ async function handle(action,id){
   });
   await command(action,{id});await refresh();toast('操作成功');
 }
+function revealSection(id, behavior){
+  const section = document.getElementById(id);
+  if (!section) return;
+  if (id !== 'app-main') history.replaceState(null,'','#'+id);
+  (section.querySelector('h2[tabindex]') || section).focus({preventScroll:true});
+  section.scrollIntoView({behavior,block:'start'});
+}
+
 document.addEventListener('click',async event=>{
+  const sectionLink = event.target.closest('a[data-section-link]');
+  if (sectionLink && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+    event.preventDefault();
+    const section = sectionLink.dataset.sectionLink;
+    if (section === 'sessions' && page !== 'activities') {
+      pendingPage = 'activities';
+      await transitionContent(()=>{
+        page = 'activities';
+        filter = '全部';
+        search = '';
+        render();
+        revealSection(section,'instant');
+      });
+    } else {
+      revealSection(section,reducedMotion.matches?'instant':'smooth');
+    }
+    return;
+  }
   const target=event.target.closest('button') || event.target.closest('.card')?.querySelector('[data-action]');if(!target || target.disabled)return;
   if(target.hasAttribute('data-language') && page==='coach' && coachResult){await handle('coach_recommend');return;}
   if(target.dataset.scroll){const behavior=reducedMotion.matches?'instant':'smooth';if(target.dataset.scroll==='top')window.scrollTo({top:0,behavior});else document.getElementById(target.dataset.scroll)?.scrollIntoView({behavior,block:'start'});return;}
   if(target.dataset.momentumRoute){
     const routes={activities:['activities','sessions'],gear:['activities','gear'],registrations:['records','my-registrations'],reservations:['records','my-equipment']};
     const [next,targetId]=routes[target.dataset.momentumRoute];
-    const move=()=>{const destination=document.getElementById(targetId);if(!destination)return;history.replaceState(null,'','#'+targetId);destination.scrollIntoView({behavior:reducedMotion.matches?'instant':'smooth',block:'start'});};
+    const move=()=>revealSection(targetId,reducedMotion.matches?'instant':'smooth');
     if(page===next){move();return;}
     pendingPage=next;
-    await transitionContent(()=>{page=next;filter='全部';search='';render();window.scrollTo({top:0,behavior:'instant'});});
-    requestAnimationFrame(()=>requestAnimationFrame(move));return;
+    await transitionContent(()=>{page=next;filter='全部';search='';render();revealSection(targetId,'instant');});
+    return;
   }
   if(target.dataset.flowStep!==undefined){selectFlowStep(Number(target.dataset.flowStep));return;}
   if(target.dataset.auth){authMode=target.dataset.auth;renderAuth();return;}
   if(target.dataset.demo){document.querySelector('[name=account]').value=target.dataset.demo+'@example.test';const password=document.querySelector('[name=password]');if(password)password.value='TrailDemo2026!';return;}
-  if(target.dataset.page){if(page===target.dataset.page)return;pendingPage=target.dataset.page;await transitionContent(()=>{page=target.dataset.page;filter='全部';search='';render();window.scrollTo({top:0,behavior:'instant'});});return;}
-  if(target.dataset.filter){if(filter===target.dataset.filter)return;await transitionContent(()=>{filter=target.dataset.filter;render();},true);return;}
+  if(target.dataset.page){if(page===target.dataset.page)return;pendingPage=target.dataset.page;await transitionContent(()=>{page=target.dataset.page;filter='全部';search='';history.replaceState(null,'','/');render();window.scrollTo({top:0,behavior:'instant'});});return;}
+  if(target.dataset.filter){if(filter===target.dataset.filter)return;filter=target.dataset.filter;renderActivityResults();return;}
   if(target.dataset.action){target.disabled=true;try{await handle(target.dataset.action,Number(target.dataset.id)||undefined);}catch(error){toast(error.message);}finally{target.disabled=false;}}
 });
 
@@ -411,8 +522,77 @@ document.addEventListener('pointerdown',event=>{
   document.querySelectorAll('.coach-picker').forEach(wrapper=>{if(!wrapper.contains(event.target)){wrapper.querySelector('.picker-menu').hidden=true;wrapper.querySelector('.picker-trigger').setAttribute('aria-expanded','false');}});
 });
 let progressFrame=0;
+let homeMotion;
+let activityEntrance;
+let heroPlayed = false;
+let activityCardsPlayed = false;
+let topbarHeight = 0;
+
+function setTopbarHeight(topbar){
+  const height = Math.ceil(topbar.getBoundingClientRect().height);
+  if (height === topbarHeight) return;
+  topbarHeight = height;
+  document.documentElement.style.setProperty('--topbar-height',`${height}px`);
+  if (homeMotion) window.ScrollTrigger?.refresh();
+}
+const topbarObserver = new ResizeObserver(([entry])=>setTopbarHeight(entry.target));
+
+function resetHomeMotion(){
+  activityEntrance?.revert();
+  activityEntrance = undefined;
+  homeMotion?.revert();
+  homeMotion = undefined;
+}
+
+function setupHomeMotion(){
+  const hero = document.querySelector('.flow-hero');
+  const {gsap,ScrollTrigger} = window;
+  if (!hero || reducedMotion.matches || !gsap || !ScrollTrigger) return;
+
+  gsap.registerPlugin(ScrollTrigger);
+  const scene = hero.querySelector('.hero-scene');
+  const muscle = hero.querySelector('.hero-muscle');
+  const band = document.querySelector('.motion-band > div');
+  const results = document.querySelector('#activity-results');
+  homeMotion = gsap.context(()=>{
+    if (!heroPlayed && !location.hash && window.scrollY < topbarHeight) {
+      gsap.from(muscle,{xPercent:12,y:18,opacity:0,rotate:-23,duration:.85,ease:'power3.out',clearProps:'transform,opacity'});
+    }
+    heroPlayed = true;
+
+    gsap.timeline({
+      defaults:{ease:'none'},
+      scrollTrigger:{
+        trigger:hero,
+        start:()=>`top ${topbarHeight}px`,
+        end:()=>`bottom ${topbarHeight}px`,
+        scrub:true,
+        invalidateOnRefresh:true
+      }
+    })
+      .to(scene,{xPercent:20,yPercent:-18,scale:.78,opacity:.58},0)
+      .to(band,{xPercent:-22},0);
+
+    if (!activityCardsPlayed) {
+      ScrollTrigger.create({
+        trigger:results,
+        start:'top 94%',
+        once:true,
+        onEnter:()=>{
+          const cards = results.querySelectorAll('.activity-card');
+          if (!cards.length) return;
+          activityCardsPlayed = true;
+          activityEntrance = gsap.from(cards,{y:14,duration:.48,stagger:{amount:.14},ease:'power3.out',clearProps:'transform'});
+        }
+      });
+    }
+  });
+}
+
 function setupFlowMotion(){
   flowObserver?.disconnect();
+  setupHomeMotion();
+  updateScrollProgress();
   const nodes=document.querySelectorAll('[data-reveal]');
   if(reducedMotion.matches || !('IntersectionObserver' in window)) return;
   flowObserver=new IntersectionObserver(entries=>{
@@ -421,7 +601,6 @@ function setupFlowMotion(){
   for(const node of nodes){
     if(node.getBoundingClientRect().top>innerHeight){node.classList.add('will-reveal');flowObserver.observe(node);}
   }
-  updateScrollProgress();
 }
 function updateScrollProgress(){
   const bar=document.querySelector('.scroll-progress');
@@ -430,8 +609,13 @@ function updateScrollProgress(){
 }
 window.addEventListener('scroll',()=>{if(!progressFrame)progressFrame=requestAnimationFrame(updateScrollProgress);},{passive:true});
 reducedMotion.addEventListener('change',()=>{
-  flowObserver?.disconnect();
-  document.querySelectorAll('.will-reveal').forEach(node=>node.classList.add('is-visible'));
+  resetHomeMotion();
+  if (reducedMotion.matches) {
+    flowObserver?.disconnect();
+    document.querySelectorAll('.will-reveal').forEach(node=>node.classList.add('is-visible'));
+  } else {
+    setupHomeMotion();
+  }
 });
 function selectFlowStep(index,focus=false){
   document.querySelectorAll('[data-flow-step]').forEach((tab,i)=>{
@@ -447,7 +631,6 @@ function selectFlowStep(index,focus=false){
   });
 }
 document.addEventListener('keydown',event=>{
-  if(event.target.matches('.card[tabindex]') && ['Enter',' '].includes(event.key)){event.preventDefault();event.target.querySelector('[data-action]')?.click();return;}
   const tab=event.target.closest('[data-flow-step]');if(!tab)return;
   let index=Number(tab.dataset.flowStep);
   if(['ArrowRight','ArrowDown'].includes(event.key))index=(index+1)%3;

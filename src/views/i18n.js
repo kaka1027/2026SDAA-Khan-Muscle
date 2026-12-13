@@ -159,6 +159,16 @@ K's Muscle · 让每一份力量被共享|K's Muscle · Strength is better share
 下一步。|next chapter.
 共享健身器材 · 预约运动活动 · 一起变强|Share equipment · Join activities · Get stronger together
 你的力量，从这里开始|Your strength starts here
+浏览活动|Browse activities
+跳到主要内容|Skip to main content
+K's Muscle 首页|K's Muscle home
+器材|Gear
+助手|Coach
+行程|Plans
+消息|Inbox
+领队|Leader
+管理|Admin
+审计|Audit
 借用合适的器材，加入运动计划，让每一次训练更有动力。|Find your gear, join an activity and bring fresh energy to every session.
 器材共享。|Share the gear.
 力量，不设限。|Own your strength.
@@ -169,6 +179,9 @@ K's Muscle · 让每一份力量被共享|K's Muscle · Strength is better share
 找到你的节奏，也找到你的伙伴|Find your rhythm. Find your people.
 今天，也要比昨天更强一点|A little stronger, every day
 健身器材|Fitness equipment
+共享器材|Shared equipment
+活动与预约概览|Activities & bookings
+正在招募|Open for registration
 好器材，值得一起用。|Good gear is meant to be shared.
 每一份努力，都在积累力量。|Every effort builds strength.
 器材就位，你来开练|The gear is ready. Are you?
@@ -240,6 +253,7 @@ TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature 
 轻松|Easy
 进阶|Intermediate
 搜索活动|Search activities
+搜索活动名称…|Search by activity name…
 搜索感兴趣的活动…|Search for an activity…
 人已报名|registered
 查看活动 →|View activity →
@@ -666,12 +680,15 @@ TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature 
     };
     return templates[key]?templates[key]():t(fallback);
   }
+  function content(value, locale=language) {
+    return locale==='en' ? contentCatalog.get(value) || value : value;
+  }
   function translateNode(node) {
     if (!originals.has(node)) originals.set(node, node.nodeValue);
     const original = originals.get(node);
     const trimmed = original.trim();
     const translated = node.parentElement?.closest('[data-user-content]')
-      ? (language === 'en' ? contentCatalog.get(trimmed) || trimmed : trimmed)
+      ? content(trimmed)
       : t(trimmed);
     if (node.nodeValue !== original.replace(trimmed, translated)) node.nodeValue = original.replace(trimmed, translated);
   }
@@ -721,5 +738,5 @@ TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature 
     apply();
   });
   apply();
-  return {t, notification, get language(){return language;}};
+  return {t, content, notification, get language(){return language;}};
 })();
