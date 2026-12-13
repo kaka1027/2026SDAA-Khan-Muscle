@@ -6,6 +6,11 @@ window.TripMap = (() => {
     ['广州自行车轮滑极限运动中心', [113.3917956, 23.0534493]],
     ['火炉山森林公园南门停车场', [113.3776017, 23.1784195]]
   ]);
+  const areaReferences = new Map([
+    ['白云山南门游客中心', {point:venues.get('白云山风景区公交站'), name:'白云山南门周边'}],
+    ['中心湖地铁站 B 出口', {point:[113.3887079,23.0538221], name:'大学城中心湖'}],
+    ['火炉山森林公园南门', {point:venues.get('火炉山森林公园南门停车场'), name:'火炉山南门周边'}]
+  ]);
   const colors = {
     dark: ['#19251d', '#284331', '#273e42', '#37545a', '#354338', '#696e53'],
     light: ['#e8ecdf', '#c4d8b7', '#b4d0d4', '#9bbdc1', '#d0d5c7', '#fffdf2']
@@ -58,11 +63,12 @@ window.TripMap = (() => {
     const viewport = panel.querySelector('.trip-map-viewport');
     const controls = panel.querySelector('.trip-map-controls');
     const caption = panel.querySelector('.trip-map-caption');
+    const captionLabel = caption.querySelector('span');
     const captionPlace = caption.querySelector('strong');
     const attribution = panel.querySelector('.trip-map-attribution');
     const status = panel.querySelector('.trip-map-status');
     viewport.inert = true;
-    let map, marker, current, destination;
+    let map, marker, destination, reference;
     let loading, failed, disposed, ready;
     const themeObserver = new MutationObserver(()=>{
       if (!ready) return;
@@ -82,7 +88,7 @@ window.TripMap = (() => {
     reducedMotion.addEventListener('change',stopMotion);
 
     function destinationCamera() {
-      return {center:destination,zoom:14.45,pitch:0,bearing:0};
+      return {center:destination,zoom:reference?13.9:14.45,pitch:0,bearing:0};
     }
 
     function updateStatus() {
@@ -93,23 +99,29 @@ window.TripMap = (() => {
       status.textContent = !destination ? '地图位置待确认' : failed ? '地图暂不可用，请按文字地址集合。' : '正在加载集合点地图…';
     }
 
+    function updateMarker() {
+      const pin = marker.getElement();
+      pin.classList.toggle('is-reference', Boolean(reference));
+      marker.setLngLat(destination);
+    }
+
     async function show(place) {
-      destination = venues.get(place?.trim());
-      captionPlace.textContent = place || '';
+      const address = place?.trim();
+      reference = areaReferences.get(address);
+      destination = venues.get(address) || reference?.point;
+      captionLabel.textContent = reference ? '区域参考 · 集合点待确认' : '广州';
+      captionPlace.textContent = reference?.name || place || '';
       updateStatus();
       if (!destination) {
         map?.stop();
         return;
       }
       if (ready) {
-        marker.setLngLat(destination);
-        if (current!==destination) {
-          map.stop();
-          map.resize();
-          if (reducedMotion.matches) map.jumpTo(destinationCamera());
-          else map.flyTo({...destinationCamera(),duration:1250,curve:1.25});
-          current = destination;
-        }
+        updateMarker();
+        map.stop();
+        map.resize();
+        if (reducedMotion.matches) map.jumpTo(destinationCamera());
+        else map.flyTo({...destinationCamera(),duration:1250,curve:1.25});
         return;
       }
       if (loading || failed) return;
@@ -141,8 +153,10 @@ window.TripMap = (() => {
           pin.className = 'trip-map-pin';
           pin.setAttribute('aria-hidden','true');
           marker = new maplibre.Marker({element:pin}).setLngLat(destination || start).addTo(map);
-          current = destination;
-          if (destination) map.jumpTo(destinationCamera());
+          if (destination) {
+            updateMarker();
+            map.jumpTo(destinationCamera());
+          }
           updateStatus();
         });
       } catch {

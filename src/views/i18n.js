@@ -148,6 +148,7 @@ Khan 运动助手|Khan Sports Guide
 放大地图|Zoom in
 缩小地图|Zoom out
 地图位置待确认|Map location to be confirmed
+区域参考 · 集合点待确认|Area reference · exact meeting point unverified
 广州|Guangzhou
 正在加载集合点地图…|Loading the meeting point map…
 地图暂不可用，请按文字地址集合。|Map unavailable. Use the meeting address shown.
@@ -722,6 +723,9 @@ TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature 
     ['大学城中心湖 · 湖畔健走','University Town Central Lake · Lakeside walk'],
     ['火炉山 · 南门森林徒步','Huolu Mountain · South Gate forest hike'],
     ['白云山风景区公交站','Baiyun Mountain Scenic Area bus stop'],
+    ['白云山南门周边','Baiyun Mountain South Gate area'],
+    ['大学城中心湖','University Town Central Lake'],
+    ['火炉山南门周边','Huolu Mountain South Gate area'],
     ['广州自行车轮滑极限运动中心','Guangzhou Cycling and Roller Sports Centre'],
     ['火炉山森林公园南门停车场','Huolu Mountain Forest Park South Gate car park'],
     ['白云山风景区公交站 → 南门','Baiyun Mountain Scenic Area bus stop → South Gate'],

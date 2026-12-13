@@ -85,7 +85,7 @@ docs/
 
 - **柔和交互**：按钮按压回弹、运动助手圆角浮层选择、页面定向轻滑与淡入；支持键盘操作和减少动态效果。
 
-- **我的行程地图**：教学模式预填白云山、大学城中心湖和火炉山三项报名。切换活动时，MapLibre GL JS 将视角移到对应集合点。地图只给经过核对的地址落点。
+- **我的行程地图**：教学模式预填白云山、大学城中心湖和火炉山三项报名。切换活动时，MapLibre GL JS 将视角移到对应位置。已核对的集合点用实心标记，景区周边参考位置用空心标记，集合地址以活动文字为准。
 - 广州底图取自 OpenFreeMap 的 OpenMapTiles 矢量数据，裁切、简化并转换为同源 GeoJSON。数据来自 OpenStreetMap 贡献者，沿用 ODbL 1.0。 [底图数据](src/views/media/guangzhou-map.geojson) · [OpenFreeMap](https://openfreemap.org/) · [OpenStreetMap 许可](https://www.openstreetmap.org/copyright) · [MapLibre GL JS 许可](src/views/vendor/maplibre-gl.LICENSE.txt)
 - 教学集合点。 [白云山风景区公交站](https://www.openstreetmap.org/node/8576765161) · [大学城中心湖](https://www.openstreetmap.org/relation/19254791) · [湖边的广州自行车轮滑极限运动中心](https://www.openstreetmap.org/way/240895592) · [火炉山森林公园南门停车场](https://www.openstreetmap.org/way/520072476)
 

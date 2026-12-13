@@ -133,6 +133,7 @@ const assert=require('node:assert/strict');
       },expected);
      };
      await moveMap('湖畔健走',[113.3917956,23.0534493]);
+     await map.locator('.trip-map-pin:not(.is-reference)').waitFor();
      await moveMap('南门森林徒步',[113.3776017,23.1784195]);
      await moveMap('山脚热身徒步',[113.2901258,23.1587116]);
      await page.locator('.trip-overview').screenshot({path:'.tmp/trip-map-desktop.png'});

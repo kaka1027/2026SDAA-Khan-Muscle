@@ -915,15 +915,15 @@ function disclosure(id, body, open=false){
   return `<div class="disclosure" id="${id}" ${open?'':'inert'}><div>${body}</div></div>`;
 }
 
-function recordRow({id, title, status, time, deadline, primary, details}){
+function recordRow({id, title, status, time, deadline, primary, details, alwaysExpanded=false}){
   return `<li class="timeline-row">
     <div class="timeline-main">
       <div class="timeline-text"><h3>${userText(title)}</h3><p>${time} ${badge(status)}</p>${deadline?`<p class="timeline-deadline">${deadline}</p>`:''}</div>
-      <div class="timeline-controls">${primary}<button type="button" data-record-expand="${id}" aria-controls="${id}" aria-expanded="${expandedRecords.has(id)}">
+      <div class="timeline-controls">${primary}${alwaysExpanded?'':`<button type="button" data-record-expand="${id}" aria-controls="${id}" aria-expanded="${expandedRecords.has(id)}">
         <span class="show-more">展开</span><span class="show-less">收起</span>
-      </button></div>
+      </button>`}</div>
     </div>
-    ${disclosure(id,details,expandedRecords.has(id))}
+    ${alwaysExpanded?`<div class="timeline-details">${details}</div>`:disclosure(id,details,expandedRecords.has(id))}
   </li>`;
 }
 
@@ -943,11 +943,11 @@ function recordsView(){
   const underway = byUser.filter(item=>!isPending(item)&&!isHistory(item)).sort((a,b)=>timeOf(a)-timeOf(b));
   const history = byUser.filter(item=>!isPending(item)&&isHistory(item)).sort((a,b)=>timeOf(b)-timeOf(a));
   const groups = [['待处理',isEquipment?pending:[]],['进行中',underway],['历史记录',isEquipment?history:[]]];
-  const renderRow = item=>{
+  const renderRow = (item, alwaysExpanded = false)=>{
     if (isEquipment) return reservationRow(item,false,true);
     const canReserve = state.user.active && ['registered','checked_in'].includes(item.status);
     return recordRow({
-      id:'registration-'+item.id, title:item.title, status:item.status,
+      id:'registration-'+item.id, title:item.title, status:item.status, alwaysExpanded,
       time:date(item.activity_start||item.created),
       primary:button('activity',item.activity_id,'活动详情'),
       details:`<p class="muted"><span>报名时间</span> ${date(item.created)} ${item.activity_end?`· <span>活动结束</span> ${date(item.activity_end)}`:''}</p>
@@ -962,8 +962,8 @@ function recordsView(){
     </nav>
     <div id="${recordsSection}" class="records-timeline" tabindex="-1">
       ${isEquipment?'':tripOverview(pending)}
-      ${groups.filter(([,items])=>items.length).map(([name,items])=>`<section><h2>${name}</h2><ol>${items.map(renderRow).join('')}</ol></section>`).join('')}
-      ${!isEquipment && history.length?`<details class="trip-history"><summary><span>历史记录</span> <span class="muted">${history.length}</span></summary><ol>${history.map(renderRow).join('')}</ol></details>`:''}
+      ${groups.filter(([,items])=>items.length).map(([name,items])=>`<section><h2>${name}</h2><ol>${items.map(item=>renderRow(item)).join('')}</ol></section>`).join('')}
+      ${!isEquipment && history.length?`<details class="trip-history"><summary><span>历史记录</span> <span class="muted">${history.length}</span></summary><ol>${history.map(item=>renderRow(item,true)).join('')}</ol></details>`:''}
       ${byUser.length?'':`<p class="muted">${isEquipment?'还没有装备预约':'还没有报名记录，去发现一场活动吧。'}</p>`}
       <div id="records-pagination"></div>
     </div>

@@ -1155,6 +1155,17 @@ html[data-theme=light] .trip-overview { --trip-surface: #f9fbf3; }
   background: #d9fa55;
   box-shadow: 0 0 0 6px #d9fa5545, 0 1px 10px #141a12;
 }
+.trip-map-pin.is-reference {
+  width: 23px;
+  height: 23px;
+  border: 3px solid #d9fa55;
+  background: transparent;
+  box-shadow: 0 0 0 2px #17231c, 0 0 0 7px #d9fa5538;
+}
+html[data-theme=light] .trip-map-pin.is-reference {
+  border-color: #426221;
+  box-shadow: 0 0 0 2px #f7faed, 0 0 0 7px #71984045;
+}
 .trip-map-controls { position: absolute; z-index: 1; top: 12px; inset-inline-end: 12px; }
 .trip-map-controls:not([hidden]) { display: grid; gap: 5px; }
 .trip-map-controls button { width: 44px; height: 44px; padding: 0; font-size: 20px; }
@@ -1241,6 +1252,8 @@ html[data-theme=light] .trip-overview { --trip-surface: #f9fbf3; }
 .timeline-controls { display: flex; flex-wrap: wrap; gap: 6px; }
 .timeline-controls button, .timeline-row .actions button { min-height: 44px; }
 .timeline-row .disclosure > div > :last-child { margin-bottom: 12px; }
+.timeline-details { padding-bottom: 12px; }
+.timeline-details .actions:empty { display: none; }
 .timeline-row .actions { margin-top: 6px; }
 .timeline-row .show-less, .timeline-row [aria-expanded=true] .show-more { display: none; }
 .timeline-row [aria-expanded=true] .show-less { display: inline; }
