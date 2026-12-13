@@ -752,8 +752,10 @@ class Platform:
             result['batches'] = self.batch_summaries(db,uid)
             result['reminder_preference'] = db.execute("SELECT 1 FROM settings WHERE key=?",(f'mute_reminders:{uid}',)).fetchone() is None
             important_keys = ','.join('?' for _ in IMPORTANT_NOTIFICATIONS)
-            result['important_unread'] = db.execute(f'SELECT COUNT(*) FROM notifications WHERE user_id=? AND read=0 AND message_key IN ({important_keys})',
-                                                    (uid,*IMPORTANT_NOTIFICATIONS)).fetchone()[0]
+            unread = db.execute(f'SELECT COUNT(*) AS total, COUNT(CASE WHEN message_key IN ({important_keys}) THEN 1 END) AS important '
+                                'FROM notifications WHERE user_id=? AND read=0',(*IMPORTANT_NOTIFICATIONS,uid)).fetchone()
+            result['important_unread'] = unread['important']
+            result['other_unread'] = unread['total'] - unread['important']
             if admin or manager!=-1:
                 clause = '1' if admin else 'e.owner_id=?'
                 params = () if admin else (manager,)
@@ -1215,7 +1217,7 @@ class Platform:
                 if 'error' in result:
                     raise DomainError(*result['error'])
                 return result
-            require(user['active'] or action in ('cancel_registration','request_cancellation','cancel_reservation','appeal','violation_detail','add_evidence','read_notification'), '账号已停用', 'FORBIDDEN', 403)
+            require(user['active'] or action in ('cancel_registration','request_cancellation','cancel_reservation','appeal','violation_detail','add_evidence','read_notification','read_other_notifications'), '账号已停用', 'FORBIDDEN', 403)
             if action=='reserve':
                 self.reservation_event(db,user,'submit',operation or request,0)
             db.execute('SAVEPOINT business')
@@ -1515,6 +1517,14 @@ class Platform:
         elif action=='read_notification':
             n=row(db,'notifications',key); require(n['user_id']==user['id'],'无权限','FORBIDDEN',403)
             db.execute('UPDATE notifications SET read=1 WHERE id=?',(key,))
+        elif action=='read_other_notifications':
+            uid = user['id']
+            through = db.execute('SELECT COALESCE(MAX(id),0) FROM notifications WHERE user_id=?',(uid,)).fetchone()[0]
+            important_keys = ','.join('?' for _ in IMPORTANT_NOTIFICATIONS)
+            updated = db.execute(f"UPDATE notifications SET read=1 WHERE user_id=? AND read=0 AND COALESCE(message_key,'') NOT IN ({important_keys})",
+                                 (uid,*IMPORTANT_NOTIFICATIONS)).rowcount
+            self.audit(db,user,action,'notifications',None,json.dumps({'marked_read':updated}),request)
+            return {'through_id':through,'marked_read':updated}
         else:
             raise DomainError('NOT_FOUND','未知操作',404)
         self.audit(db,user,action,kind,key,summary+(': '+str(data.get('reason','')) if data.get('reason') else ''),request)

@@ -57,6 +57,24 @@ class PlatformTests(unittest.TestCase):
         with self.assertRaises(DomainError): self.cmd('cancel_reservation',{'id':rid},self.second)
         self.assertEqual(self.model.snapshot(self.second)['reservations'],[])
 
+    def test_bulk_read_only_marks_own_non_important_notifications(self):
+        with self.database.transaction() as db:
+            db.executemany('INSERT INTO notifications(user_id,message,created,message_key) VALUES(?,?,?,?)',
+                           [(3,'ordinary',stamp(),'booking.cancelled')]*55+
+                           [(3,'important',stamp(),'violation.created'),(3,'legacy',stamp(),None),
+                            (4,'another account',stamp(),'booking.cancelled')])
+            db.execute('UPDATE users SET active=0 WHERE id=3')
+        before=self.model.snapshot(self.user,{'limit':1})
+        self.assertEqual((before['other_unread'],before['important_unread']),(56,1))
+        data={'operation_id':uuid.uuid4().hex}
+        result=self.cmd('read_other_notifications',data)
+        self.assertEqual(result['marked_read'],56)
+        self.assertEqual(self.cmd('read_other_notifications',data),result)
+        self.assertEqual(self.cmd('read_other_notifications',{})['marked_read'],0)
+        after=self.model.snapshot(self.user,{'limit':1})
+        self.assertEqual((after['other_unread'],after['important_unread']),(0,1))
+        self.assertEqual(self.model.snapshot(self.second)['other_unread'],1)
+
     def test_activity_workflow(self):
         data={k:self.activity[k] for k in ('title','description','route','place','start','end','deadline','difficulty','capacity','safety')}
         key=self.cmd('save_activity',data,self.leader)['id']

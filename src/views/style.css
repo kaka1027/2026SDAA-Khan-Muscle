@@ -1458,6 +1458,9 @@ html[data-theme=light] .audit-overview { background: #eaf2e4; }
 .inbox-filters button { min-width: 64px; border-color: transparent; background: transparent; border-radius: 24px; color: var(--muted); }
 .inbox-filters [aria-pressed=true] { background: #83985325; color: var(--ink); font-weight: 650; }
 .inbox-group-title { color: var(--muted); font-size: 13px; font-weight: 650; margin: 18px 0 3px; }
+.inbox-group-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 8px; min-height: 44px; }
+.inbox-group-heading .inbox-group-title { margin: 0; }
+.inbox-group-heading button { font-size: 13px; }
 .inbox-priority { color: #f3c58b; }
 html[data-theme=light] .inbox-priority { color: #82460d; }
 .inbox-entry, .credit-feed li { border-bottom: 1px solid var(--line); }

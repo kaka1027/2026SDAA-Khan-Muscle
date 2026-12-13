@@ -79,6 +79,7 @@
 | manage_user | id, role:user/leader, active:0/1, password | 管理员重新验密；领队有责任则禁止降权/停用 |
 | transfer、confirm_transfer、approve_transfer | source_id, owner_id, reason, password；后续传移交 ID | 管理员发起，接收领队确认，管理员复核清单后批准 |
 | read_notification | id | 标记本人站内消息已读 |
+| read_other_notifications | 无 | 一次标记本人全部普通未读消息，覆盖未加载的分页 |
 
 批量关联预约示例：
 

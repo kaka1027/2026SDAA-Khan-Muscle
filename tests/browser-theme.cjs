@@ -277,6 +277,14 @@ with sqlite3.connect(sys.argv[1]) as db:
   const snapshot=await accountState();
   const important=snapshot.notifications.find(item=>String(item.id)===messageId);
   assert.equal(important.important,true,'An important unread notification appears first');
+  assert.ok(snapshot.other_unread>0);
+  const bulkRead=page.locator('.inbox-group-heading [data-action=read_other_notifications]');
+  await bulkRead.click();
+  await bulkRead.waitFor({state:'detached'});
+  assert.equal(await page.locator('.notification-count').textContent(),String(snapshot.important_unread));
+  const afterBulk=await accountState();
+  assert.equal(afterBulk.other_unread,0);
+  assert.equal(afterBulk.important_unread,snapshot.important_unread);
   const violationId=Number(JSON.parse(important.message_params).id);
   await unread.click();
   const opened=page.locator(`[data-message-id="${messageId}"]`);

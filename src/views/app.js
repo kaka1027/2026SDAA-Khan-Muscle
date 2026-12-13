@@ -294,7 +294,7 @@ function render() {
       <div class="topbar-tools">
         <button type="button" class="message-shortcut" data-page="messages" aria-label="消息与信用"${page==='messages'?' aria-current="page"':''}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg>
-          <span class="notification-count">${state.reminder_preference?state.notifications.filter(n=>!n.read).length:state.important_unread}</span>
+          <span class="notification-count">${notificationBadgeCount()}</span>
         </button>
         <div class="profile"><span class="avatar">${text(state.user.name[0])}</span><span class="profile-name">${userText(state.user.name)}</span><button data-action="logout" title="退出" aria-label="退出">↗</button></div>
       </div>
@@ -342,7 +342,11 @@ function mountPagination(){
         const result=await api('state?'+new URLSearchParams({[collection+'_offset']:paging.offset+paging.limit}));
         if (state!==snapshot || state.pagination[collection]!==paging) return;
         const records = new Map(state[collection].map(record=>[record.id,record]));
-        for (const record of result[collection]) records.set(record.id,record);
+        for (const record of result[collection]) {
+          if(collection==='notifications' && (records.get(record.id)?.read ||
+            (!record.important && record.id<=(state.otherReadThrough||0)))) record.read=1;
+          records.set(record.id,record);
+        }
         state[collection]=[...records.values()];
         state.pagination[collection]=result.pagination[collection];
         if (more.isConnected) {
@@ -1172,6 +1176,10 @@ const notificationTitles = {
   'responsibility.transferred':'责任移交', 'credit.restricted':'信用限制', 'account.changed':'账号状态更新'
 };
 
+function notificationBadgeCount(){
+  return state.important_unread+(state.reminder_preference?state.other_unread:0);
+}
+
 function notificationText(message){
   return `<span data-notification="${text(message.message_key||'legacy.text')}" data-params="${text(message.message_params||'{}')}" data-fallback="${text(message.message)}">${text(message.message)}</span>`;
 }
@@ -1199,7 +1207,10 @@ function inboxView(){
         <button type="button" data-unread="unread" aria-pressed="${unreadOnly}">未读</button>
       </div>
       ${important.length?`<h2 class="inbox-group-title inbox-priority">重要未读</h2><ul>${important.map(inboxRow).join('')}</ul>`:''}
-      ${other.length?`${important.length?'<h2 class="inbox-group-title">其他消息</h2>':''}<ul>${other.map(inboxRow).join('')}</ul>`:''}
+      ${other.length||state.other_unread? `<div class="inbox-group-heading">
+        <h2 class="inbox-group-title">其他消息</h2>
+        ${state.other_unread?button('read_other_notifications','','一键已读','subtle'):''}
+      </div>${other.length?`<ul>${other.map(inboxRow).join('')}</ul>`:''}`:''}
       ${items.length?'':`<p class="muted inbox-empty">${unreadOnly?'当前已加载的消息中没有未读消息。':'暂时没有新消息'}</p>`}
       <div id="messages-pagination"></div>
     </section>`;
@@ -1758,22 +1769,34 @@ async function handle(action,id){
     await command(action,{id});
     if (state?.user.id!==userId) return;
     const item = state.notifications.find(message=>message.id===id);
-    if (item) item.read = 1;
-    const count = document.querySelector('.notification-count');
-    if (count && state.reminder_preference) count.textContent = String(state.notifications.filter(message=>!message.read).length);
-    if (!state.reminder_preference) {
-      try {
-        const snapshot = await api('state?limit=1');
-        if (state?.user.id!==userId) return;
-        state.important_unread = snapshot.important_unread;
-        if (count?.isConnected) count.textContent = String(state.important_unread);
-      } catch { /* Notification was already marked as read. */ }
+    if (item && !item.read) {
+      item.read=1;
+      const total=item.important?'important_unread':'other_unread';
+      state[total]=Math.max(0,state[total]-1);
     }
+    document.querySelector('.notification-count').textContent=String(notificationBadgeCount());
     if(page!=='messages' || messageSection!=='inbox')return;
     const reading = selectedMessage===id;
     if(unreadOnly && reading) selectedMessage=null;
     const focus = unreadOnly ? '[data-unread=unread]' : `[data-message-id="${id}"]`;
     redrawMessages(reading?focus:undefined);
+    return;
+  }
+  if(action==='read_other_notifications'){
+    const userId=state.user.id;
+    const {through_id}=await command(action,{});
+    if(state?.user.id!==userId)return;
+    state.otherReadThrough=Math.max(state.otherReadThrough||0,through_id);
+    for(const item of state.notifications){
+      if(!item.important && item.id<=through_id)item.read=1;
+    }
+    state.other_unread=state.notifications.filter(item=>!item.important && !item.read).length;
+    document.querySelector('.notification-count').textContent=String(notificationBadgeCount());
+    if(page==='messages' && messageSection==='inbox'){
+      if(unreadOnly && state.notifications.find(item=>item.id===selectedMessage)?.read)selectedMessage=null;
+      redrawMessages(unreadOnly?'[data-unread=unread]':'[data-unread=all]');
+      toast('其他消息已标记为已读');
+    }
     return;
   }
   if(action==='message_credit'){

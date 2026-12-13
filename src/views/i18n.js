@@ -544,6 +544,8 @@ TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature 
 站内通知|Notifications
 重要未读|Important unread
 其他消息|Other messages
+一键已读|Mark all as read
+其他消息已标记为已读|Other messages marked as read
 信用状态正常|Good standing
 申诉结果|Appeal outcome
 重要|Important
