@@ -43,10 +43,17 @@ const assert = require('node:assert/strict');
       await page.locator('h1').filter({ hasText: '你的力量' }).waitFor();
     };
     await login('user');
+    const stacked = page.waitForFunction(()=>{
+      const cards = [...document.querySelectorAll('.sport-card')];
+      return cards.length===4 && Math.abs(cards[0].getBoundingClientRect().left-cards[3].getBoundingClientRect().left)<42;
+    });
     await page.locator('.home-shortcuts [data-page="coach"]').click();
+    await stacked;
     await page.getByRole('heading',{name:'运动入门向导',exact:true}).waitFor();
     await page.locator('[data-guide-sport]').last().waitFor();
     assert.equal(await page.locator('[data-guide-sport]').count(),4);
+    await page.waitForFunction(()=>[...document.querySelectorAll('.sport-card')]
+      .every(card=>getComputedStyle(card).transform==='none'));
     await page.waitForFunction(()=>[...document.querySelectorAll('.sport-photo')].every(image=>image.complete&&image.naturalWidth));
     const deck = await page.locator('.sport-deck').boundingBox();
     await page.mouse.move(deck.x+deck.width*.64,deck.y+deck.height*.5);

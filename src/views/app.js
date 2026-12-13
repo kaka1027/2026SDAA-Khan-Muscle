@@ -333,12 +333,15 @@ function guideContent({sports,activity,guide}){
 let sportMotion;
 let sportFlip;
 let sportReveal;
+let sportDeal;
 let sportDeckEvents;
 const narrowSportDeck = window.matchMedia('(max-width: 760px)');
 
 function resetGuideMotion(){
   sportDeckEvents?.abort();
   sportDeckEvents = undefined;
+  sportDeal?.progress(1);
+  sportDeal = undefined;
   sportFlip?.progress(1);
   sportFlip = undefined;
   sportReveal?.cancel();
@@ -347,7 +350,31 @@ function resetGuideMotion(){
   sportMotion = undefined;
 }
 
-function setupSportDeck(){
+function dealSportCards(deck, cards){
+  if (reducedMotion.matches || !window.gsap || cards.length<2) return;
+  const {gsap} = window;
+  const lastCard = cards.at(-1);
+  const edge = narrowSportDeck.matches
+    ? deck.clientWidth-lastCard.offsetWidth-12
+    : lastCard.offsetLeft;
+  const positions = cards.map(card=>edge-card.offsetLeft);
+  const deal = gsap.timeline({
+    onComplete(){
+      gsap.set(cards,{clearProps:'transform,zIndex'});
+      sportDeal = undefined;
+    }
+  });
+  sportDeal = deal;
+  gsap.set(cards,{
+    x:index=>positions[index]-index*6,
+    y:index=>index*4,
+    rotation:index=>2-index*2.2,
+    zIndex:index=>cards.length-index
+  });
+  deal.to(cards,{x:0,y:0,rotation:0,duration:.68,stagger:.115,ease:'power3.inOut'},.16);
+}
+
+function setupSportDeck(deal=false){
   const deck = document.querySelector('.sport-deck');
   if (!deck) return;
   const cards = [...deck.querySelectorAll('.sport-card')];
@@ -361,6 +388,13 @@ function setupSportDeck(){
   };
   deck.addEventListener('scroll',sync,{passive:true,signal});
   window.addEventListener('resize',sync,{passive:true,signal});
+  window.addEventListener('resize',()=>sportDeal?.progress(1),{passive:true,signal});
+  deck.addEventListener('focusin',event=>{
+    if(event.target.matches(':focus-visible')) sportDeal?.progress(1);
+  },{signal});
+  deck.addEventListener('pointerdown',event=>{
+    if(event.pointerType!=='mouse') sportDeal?.progress(1);
+  },{passive:true,signal});
   const restoreScroll = ()=>{
     if (!narrowSportDeck.matches) return;
     const focused = cards.find(card=>card.dataset.guideSport===focusedSport);
@@ -371,6 +405,7 @@ function setupSportDeck(){
   sync();
   const {gsap} = window;
   if (!gsap) return;
+  if (deal) dealSportCards(deck,cards);
   sportMotion = gsap.matchMedia();
   sportMotion.add('(min-width: 761px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)',()=>{
     const listeners = new AbortController();
@@ -382,7 +417,7 @@ function setupSportDeck(){
       turn:gsap.quickTo(card,'rotation',{duration:.4,ease:'power3.out'}),
     }));
     deck.addEventListener('pointermove',event=>{
-      if (event.pointerType!=='mouse') return;
+      if (event.pointerType!=='mouse' || sportDeal) return;
       const rect = deck.getBoundingClientRect();
       const index = gsap.utils.clamp(0,cards.length-1,(event.clientX-rect.left)*cards.length/rect.width-.5);
       moves.forEach(({card,x,y,turn},position)=>{
@@ -396,6 +431,7 @@ function setupSportDeck(){
       });
     },{signal,passive:true});
     const flatten = ()=>moves.forEach(({card,x,y,turn})=>{
+      if (sportDeal) return;
       card.style.zIndex = '';
       x(0);y(0);turn(0);
     });
@@ -409,6 +445,7 @@ function setupSportDeck(){
 }
 
 function panSportDeck(direction){
+  sportDeal?.progress(1);
   const deck = document.querySelector('.sport-deck');
   const cards = [...deck.querySelectorAll('.sport-card')];
   const padding = parseFloat(getComputedStyle(deck).paddingLeft);
@@ -419,7 +456,7 @@ function panSportDeck(direction){
   if (stop!==undefined) deck.scrollTo({left:stop,behavior:reducedMotion.matches?'instant':'smooth'});
 }
 
-function drawGuide(content, data, sport, reveal){
+function drawGuide(content, data, sport, reveal, deal=false){
   const noticesOpen = content.querySelector('.guide-activity details')?.open;
   const source = sport && content.querySelector(`[data-flip-id="sport-${CSS.escape(sport)}"]`);
   const {gsap,Flip} = window;
@@ -431,7 +468,7 @@ function drawGuide(content, data, sport, reveal){
   resetGuideMotion();
   content.innerHTML = guideContent(data);
   if (noticesOpen && data.activity) content.querySelector('.guide-activity details').open = true;
-  setupSportDeck();
+  setupSportDeck(deal);
   if (snapshot) {
     const target = content.querySelector(`[data-flip-id="sport-${CSS.escape(sport)}"]`);
     if (target) sportFlip = Flip.from(snapshot,{targets:target,duration:.64,ease:'power3.inOut',scale:true,
@@ -468,7 +505,7 @@ async function loadGuide(sport, restoreFocus=false){
       focusedSport = sport;
     }
     status.textContent = '';
-    drawGuide(content,data,animateSport && data.guide?.sport,animateSport);
+    drawGuide(content,data,animateSport && data.guide?.sport,animateSport,!guideData && !data.guide);
     guideData = data;
     if (activeStep!==undefined) {
       content.querySelector(`[data-guide-step="${activeStep}"]`)?.focus({preventScroll:true});

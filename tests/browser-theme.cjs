@@ -108,6 +108,7 @@ with sqlite3.connect(sys.argv[1]) as db:
   await page.locator('[data-action=activity_guide]').click();
   await page.locator('.guide-activity').waitFor();
   assert.equal(await page.locator('[data-guide-sport][aria-pressed=true]').count(),0);
+  assert.equal(await page.locator('.sport-card').evaluateAll(cards=>cards.every(card=>getComputedStyle(card).transform==='none')),true);
   assert.equal(await page.locator('[data-guide-pan="-1"]').isDisabled(),true);
   for(let step=0;step<3;step++){
    const target=await page.locator('.sport-deck').evaluate((deck,index)=>{
