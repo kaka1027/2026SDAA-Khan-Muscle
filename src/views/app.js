@@ -693,6 +693,7 @@ function renderActivityResults(){
     control.classList.toggle('selected',selected);
     control.setAttribute('aria-pressed',String(selected));
   });
+  if (homeMotion) window.ScrollTrigger?.refresh(true);
 }
 function equipmentCard(item,caption){
   return `<article class="card equipment-card">
@@ -727,20 +728,20 @@ function activitiesView(){
     <div id="session-pagination"></div>
   </section>
   <div class="home-section home-shortcuts">
-    <div class="equipment-shortcut-card">
-      <button type="button" class="shortcut equipment-shortcut" data-page="equipment" aria-labelledby="home-equipment-title home-equipment-cta" aria-describedby="home-equipment-copy"><span class="shortcut-face">
+    <section class="equipment-shortcut-card" aria-labelledby="home-equipment-title">
+      <div class="equipment-shortcut">
         <span class="shortcut-icon" aria-hidden="true">${dumbbellArt}</span>
-        <strong id="home-equipment-title">健身器材</strong>
-        <span class="shortcut-copy" id="home-equipment-copy">出发前请提前备好所需器材。我们提供共享器材借用服务，您可先查询可借用器材清单、熟悉使用规范，再预约合适的取件与归还时间。</span>
-        <span class="shortcut-cta"><span id="home-equipment-cta">查看器材目录</span> <span aria-hidden="true">→</span></span>
-      </span></button>
-      <button type="button" class="shortcut khan-shortcut" data-page="coach" aria-labelledby="home-khan-title home-khan-cta" aria-describedby="home-khan-copy"><span class="shortcut-face">
+        <h2 id="home-equipment-title">健身器材</h2>
+        <p class="shortcut-copy" id="home-equipment-copy">出发前请提前备好所需器材。我们提供共享器材借用服务，您可先查询可借用器材清单、熟悉使用规范，再预约合适的取件与归还时间。</p>
+        <button type="button" class="shortcut-cta" data-page="equipment"><span>查看器材目录</span> <span aria-hidden="true">→</span></button>
+      </div>
+      <button type="button" class="khan-shortcut" data-page="coach" aria-labelledby="home-khan-title home-khan-cta" aria-describedby="home-khan-copy">
         <span class="shortcut-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 35 24 23 37 12"/><circle cx="11" cy="35" r="4"/><circle cx="24" cy="23" r="4"/><circle cx="37" cy="12" r="4"/></svg></span>
         <strong id="home-khan-title">Khan 运动助手</strong>
         <span class="shortcut-copy" id="home-khan-copy">嗨，我是 Khan！第一次参加，或者想省点准备功夫？告诉我你想玩哪项运动，我来帮你理清要带什么、哪些器材可以借，以及到了现场先做哪一步。</span>
         <span class="shortcut-cta"><span id="home-khan-cta">找 Khan 带我入门</span> <span aria-hidden="true">↗</span></span>
-      </span></button>
-    </div>
+      </button>
+    </section>
   </div>
   `;
 }
@@ -1478,7 +1479,6 @@ document.addEventListener('pointerdown',event=>{
 let progressFrame=0;
 let homeMotion;
 let activityEntrance;
-let shortcutMotion;
 let heroPlayed = false;
 let activityCardsPlayed = false;
 let topbarHeight = 0;
@@ -1493,8 +1493,6 @@ function setTopbarHeight(topbar){
 const topbarObserver = new ResizeObserver(([entry])=>setTopbarHeight(entry.target));
 
 function resetHomeMotion(){
-  shortcutMotion?.revert();
-  shortcutMotion = undefined;
   activityEntrance?.revert();
   activityEntrance = undefined;
   homeMotion?.revert();
@@ -1507,33 +1505,11 @@ function setupHomeMotion(){
   if (!hero || reducedMotion.matches || !gsap || !ScrollTrigger) return;
 
   gsap.registerPlugin(ScrollTrigger);
-  shortcutMotion = gsap.matchMedia();
-  shortcutMotion.add('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)',()=>{
-    const listeners = new AbortController();
-    const {signal} = listeners;
-    document.querySelectorAll('.shortcut').forEach(card=>{
-      const face = card.querySelector('.shortcut-face');
-      const icon = card.querySelector('.shortcut-icon');
-      const tilt = gsap.quickTo(face,'rotationY',{duration:.25,ease:'power2.out'});
-      const shift = gsap.quickTo(icon,'x',{duration:.25,ease:'power2.out'});
-      const reset = ()=>{tilt(0);shift(0);};
-      card.addEventListener('pointermove',event=>{
-        if (event.pointerType!=='mouse') return;
-        const {left,width} = card.getBoundingClientRect();
-        const direction = gsap.utils.clamp(-1,1,2*(event.clientX-left)/width-1);
-        tilt(direction*7);
-        shift(direction*6);
-      },{signal});
-      card.addEventListener('pointerleave',reset,{signal});
-      card.addEventListener('pointercancel',reset,{signal});
-      card.addEventListener('blur',reset,{signal});
-    });
-    return ()=>listeners.abort();
-  });
   const scene = hero.querySelector('.hero-scene');
   const muscle = hero.querySelector('.hero-muscle');
   const band = document.querySelector('.motion-band > div');
   const results = document.querySelector('#activity-results');
+  const khanCard = document.querySelector('.khan-shortcut');
   homeMotion = gsap.context(()=>{
     if (!heroPlayed && !location.hash && window.scrollY < topbarHeight) {
       gsap.from(muscle,{xPercent:12,y:18,opacity:0,rotate:-23,duration:.85,ease:'power3.out',clearProps:'transform,opacity'});
@@ -1552,6 +1528,21 @@ function setupHomeMotion(){
     })
       .to(scene,{xPercent:20,yPercent:-18,scale:.78,opacity:.58},0)
       .to(band,{xPercent:-22},0);
+
+    const stacked = window.matchMedia('(max-width:760px)');
+    gsap.fromTo(khanCard,{
+      x:()=>stacked.matches?-12:-gsap.utils.clamp(24,44,window.innerWidth*.03)
+    },{
+      x:0,
+      ease:'none',
+      scrollTrigger:{
+        trigger:khanCard,
+        start:'clamp(top 92%)',
+        end:'clamp(top 42%)',
+        scrub:true,
+        invalidateOnRefresh:true
+      }
+    });
 
     if (!activityCardsPlayed) {
       ScrollTrigger.create({

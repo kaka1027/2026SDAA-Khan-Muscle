@@ -57,6 +57,31 @@ const assert=require('node:assert/strict');
   await page.screenshot({path:'.tmp/khan-nav-desktop.png',clip:{x:0,y:0,width:page.viewportSize().width,height:navPreviewHeight}});
   await messages.click();
   await page.locator('#inbox-detail-title, .inbox-list').first().waitFor();
+  const equipmentCard=page.locator('.equipment-shortcut-card');
+  const khanCard=page.locator('.khan-shortcut');
+  const verifyKhanScroll=async target=>{
+   const card=target.locator('.khan-shortcut');
+   const offsets=[];
+   for(const progress of [.2,.8,.2,.8]){
+    await card.evaluate((element,progress)=>{
+     const trigger=ScrollTrigger.getAll().find(item=>item.trigger===element);
+     window.scrollTo({top:trigger.start+(trigger.end-trigger.start)*progress,behavior:'instant'});
+    },progress);
+    await target.waitForFunction(progress=>{
+     const element=document.querySelector('.khan-shortcut');
+     const trigger=ScrollTrigger.getAll().find(item=>item.trigger===element);
+     return Math.abs(trigger.progress-progress)<.03;
+    },progress);
+    offsets.push(await card.evaluate(element=>{
+     const {m41,m42}=new DOMMatrix(getComputedStyle(element).transform);
+     return {x:m41,y:m42, equipmentX:element.parentElement.getBoundingClientRect().left};
+    }));
+   }
+   assert.ok(offsets[1].x-offsets[0].x>4,`Khan should follow scrolling to the right: ${JSON.stringify(offsets)}`);
+   assert.ok(Math.abs(offsets[2].x-offsets[0].x)<1,'Khan should slide back when scrolling up');
+   assert.ok(Math.abs(offsets[3].x-offsets[1].x)<1,'Khan should repeat the movement on the next pass');
+   assert.ok(offsets.every(offset=>offset.y===0 && offset.equipmentX===offsets[0].equipmentX));
+  };
   for(const mode of ['light','dark']){
    if(await page.locator('html').getAttribute('data-theme')!==mode)await page.locator('.topbar-tools [data-theme-toggle]').click();
    await page.locator('nav [data-page=activities]').click();await page.locator('#sessions-title').waitFor();
@@ -65,6 +90,14 @@ const assert=require('node:assert/strict');
    assert.equal(await page.locator('#sessions + .home-shortcuts').count(),1);
    assert.equal(await page.locator('.equipment-shortcut-card').evaluate(card=>card.children[0].offsetTop===card.children[1].offsetTop),true);
    assert.equal(await page.locator('#home-equipment-copy').textContent(),'出发前请提前备好所需器材。我们提供共享器材借用服务，您可先查询可借用器材清单、熟悉使用规范，再预约合适的取件与归还时间。');
+   assert.equal(await equipmentCard.evaluate(card=>{
+    const equipment=card.querySelector('.equipment-shortcut');
+    const khan=card.querySelector('.khan-shortcut');
+    return getComputedStyle(equipment).borderTopWidth==='0px' && getComputedStyle(khan).borderTopWidth==='1px'
+      && !equipment.closest('button') && !khan.parentElement.closest('button');
+   }),true);
+   await verifyKhanScroll(page);
+   await equipmentCard.screenshot({path:`.tmp/khan-home-${mode}.png`});
    await page.screenshot({path:`.tmp/${mode}-home.png`,fullPage:true});
    for(const [route,entry] of [['equipment',equipmentNav],['coach',page.getByRole('button',{name:'找 Khan',exact:true})],['records',page.locator('nav [data-page=records]')],['messages',messages]]){
     await entry.click();await page.waitForTimeout(550);await page.screenshot({path:`.tmp/${mode}-${route}.png`,fullPage:true});
@@ -77,17 +110,14 @@ const assert=require('node:assert/strict');
   await page.locator('nav [data-page=activities]').click();
   const shortcut=page.locator('.home-shortcuts [data-page=equipment]');
   await shortcut.scrollIntoViewIfNeeded();
-  const bounds=await shortcut.boundingBox();
-  const rotation=()=>shortcut.locator('.shortcut-face').evaluate(node=>new DOMMatrix(getComputedStyle(node).transform).m13);
-  await page.mouse.move(bounds.x+16,bounds.y+bounds.height/2);
-  await page.waitForFunction(()=>new DOMMatrix(getComputedStyle(document.querySelector('.shortcut[data-page=equipment] .shortcut-face')).transform).m13>.04);
-  assert.ok(await rotation()>.04);
-  await page.mouse.move(bounds.x+bounds.width-16,bounds.y+bounds.height/2);
-  await page.waitForFunction(()=>new DOMMatrix(getComputedStyle(document.querySelector('.shortcut[data-page=equipment] .shortcut-face')).transform).m13<-.04);
-  assert.ok(await rotation()<-.04);
-  await page.mouse.move(0,0);
-  await page.waitForFunction(()=>Math.abs(new DOMMatrix(getComputedStyle(document.querySelector('.shortcut[data-page=equipment] .shortcut-face')).transform).m13)<.002);
-  await shortcut.click();await page.locator('#equipment-title').waitFor();
+  await shortcut.focus();
+  await page.keyboard.press('Tab');
+  assert.equal(await khanCard.evaluate(card=>card===document.activeElement),true);
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(await shortcut.evaluate(button=>button===document.activeElement),true);
+  const titleBounds=await page.locator('#home-equipment-title').boundingBox();
+  await page.mouse.click(titleBounds.x+titleBounds.width/2,titleBounds.y+titleBounds.height/2);
+  await page.locator('#equipment-title').waitFor();
   await page.setViewportSize({width:390,height:844});
   await page.locator('.home-brand').click();
   await page.locator('#sessions-title').waitFor();
@@ -134,7 +164,7 @@ const assert=require('node:assert/strict');
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.waitForFunction(()=>ScrollTrigger.getAll().length===0);
   assert.equal(await page.locator('.motion-band > div').evaluate(track=>getComputedStyle(track).transform),'none');
-  assert.equal(await page.locator('.shortcut-face').first().evaluate(face=>getComputedStyle(face).transform),'none');
+  assert.equal(await khanCard.evaluate(card=>getComputedStyle(card).transform),'none');
   await page.reload();
   await page.locator('#sessions-title').waitFor();
   assert.equal(await page.locator('#sessions-title').evaluate(title=>title===document.activeElement),true);
@@ -203,11 +233,17 @@ with sqlite3.connect(sys.argv[1]) as db:
   await assertEqualNavWidths(page);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
 
-  const touch=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+  const touch=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   touch.on('pageerror',error=>errors.push(error.message));
   await touch.goto(`http://127.0.0.1:${port}`);
   await touch.locator('[data-demo=user]').tap();
   await touch.locator('#auth-form button').tap();
+  await touch.locator('.khan-shortcut').waitFor();
+  await verifyKhanScroll(touch);
+  const touchCard=touch.locator('.equipment-shortcut-card');
+  await touchCard.evaluate(card=>card.scrollIntoView({block:'center',behavior:'instant'}));
+  await touchCard.screenshot({path:'.tmp/khan-home-touch.png'});
+  await touch.emulateMedia({reducedMotion:'reduce'});
   await touch.locator('.topbar-tools .language-toggle').tap();
   await touch.getByText('Browse equipment',{exact:true}).waitFor();
   await touch.getByText('Get started with Khan',{exact:true}).waitFor();

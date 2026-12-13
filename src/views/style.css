@@ -884,9 +884,9 @@ html[data-theme=light] .activity-state.is-open { color: #496631; }
 }
 .equipment-shortcut-card {
   display: grid;
-  grid-template-columns: minmax(0,1.15fr) minmax(0,1fr);
-  gap: clamp(12px,2.5vw,32px);
-  padding: clamp(12px,2.5vw,28px);
+  grid-template-columns: minmax(0,1.2fr) minmax(0,1fr);
+  gap: clamp(24px,4vw,52px);
+  padding: clamp(18px,3.5vw,48px);
   border: 1px solid #44563c;
   border-radius: 22px;
   background: linear-gradient(130deg,#172318,#101a13);
@@ -895,51 +895,56 @@ html[data-theme=light] .equipment-shortcut-card {
   background: linear-gradient(130deg,#f1f6e9,#e6eed9);
   border-color: #bccda9;
 }
-.home-shortcuts .shortcut {
-  display: block;
-  position: relative;
-  perspective: 750px;
-  min-width: 0;
-  text-align: start;
-  padding: 0;
-  border: 0;
-  border-radius: 14px;
-  background: transparent;
-  box-shadow: none;
-  transform: none;
-}
-.shortcut-face {
-  pointer-events: none;
+.equipment-shortcut, .home-shortcuts .khan-shortcut {
   display: grid;
-  position: relative;
   grid-template-rows: auto auto 1fr auto;
   gap: 10px;
-  height: 100%;
-  padding: clamp(14px,2.4vw,32px);
-  border-radius: inherit;
-  border: 1px solid transparent;
+  min-width: 0;
+  text-align: start;
   color: var(--ink);
 }
-.khan-shortcut .shortcut-face {
-  border-color: #526c41;
-  background: linear-gradient(145deg,#263c25,#1b281c);
+.equipment-shortcut {
+  position: relative;
+  padding-block: 10px;
 }
-html[data-theme=light] .khan-shortcut .shortcut-face {
+.home-shortcuts .khan-shortcut {
+  padding: clamp(16px,2.4vw,28px);
+  border: 1px solid #526c41;
+  border-radius: 14px;
+  background: linear-gradient(145deg,#263c25,#1b281c);
+  transition-property: background-color, box-shadow, border-color;
+}
+html[data-theme=light] .home-shortcuts .khan-shortcut {
   border-color: #bccda9;
   background: linear-gradient(145deg,#fcfdf7,#eff5e5);
 }
 .shortcut-icon { display: block; color: #d9fa55; }
 html[data-theme=light] .shortcut-icon { color: #4b672c; }
 .shortcut-icon svg { display: block; width: 44px; height: 38px; }
-.shortcut-face strong { font-size: clamp(20px,2.4vw,30px); overflow-wrap: anywhere; }
-.khan-shortcut strong { font-size: clamp(18px,2vw,24px); }
-.shortcut-copy { max-width: 48ch; font-size: 14px; line-height: 1.75; color: var(--muted); overflow-wrap: anywhere; }
+.equipment-shortcut h2 { font-size: clamp(24px,2.7vw,36px); }
+.khan-shortcut strong { font-size: clamp(17px,1.8vw,22px); }
+.shortcut-copy { max-width: 48ch; margin: 0; font-size: 14px; line-height: 1.75; color: var(--muted); overflow-wrap: anywhere; }
 .shortcut-cta { margin-top: 8px; color: var(--forest); font-weight: 700; }
 .shortcut-cta [aria-hidden] { margin-inline-start: 4px; }
-.shortcut:focus-visible { outline: 2px solid #91af53; outline-offset: 3px; }
-.shortcut:hover .shortcut-face, .shortcut:focus-visible .shortcut-face { border-color: #91af53; }
-.shortcut:active .shortcut-face { background: #243521; }
-html[data-theme=light] .shortcut:active .shortcut-face { background: #dde9c9; }
+.equipment-shortcut .shortcut-cta {
+  justify-self: start;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.equipment-shortcut .shortcut-cta::after { content: ""; position: absolute; inset: 0; }
+.equipment-shortcut .shortcut-cta:active:not(:disabled) { transform: none; box-shadow: none; }
+.home-shortcuts .shortcut-cta:focus-visible, .home-shortcuts .khan-shortcut:focus-visible { outline: 2px solid #91af53; outline-offset: 3px; }
+@media (hover:hover) {
+  .equipment-shortcut .shortcut-cta:hover, html[data-theme=light] .equipment-shortcut .shortcut-cta:hover {
+    background: transparent;
+    color: var(--forest);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .home-shortcuts .khan-shortcut:hover, html[data-theme=light] .home-shortcuts .khan-shortcut:hover { border-color: #91af53; }
+}
 
 .guide-activity {
   padding: 10px 0 12px;
@@ -1110,6 +1115,7 @@ html[data-theme=light] .view-tabs > button { background: transparent; }
 @media (max-width:760px) {
   .home-shortcuts { padding-block: 8px 28px; }
   .equipment-shortcut-card { grid-template-columns: minmax(0,1fr); }
+  .equipment-shortcut { padding-block: 0; }
   .shortcut-icon svg { width: 36px; height: 32px; }
   .inbox { display: block; }
   .inbox .inbox-detail, .inbox-detail-open .inbox-list { display: none; }

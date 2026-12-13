@@ -108,7 +108,7 @@ const assert = require('node:assert/strict');
     await page.locator('#modal').waitFor({state:'hidden'});
     await page.locator('[data-language]:visible').click();
     await page.locator('nav [data-page="equipment"]').click();
-    await page.getByRole('heading',{name:'Fitness equipment',exact:true}).waitFor();
+    await page.getByRole('heading',{name:'Fitness equipment',exact:true,level:1}).waitFor();
     assert.equal(await page.locator('#content').evaluate(el=>/[\u3400-\u9fff]/.test(el.innerText)),false,'Equipment cards must be fully translated');
     await page.locator('nav [data-page="activities"]').click();
     await page.getByRole('heading',{name:'Your strength starts here'}).waitFor();
