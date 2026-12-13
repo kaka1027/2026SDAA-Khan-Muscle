@@ -1,0 +1,24 @@
+@startuml
+!pragma layout smetana
+left to right direction
+skinparam backgroundColor white
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 15
+skinparam dpi 200
+skinparam shadowing false
+skinparam ArrowColor #3C6D58
+skinparam ArrowThickness 1.4
+skinparam rectangleBackgroundColor #EEF4F0
+skinparam rectangleBorderColor #639281
+skinparam roundcorner 10
+skinparam ranksep 30
+
+rectangle "View\n活动与预约表单\n浏览器渲染和反馈" as View
+rectangle "Controller\nHTTP 路由\n会话与错误响应" as Controller
+rectangle "Model\n业务约束与状态\n持久化访问" as Model
+rectangle "SQLite\n单库表结构\n事务提交" as Database
+
+View --> Controller
+Controller --> Model
+Model --> Database
+@enduml

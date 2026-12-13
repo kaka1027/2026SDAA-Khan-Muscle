@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Lab 6 选题说明与问题陈述</title>
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: #20262a; font: 10.75pt/1.64 "Microsoft YaHei", sans-serif; }
+  .page { min-height: 297mm; position: relative; padding: 17mm 19mm 20mm; }
+  .page + .page { break-before: page; }
+  .label { margin: 0 0 4mm; color: #42575d; font-size: 9.5pt; }
+  h1, h2, h3 { color: #171b1c; line-height: 1.35; margin: 0; break-after: avoid; }
+  h1 { font-size: 24pt; letter-spacing: -.02em; }
+  .project { margin: 2.5mm 0 9mm; font-size: 13pt; font-weight: 600; }
+  h2 { margin-top: 5mm; font-size: 15pt; }
+  h2:first-child { margin-top: 0; }
+  h3 { margin-top: 3.4mm; font-size: 11.5pt; }
+  p { margin: 1.8mm 0 2.4mm; orphans: 2; widows: 2; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; margin: 2.6mm 0 3.8mm; font-size: 10.1pt; }
+  tr { break-inside: avoid; }
+  th, td { text-align: left; vertical-align: middle; padding: 1.8mm 2.5mm; border: 1px solid #d7dedf; }
+  th { background: #e9efee; color: #1c3236; font-weight: 700; }
+  tr:nth-child(even) td { background: #f7f9f9; }
+  td:first-child { font-weight: 600; }
+  .issues td:first-child { width: 25%; }
+  .reference { font-size: 9pt; color: #445156; margin-bottom: 0; }
+  .footer { position: absolute; bottom: 9.5mm; left: 19mm; right: 19mm; display: flex; justify-content: space-between; color: #4e5e62; font-size: 8.5pt; }
+  .footer span + span { white-space: nowrap; }
+  @media screen { body { max-width: 210mm; margin: auto; } .page { border-bottom: 1px solid #d7dedf; } }
+</style>
+</head>
+<body>
+<main>
+  <article class="page">
+    <p class="label">软件架构与设计 / Lab 6</p>
+    <h1>选题说明与问题陈述</h1>
+    <p class="project">户外健身活动与共享装备协同调度平台</p>
+
+    <h2>1 选题说明</h2>
+    <p>本项目面向组织户外活动且持有公共装备的社团、学校户外队和本地活动组织。平台协调活动名额、装备预约和线下借还，帮助组织在多场活动之间安排同一批装备，并查清每件装备的使用状态和交接责任。</p>
+    <p>对尚未备齐装备的参与者，可借装备能减少首次参加活动前的购买和准备负担，也能满足偶尔参加活动的临时借用需求。组织要提供这项服务，需要知道某件装备在什么时段可用、是否已经实际借出、由谁负责交接，以及活动变更后原有安排如何处理。</p>
+
+    <h3>服务对象与职责</h3>
+    <table>
+      <colgroup><col style="width: 23%"><col></colgroup>
+      <thead><tr><th scope="col">角色</th><th scope="col">主要职责或操作</th></tr></thead>
+      <tbody>
+        <tr><td>普通用户</td><td>报名活动、预约公共装备、查看本人记录和通知，按规则办理取消或申诉。</td></tr>
+        <tr><td>领队</td><td>组织本人负责的活动并登记签到。管辖领队核验借用人和实物，办理对应装备的借出及归还验收。</td></tr>
+        <tr><td>管理员</td><td>管理角色权限，审核活动和装备，处理例外申请、违规、申诉及其他异常事项，并查阅审计记录。</td></tr>
+      </tbody>
+    </table>
+    <p>同一账号的领队与管理员角色互斥。领队或管理员以参与者身份报名时，与其他参与者一样占用名额，并遵守相同的参与规则。</p>
+
+    <h2>2 问题陈述</h2>
+    <h3>2.1 期望状态（Ideal）</h3>
+    <p>组织应能查明每件公共装备的状态、已安排的时段和交接责任。参与者能分别确认活动名额和装备供应，并看清取还时段、地点及取消条件。领队办理交接时能查到上一笔借用是否已经归还验收，管理员处理争议时能核对相关时间、事实和证据。</p>
+    <p>活动取消、装备损坏或归还延误时，组织应及时更新受影响的安排，并让有关人员查到变更结果。已经借出的装备仍须归还，已经发生的交接事实和处理记录应保留。</p>
+    <div class="footer"><span>Lab 6 / 选题说明与问题陈述</span><span>1 / 3</span></div>
+  </article>
+
+  <article class="page">
+    <h3>2.2 现状与痛点（Reality）</h3>
+    <p>以一个已持有公共装备的户外活动组织为例，活动通知、报名名单、预约安排和借还记录可能分散在群消息、独立表格及现场登记中。各记录由不同人员维护时，很难确认它们是否反映同一时刻的安排和事实。</p>
+    <table class="issues">
+      <colgroup><col style="width: 26%"><col></colgroup>
+      <thead><tr><th scope="col">问题</th><th scope="col">可能发生的情况</th></tr></thead>
+      <tbody>
+        <tr><td>台账与时段脱节</td><td>台账显示存在某件装备，但它可能已被预约、尚未归还或正在维修。只看总数量，可能把同一件实物重复安排给两个人。</td></tr>
+        <tr><td>报名与装备准备脱节</td><td>用户确认活动名额后仍需另查装备。报名与预约没有关联时，用户和领队难以看到准备进度，需要反复确认。</td></tr>
+        <tr><td>变更同步困难</td><td>报名取消、活动取消或中止后，名单与预约由不同人员更新，可能遗漏应释放的占用，或者错误释放尚未归还的装备。</td></tr>
+        <tr><td>预约与交接易混淆</td><td>预约成功只确认使用安排。即使用户表示已经交回，领队仍要核验实物并完成验收，组织才能判断能否继续出借。</td></tr>
+        <tr><td>异常缺少核查依据</td><td>未取用、实际迟还、按时交回但录入延迟和装备损坏需要分别处理。时间或证据缺失会影响责任认定和后续更正。</td></tr>
+      </tbody>
+    </table>
+
+    <h3>2.3 问题造成的影响（Consequences）</h3>
+    <p>参与者可能在临近出发时才发现需要改借或自备装备，初次参加活动的人尤其依赖明确的装备安排。领队需要重复核对名额、装备和交接记录，遇到多场活动重叠时也更容易遗漏变更通知。</p>
+    <p>对组织而言，错误占用会降低公共装备的可用性，记录不全会增加资产追查难度。管理员缺少一致的时间和证据记录时，也难以解释违规认定或申诉处理结果。</p>
+
+    <h3>2.4 改进方向（Proposal）</h3>
+    <p>平台将活动报名、公共装备台账、分时预约和借还验收记录关联起来。查活动时可确认名额，查装备时可核对具体实例和时段。用户报名成功后，仍需单独确认装备预约结果。</p>
+    <p>当报名取消或活动取消、中止时，平台按规则同步处理受影响的报名和未借出关联预约，并释放对应占用。独立预约保留，已借出的装备继续履行归还责任。违规处理和申诉可追查到原始记录，特殊情况由有权限的人员留痕更正。</p>
+    <div class="footer"><span>Lab 6 / 选题说明与问题陈述</span><span>2 / 3</span></div>
+  </article>
+
+  <article class="page">
+    <h2>3 项目目标与预期结果</h2>
+    <table>
+      <colgroup><col style="width: 27%"><col></colgroup>
+      <thead><tr><th scope="col">目标</th><th scope="col">预期结果</th></tr></thead>
+      <tbody>
+        <tr><td>掌握公共装备台账</td><td>按装备类型和唯一资产编号管理实物，能够查到状态、管辖领队和历史记录。</td></tr>
+        <tr><td>协调活动和装备准备</td><td>分别确认活动名额和装备供应，能够从本人有效报名查到关联预约。</td></tr>
+        <tr><td>减少占用和交付冲突</td><td>按实例和借用时段判断重叠占用，交付前能查到维修、锁定或前单未完成验收等情况。</td></tr>
+        <tr><td>一致处理取消</td><td>按规则同步释放名额和未借出关联装备占用，并保留已借出的归还责任。</td></tr>
+        <tr><td>追溯交接和争议</td><td>分别记录实际交回、录入和验收完成的时间。迟还按实际交回时间判断，再次借出前须完成验收。</td></tr>
+        <tr><td>减少首次准备负担</td><td>参与者可根据组织实际供应提前确认借用安排，再准备适合活动的其他装备。</td></tr>
+        <tr><td>形成可验收的系统</td><td>交付可运行的软件及配套文档，通过报名、预约、借还、取消和申诉等场景验证需求。</td></tr>
+      </tbody>
+    </table>
+
+    <h2>4 项目范围与交付</h2>
+    <h3>4.1 范围内</h3>
+    <p>平台覆盖账号和权限、活动审核与参与、公共装备登记与预约借还、活动与装备联动、违规与申诉，以及通知、审计、统计和角色工作台。装备由组织持有并管理。关联预约绑定借用人的有效报名，独立预约按装备规则处理，两者使用同一批公共装备。</p>
+    <h3>4.2 范围外与线下责任</h3>
+    <p>个人物品对外出借、商业租赁交易、支付、押金及退款、物流、GPS 追踪、智能硬件、自动路线规划和跨机构商业结算均在范围外。装备适用性、参与条件和现场安全由相关人员按组织规则判断，系统负责记录与协调。</p>
+    <h3>4.3 阶段交付</h3>
+    <p>本阶段提交选题与问题陈述、4+1 架构视图、软件需求规格说明书和数据库设计。课程项目最终交付满足 SRS A v1.3 全部 P0、P1 需求的完整可运行系统及配套设计、测试和用户文档。项目按需求、设计、实现和验证推进，各成员按负责的组件保存个人贡献记录。</p>
+    <p class="reference">参考课程 Lab 6 手册（第 4 至 6 页）及本项目《软件需求规格说明书》A v1.3。</p>
+    <div class="footer"><span>Lab 6 / 选题说明与问题陈述</span><span>3 / 3</span></div>
+  </article>
+</main>
+</body>
+</html>

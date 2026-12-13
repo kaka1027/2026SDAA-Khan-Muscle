@@ -1,0 +1,9 @@
+Parent review of B only. Address before final render:
+1. FR-04 cancel/rebuild after publication must explicitly be restricted to not-yet-started activities. Ongoing activities follow stop-as-ended, cannot return to draft or be cancelled/rebuilt.
+2. FR-26 transfer remains underspecified: list relevant activity states, recipient active-leader qualification, confirmation actor (choose admin-only or recipient plus admin), atomic ownership/permission switch and notifications. Align equipment FR-07 with same conditions.
+3. Clarify stopped-account necessary access (view own cases/notices, appeal, return, process existing duties) consistent with no new business; do not let identity stop silently eliminate rights.
+4. Clarify actual handover service-window rule. Does FR-09 allow actual pickup outside stored service window just because it is within the 2-hour grace? Choose explicit rule; actual return records must remain possible.
+5. Define signup-state guards for exception approval: no cancel of genuinely signed-in/completed participation. Define normal signup time range to prevent future-activity sign-in bypassing cancellation logic.
+6. FR-14 must identify absence by signup and gear violations by reservation item, with per-object/per-type deduplication; check present wording covers it.
+7. Remove process statement 'business rules ... user authorization ... not teacher or team signature' from cover; retain provenance in decisions_resolved, ordinary 'design baseline' version in SRS.
+8. Do not change other versions. Keep detailed explanation in decision record and concise rules in SRS.

@@ -1,0 +1,43 @@
+{
+  "a": {
+    "missing_template_sections": [],
+    "FR_count": 30,
+    "missing_FR": [],
+    "duplicate_FR": [],
+    "missing_source_text": [],
+    "review_flags": [],
+    "east_asian_fonts": [
+      "宋体",
+      "黑体"
+    ],
+    "sha256": "dca879e52c481540c9ed086e1082b6704ff58c3ff2d88e3d804704fbf7488a9a"
+  },
+  "b": {
+    "missing_template_sections": [],
+    "FR_count": 31,
+    "missing_FR": [],
+    "duplicate_FR": [],
+    "missing_source_text": [],
+    "review_flags": [],
+    "east_asian_fonts": [
+      "宋体",
+      "黑体"
+    ],
+    "sha256": "562fb37c688262776155b0c9d1e7b139e09f9dd96d48bf4b6267804cedbd0596"
+  },
+  "s": {
+    "missing_template_sections": [],
+    "FR_count": 30,
+    "missing_FR": [],
+    "duplicate_FR": [],
+    "missing_source_text": [],
+    "review_flags": [
+      "演示只使用虚构账号及联系方式，不收集身份证、支付信息或非必要医疗信息。业务角色不得物理删除历史借还、违规及审计。业务结案须装备全部归还、相关取消及裁定全部完结、每条违规的申诉提交期届满且无待决申诉；不存在违规的业务以其全部关联操作终态为结案。所有通知、审计及证据至少保存至业务结案后 90 天，且覆盖验收复查；未归还、待申诉或未送达违规通知或申诉期仍开放的关联记录不得清理。教学数据满足两项条件后由受控维护任务按完整关联集合脱敏并清理，记录清理范围、数量及时间，不提供业务删除入口；真实业务历史只允许归档脱敏，不物理删除。普通测试副本在复查结束后清理，不破坏保留证据。"
+    ],
+    "east_asian_fonts": [
+      "Microsoft YaHei"
+    ],
+    "sha256": "e20fc85077f66aad3f45a0e820483aa148e733f147c82f26e76c98d2991a0b53"
+  },
+  "all_prior_docx_unchanged": true
+}

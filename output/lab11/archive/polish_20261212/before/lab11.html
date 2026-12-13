@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>Lab 11 图形界面与 MVC 实现</title>
+<style>
+@page {
+  size: A4;
+  margin: 16mm 18mm 16mm;
+  @bottom-left { content: 'Lab 11 / 图形界面与 MVC 实现'; color: #4e605a; font: 8.5pt 'Microsoft YaHei'; }
+  @bottom-right { content: counter(page) ' / ' counter(pages); color: #4e605a; font: 8.5pt 'Microsoft YaHei'; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; color: #202a27; font: 10pt/1.54 'Microsoft YaHei', sans-serif; }
+.sheet + .sheet { break-before: page; }
+h1, h2, h3 { line-height: 1.28; break-after: avoid; margin: 0; color: #172f29; }
+h1 { font-size: 21pt; margin-bottom: 3mm; }
+.title { font-size: 27pt; }
+h2 { font-size: 13pt; margin: 5mm 0 2mm; }
+h3 { font-size: 10pt; margin-bottom: 1mm; }
+p { margin: 0 0 2mm; widows: 2; orphans: 2; }
+.label { color: #466659; font-size: 9pt; margin-bottom: 3mm; letter-spacing: .045em; }
+.project { font-size: 13pt; font-weight: 650; margin-bottom: 1.5mm; }
+.muted, figcaption { color: #4e605a; }
+.summary { margin: 5mm 0; padding: 4mm 5mm; background: #edf4ef; border-left: 1mm solid #3c6d58; }
+.summary p:last-child { margin-bottom: 0; }
+table { width: 100%; border-collapse: collapse; margin: 2.4mm 0 3.5mm; table-layout: fixed; font-size: 9.3pt; }
+th, td { border: 1px solid #d7e2da; text-align: left; padding: 1.55mm 2.1mm; vertical-align: top; overflow-wrap: anywhere; }
+th { background: #e4efe8; color: #17382d; }
+tbody tr:nth-child(even) { background: #f6f9f6; }
+tr { break-inside: avoid; }
+code { font: .93em/1.45 Consolas, monospace; overflow-wrap: anywhere; }
+pre { margin: 2.2mm 0 3.1mm; padding: 2.2mm 3mm; background: #eef4ef; border: 1px solid #d7e2da; font: 9pt/1.48 Consolas, monospace; white-space: pre-wrap; }
+ol, ul { margin: 2mm 0 3mm; padding-left: 6mm; }
+li { margin: 0 0 1mm; }
+a { color: #205f4c; text-decoration-thickness: .07em; }
+.layers { display: grid; grid-template-columns: 1fr 9mm 1fr 9mm 1fr 9mm .8fr; align-items: stretch; }
+.layer { background: #eef4f0; padding: 3mm 2mm; border: 1px solid #cbdcd0; border-radius: 2mm; }
+.arrow { align-self: center; text-align: center; font-size: 15pt; color: #3c6d58; }
+.layer span { display: block; font-size: 8.4pt; color: #43574e; }
+.diagram { margin: 4mm 0 0; }
+figure { margin: 3mm 0; break-inside: avoid; }
+figure img { display: block; width: 100%; border: 1px solid #d1ddd4; border-radius: 1.5mm; }
+figcaption { margin-top: 1.4mm; font-size: 8.7pt; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin-top: 3mm; }
+.pair figure { margin: 0; }
+.role-shot { width: 144mm; margin: 2.5mm auto; }
+.role-shot img { width: 100%; max-height: 87.6mm; object-fit: contain; background: #151715; }
+.small, .dense { font-size: 8.8pt; }
+.dense th, .dense td { padding: 1.05mm 1.8mm; }
+.refs { margin-top: 1.5mm; font-size: 8.6pt; }
+.refs p { margin-bottom: 1mm; }
+@media screen { main { max-width: 210mm; padding: 16mm 18mm; margin: auto; } .sheet + .sheet { margin-top: 14mm; } }
+</style>
+<main>
+<section class="sheet">
+  <p class="label">软件架构与设计 / Lab 11</p>
+  <h1 class="title">图形界面与 MVC 实现</h1>
+  <p class="project">户外健身活动与共享装备协同调度平台</p>
+  <p class="muted">运行界面 K’s Muscle · 提交版本 <code>1b16ea7</code> · 2026 年 12 月 12 日</p>
+  <div class="summary">
+    <p>普通用户通过浏览器报名活动并预约装备，领队组织活动并办理交接，管理员负责审核和处理异常。提交包包含可运行代码。服务端将业务记录保存到单一 SQLite 数据库。</p>
+  </div>
+
+  <h2>手册任务与验收入口</h2>
+  <table>
+    <colgroup><col style="width:22%"><col style="width:40%"><col style="width:38%"></colgroup>
+    <thead><tr><th>手册任务</th><th>交付内容</th><th>检查方式</th></tr></thead>
+    <tbody>
+      <tr><td>Task 1<br>GUI、数据库与实现</td><td>三角色网页、活动与装备操作、SQLite 持久化和演示数据。</td><td>启动压缩包，完成报名及关联预约，再重启确认记录仍可查询。</td></tr>
+      <tr><td>Task 2<br>采用 MVC</td><td>浏览器视图、HTTP 控制器、领域模型和数据库访问层。</td><td>按第 2 页跟踪预约请求，从表单经控制器调用模型，在事务中写入 SQLite。</td></tr>
+    </tbody>
+  </table>
+
+  <h2>本机启动</h2>
+  <ol>
+    <li>准备 Python 3.11 或更新版本，将 <code>Lab11_KsMuscle_Runnable.zip</code> 全部解压到有写权限的目录。</li>
+    <li>Windows 下双击 <code>Start_Windows.cmd</code>，或在解压目录执行下列命令。</li>
+    <li>浏览器打开 <code>http://127.0.0.1:8000</code>，选择演示角色后登录。按 Ctrl+C 停止服务。</li>
+  </ol>
+  <pre>python src/app.py --demo</pre>
+  <table>
+    <colgroup><col style="width:29%"><col style="width:41%"><col style="width:30%"></colgroup>
+    <thead><tr><th>角色</th><th>账号</th><th>初始密码</th></tr></thead>
+    <tbody>
+      <tr><td>普通用户</td><td><code>user@example.test</code></td><td rowspan="3"><code>TrailDemo2026!</code></td></tr>
+      <tr><td>领队</td><td><code>leader@example.test</code></td></tr>
+      <tr><td>管理员</td><td><code>admin@example.test</code></td></tr>
+    </tbody>
+  </table>
+  <p class="muted">教学模式仅监听本机，首次运行自动生成 <code>src/data/platform.sqlite3</code> 和虚构数据。程序使用 Python 标准库，运行无需安装第三方依赖。业务时间以北京时间显示。</p>
+</section>
+
+<section class="sheet">
+  <p class="label">实现结构 / MVC 与数据库</p>
+  <h1>从界面操作到数据库写入</h1>
+  <p>启动入口 <code>src/app.py</code> 组装 HTTP 服务、领域模型、SQLite 和定时任务。浏览器提交 JSON 请求，控制器识别会话和命令，业务模型校验权限、对象归属、状态及时段。</p>
+  <figure class="diagram">
+    <div class="layers">
+      <div class="layer"><h3>View</h3><span>活动与预约表单<br>浏览器渲染和反馈</span></div>
+      <div class="arrow">→</div>
+      <div class="layer"><h3>Controller</h3><span>HTTP 路由<br>会话与错误响应</span></div>
+      <div class="arrow">→</div>
+      <div class="layer"><h3>Model</h3><span>业务约束与状态<br>持久化访问</span></div>
+      <div class="arrow">→</div>
+      <div class="layer"><h3>SQLite</h3><span>单库表结构<br>事务提交</span></div>
+    </div>
+    <figcaption>图 1. 预约请求的 MVC 调用方向。执行结果通过控制器响应返回浏览器。</figcaption>
+  </figure>
+  <table>
+    <colgroup><col style="width:19%"><col style="width:33%"><col style="width:48%"></colgroup>
+    <thead><tr><th>层或入口</th><th>源码</th><th>本次演示中的作用</th></tr></thead>
+    <tbody>
+      <tr><td>View</td><td><code>src/views/index.html</code><br><code>app.js</code>、<code>i18n.js</code>、<code>style.css</code></td><td>按角色呈现活动、装备、行程和工作台，调用接口并显示结果，支持中英切换。</td></tr>
+      <tr><td>Controller</td><td><code>src/controllers/http.py</code></td><td>认证会话、检查请求、分发 <code>/api/commands/reserve</code> 等命令并返回 JSON。</td></tr>
+      <tr><td>Model</td><td><code>src/models/platform.py</code><br><code>database.py</code></td><td>依据有效报名、活动时段和装备可用情况判定预约，以 SQLite 写事务保存结果。</td></tr>
+      <tr><td>组装与定时</td><td><code>src/app.py</code><br><code>src/models/demo.py</code></td><td>首次初始化演示数据，运行中定时处理活动推进和预约超时。</td></tr>
+    </tbody>
+  </table>
+
+  <h2>数据库连接与设计映射</h2>
+  <p>提交版首次启动创建 14 张应用表，并另建 1 张教学样例版本表。SQLite 启用外键约束和 WAL。关键命令通过 <code>BEGIN IMMEDIATE</code> 串行化写入，失败时回滚。</p>
+  <table>
+    <colgroup><col style="width:33%"><col style="width:33%"><col style="width:34%"></colgroup>
+    <thead><tr><th>Lab 9 设计主题</th><th>本次实现的主要表</th><th>运行中的关联</th></tr></thead>
+    <tbody>
+      <tr><td>活动与报名</td><td><code>activities</code>、<code>registrations</code></td><td>报名引用活动和用户。局部唯一索引约束同一用户同活动的有效报名。</td></tr>
+      <tr><td>装备、预约与交接</td><td><code>equipment</code>、<code>reservations</code></td><td>每条预约记录对应一件装备。报名外键可空，空值代表独立预约。</td></tr>
+      <tr><td>信用、消息与审计</td><td><code>violations</code>、<code>appeals</code>、<code>notifications</code>、<code>audit</code> 等</td><td>保存违规与申诉、消息投递和操作记录。</td></tr>
+    </tbody>
+  </table>
+  <p class="muted small">Lab 9 的 40 表为逻辑设计。当前物理实现将预约明细和交接信息合并写到 <code>reservations</code>，详细差异见第 5 页。</p>
+</section>
+
+<section class="sheet">
+  <p class="label">界面实录 / 普通用户</p>
+  <h1>报名、关联预约与取消联动</h1>
+  <p>以下界面由解压后的提交包实跑取得。普通用户先报名已发布活动，再为该报名指定装备与取还时间。</p>
+  <div class="pair">
+    <figure><img src="qa/activity.png" alt="显示路线、时间、活动安全须知和确认报名操作的活动详情"><figcaption>图 2. 活动详情与报名确认。</figcaption></figure>
+    <figure><img src="qa/reservation.png" alt="显示关联活动、取还时间以及可多选装备的预约表单"><figcaption>图 3. 关联预约与装备选项。</figcaption></figure>
+  </div>
+  <h2>演示路径</h2>
+  <ol>
+    <li>打开有剩余名额的未来活动，核对集合地点、开始时间、报名截止和安全提示，点击“确认报名”。</li>
+    <li>进入“我的行程”，点击“关联装备”。取还时段须覆盖活动，可勾选多个装备实例。任一实例冲突，整次提交回滚。</li>
+    <li>在距活动开始至少 24 小时时取消报名。检查这次关联预约变为已取消，原有其他预约仍保留。</li>
+    <li>停止服务，再用同一数据库启动。重新登录并打开行程，确认该活动报名仍为已取消。</li>
+  </ol>
+  <div class="summary">
+    <p>此次实跑在数据库中核对到活动仍为已发布，本次报名与关联预约均为已取消。SQLite 完整性及外键检查通过。</p>
+  </div>
+</section>
+
+<section class="sheet">
+  <p class="label">界面实录 / 领队与管理员</p>
+  <h1>活动发起与审核发布</h1>
+  <p>领队将草稿送审后，管理员可在待审核列表查看同一活动。审核通过后，普通用户即可看到并报名。</p>
+  <figure class="role-shot"><img src="qa/leader.png" alt="领队工作台显示已提交审核的校园绿道徒步活动"><figcaption>图 4. 领队工作台，校园绿道徒步已提交审核。</figcaption></figure>
+  <figure class="role-shot"><img src="qa/admin.png" alt="管理员工作台显示校园绿道徒步以及审核入口"><figcaption>图 5. 管理员待审核列表，打开审核表单可填写意见并发布。</figcaption></figure>
+  <p class="small muted">领队还可在工作台查看名单和装备交接队列。管理员可查看装备审核、违规申诉、人员权限、统计及操作审计。</p>
+</section>
+
+<section class="sheet">
+  <p class="label">验收记录 / 版本对照</p>
+  <h1>复验结果与需求差异</h1>
+  <p class="small muted">2026 年 12 月 12 日 · Windows · Python 3.12.6 · SQLite 3.45.3 · Microsoft Edge</p>
+  <table class="dense">
+    <colgroup><col style="width:22%"><col style="width:78%"></colgroup>
+    <thead><tr><th>复验项目</th><th>实际结果</th></tr></thead>
+    <tbody>
+      <tr><td>业务与 HTTP</td><td>22 项自动化测试通过。覆盖名额并发、批量预约回滚、取消联动、借还幂等、违规与申诉、通知重试及 HTTP 会话。</td></tr>
+      <tr><td>浏览器</td><td>Edge 冒烟测试通过。覆盖中英切换、报名预约、取消联动、领队送审、管理员审核、统计与审计、390 px 页面布局。</td></tr>
+      <tr><td>独立运行包</td><td>解压后以教学模式启动，三角色操作成功。使用同一数据库重启后，取消记录仍可查询。数据库完整性与外键检查通过。</td></tr>
+    </tbody>
+  </table>
+  <h2>与 Lab 8 A v1.3 的对照</h2>
+  <p class="small">上游基于 SRS V1.1 开发，下列差异用于本地 A v1.3 验收追踪。</p>
+  <table class="dense">
+    <colgroup><col style="width:24%"><col style="width:76%"></colgroup>
+    <thead><tr><th>需求</th><th>当前实现及待对齐项</th></tr></thead>
+    <tbody>
+      <tr><td>FR-04、FR-05、FR-22<br>报名与例外</td><td>报名必须早于开始和显式提供的截止时间。服务端仍需补默认截止规则和名额调整审批。距开始不足 24 小时现由领队带理由代办，A v1.3 要求用户申请、管理员审批。</td></tr>
+      <tr><td>FR-06、FR-13<br>中止与签到</td><td>联动释放未借出预约，保留已借出归还责任和独立预约。中止共用结束状态，签到时间仍存，但已签到报名会被置为取消。中止及签到更正历史需补齐。</td></tr>
+      <tr><td>FR-09、FR-10、FR-21<br>装备与交接</td><td>批量原子预约及未借出的单件取消已实现。批次状态计数待补。归还与验收当前合为一步，待补实际交回、录入、验收三时点及待验收占用规则。</td></tr>
+      <tr><td>FR-15、FR-16<br>限制与申诉</td><td>已实现违规限制及申诉裁决。需按 A v1.3 固定本轮最早三条依据，并将申诉期限起点从通知生成改为首次完整阅读。</td></tr>
+      <tr><td>FR-01、FR-18、NFR<br>部署与验收</td><td>当前使用本机教学账号和验证通道。正式短信或邮件、证据保留与清理、拒绝操作审计仍待对齐。规定负载下性能、2 小时稳定性及正式恢复演练待实测。</td></tr>
+    </tbody>
+  </table>
+  <h2>依据与复现</h2>
+  <div class="refs">
+    <p>依据课程手册《Week 11 Lab》第 2 页，以及同项目的 Lab 7《4+1 架构设计》、Lab 8《软件需求规格说明书》A v1.3 和 Lab 9《数据库设计》。</p>
+    <p>运行 <code>python -m unittest discover -s tests -v</code> 复跑自动化测试。浏览器测试指令见包内 <code>docs/acceptance.md</code>。</p>
+    <p>源码与原始验收文档位于 <a href="https://github.com/kaka1027/2026SDAA-Khan-Muscle/tree/1b16ea7909146366c5d60dfb3e50d98ca5f84db5">GitHub 固定提交 1b16ea7</a>。</p>
+  </div>
+</section>
+</main>
+</html>

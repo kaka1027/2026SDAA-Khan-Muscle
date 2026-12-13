@@ -1,0 +1,102 @@
+@startuml
+!theme plain
+
+skinparam backgroundColor white
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam roundcorner 12
+skinparam dpi 150
+skinparam padding 8
+skinparam nodesep 30
+skinparam ranksep 40
+
+skinparam defaultFontColor #574238
+skinparam ArrowColor #887568
+skinparam ArrowFontColor #574238
+skinparam titleFontColor #574238
+skinparam captionFontColor #574238
+skinparam actor {
+  BackgroundColor white
+  BorderColor #887568
+  FontColor #574238
+}
+skinparam rectangle {
+  BackgroundColor #FFFBEB
+  BorderColor #BCA477
+  FontColor #574238
+}
+skinparam package {
+  BackgroundColor #FFFBEB
+  BorderColor #BCA477
+  FontColor #574238
+}
+skinparam usecase {
+  BackgroundColor #EEF7F2
+  BorderColor #7A9B87
+  FontColor #574238
+}
+skinparam state {
+  BackgroundColor #EEF7F2
+  BorderColor #7A9B87
+  FontColor #574238
+  AttributeFontColor #574238
+  BackgroundColor<<boundary>> #FFFBEB
+  BorderColor<<boundary>> #BCA477
+  BackgroundColor<<exception>> #FFF1F3
+  BorderColor<<exception>> #C7959C
+  BackgroundColor<<record>> #F4F1FA
+  BorderColor<<record>> #A59AB9
+}
+skinparam rectangle {
+  BackgroundColor<<service>> #F4F1FA
+  BorderColor<<service>> #A59AB9
+}
+skinparam note {
+  BackgroundColor #FFF7E6
+  BorderColor #BCA477
+  FontColor #574238
+}
+hide stereotype
+
+skinparam defaultFontSize 20
+skinparam titleFontSize 26
+skinparam actorFontSize 21
+skinparam packageFontSize 20
+skinparam rectangleFontSize 20
+skinparam usecaseFontSize 20
+skinparam stateFontSize 20
+skinparam ArrowFontSize 18
+skinparam noteFontSize 18
+skinparam captionFontSize 17
+skinparam nodesep 22
+skinparam ranksep 30
+skinparam dpi 150
+
+
+title 装备预约状态图
+hide empty description
+state "待取用" as PP
+state "已借出" as B
+state "逾期" as O <<exception>>
+state "已完成" as DONE <<record>>
+state "已取消" as C <<exception>>
+[*] --> PP : 预约成功
+PP --> B : 管辖领队确认借出\n[处于取用时段与已保存的服务窗口内；\n实物可交付，前单已归还验收]
+PP --> C : 借出前：用户取消／管理员异常裁定\n／取消联动／到达取用截止时间
+B --> DONE : 管辖领队归还验收\n／记录完好情况并释放占用
+B --> O : 当前时间 > 应还时间\n[尚未归还]
+O --> DONE : 管辖领队归还验收\n／记录完好情况并释放占用
+note right of PP
+  预约取用时间 ≤ 当前时间 < 取用截止时间
+  截止时间＝min（预约取用时间＋2小时，应还时间）
+  到期未取自动取消，不自动记违规。
+  锁定／异常属于附加标记，不是主状态。
+end note
+note left of O
+  阻止该实例的新预约与交付。
+  保留已有后单，并提示风险。
+end note
+caption 按单件预约明细绘制，实物交接仅由管辖领队确认。\n活动取消不免除已借出装备的归还义务。
+
+@enduml

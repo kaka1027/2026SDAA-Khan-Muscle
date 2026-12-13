@@ -1,0 +1,22 @@
+{
+  "docx_sha256": "ab56edd768b813574c2bc48693d678b7dbb84313313995295a5e3e2555cf1bf6",
+  "source_sha256": "6374e272a6ca792affc63e0a7de110f57b3aef185c40033a0eb7afae7eba32f6",
+  "tables": 44,
+  "cells": 2109,
+  "table_differences": [],
+  "body_blocks": 139,
+  "unmatched_body_blocks": [],
+  "embedded_pngs_in_order": 7,
+  "same_embedded_pngs": true,
+  "body_blocks_with_added_list_number": 11,
+  "visual_review": {
+    "pages": 26,
+    "figures_on_pages": [
+      2,
+      3,
+      4
+    ],
+    "rendered_issue": "? 26 ???????????? 25 ?????????????",
+    "repeat_table_headers": 44
+  }
+}

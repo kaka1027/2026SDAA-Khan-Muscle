@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block title %}{{ '编辑活动' if activity else '新建活动' }}{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('activity.detail', activity_id=activity.id) if activity else url_for('activity.index') }}">‹ {{ '返回活动详情' if activity else '返回活动列表' }}</a></p>
+<h1>{{ '编辑活动' if activity else '新建活动' }}</h1>
+<form class="card stack" method="post">
+  {{ csrf() }}
+  <label>活动标题<input name="title" maxlength="160" required value="{{ activity.title if activity else '' }}"></label>
+  <label>活动说明<textarea name="description" maxlength="2000" required rows="3">{{ activity.description if activity else '' }}</textarea></label>
+  <div class="grid">
+    <label>集合地点<input name="meeting_location" maxlength="300" required value="{{ activity.meeting_location if activity else '' }}"></label>
+    <label>难度
+      <select name="difficulty" required>
+        {% for code in ('EASY', 'MODERATE', 'HARD') %}<option value="{{ code }}"{% if activity and activity.difficulty == code %} selected{% endif %}>{{ code|activity_label }}</option>{% endfor %}
+      </select>
+    </label>
+  </div>
+  <label>路线<textarea name="route" maxlength="2000" required rows="2">{{ activity.route if activity else '' }}</textarea></label>
+  <label>安全提示<textarea name="safety_notes" maxlength="2000" required rows="2">{{ activity.safety_notes if activity else '' }}</textarea></label>
+  <div class="grid">
+    <label>开始时间<input type="datetime-local" name="starts_at" required value="{{ activity.starts_at|activity_time('%Y-%m-%dT%H:%M') if activity else '' }}"></label>
+    <label>结束时间<input type="datetime-local" name="ends_at" required value="{{ activity.ends_at|activity_time('%Y-%m-%dT%H:%M') if activity else '' }}"></label>
+    <label>报名截止时间（留空使用开始时间）<input type="datetime-local" name="registration_deadline_at" value="{{ activity.registration_deadline_at|activity_time('%Y-%m-%dT%H:%M') if activity and activity.registration_deadline_at != activity.starts_at else '' }}"></label>
+    <label>人数上限<input type="number" min="1" max="999999" step="1" name="capacity" required value="{{ activity.capacity if activity else '' }}"></label>
+  </div>
+  <p>时间均按北京时间填写。负责人为 {{ g.user.display_name }}。</p>
+  <div class="actions"><button type="submit" class="button">保存草稿</button></div>
+</form>
+{% endblock %}

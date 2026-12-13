@@ -1,0 +1,97 @@
+task14 ed2
+Task 14 — Cross-Validation of Requirements and 
+Architecture​
+Project: Outdoor Activity and Equipment Sharing Platform​
+Requirements Baseline: SRS_draft_v1​
+Design Documents: Task 11 Module Division, Task 12 UML Diagrams, Task 13 Module 
+Dependencies and Deployment, E Group Database Design Draft v0.3​
+14.1 Purpose and Scope​
+This task checks whether the current architecture covers the requirements in the SRS and 
+whether the module responsibilities, UML diagrams and database design are consistent.​
+The review covers both functional requirements (FR) and non-functional requirements (NFR), 
+including P0 and P1 requirements. It also checks the main rules in Appendices A and B.​
+The results are based on the current design documents. They show whether the design has 
+considered a requirement, not whether the software has passed testing.​
+The following terms are used:​
+•
+Covered: The requirement has an identifiable module or design component.​
+•
+Partially covered: The main responsibility is identified, but some rules or interactions need 
+more detail.​
+•
+To verify: The requirement needs further confirmation in the detailed design or 
+implementation.​
+14.2 Functional Requirements Coverage​
+The following table maps the functional requirements to the eight modules and identifies the 
+main points that need to be checked.
+
+
+The table identifies an architectural owner for every FR group. However, some requirements 
+contain several detailed sub-rules. These still need to be checked individually during detailed 
+design and testing.​
+14.3 Module and Database Consistency​
+The domain class diagram and ER diagram from E Group are used to check whether the main 
+business objects have corresponding modules.​
+
+The main entities are consistent with the module division. However, having the required tables 
+does not by itself prove that all business rules are implemented.​
+14.4 Cross-Module Business Rule Checks​
+Some SRS requirements need several modules to update information together. These are the 
+main cases that require cross-validation.​
+
+These checks are particularly important because a mistake in one module may affect records 
+managed by another module.​
+14.5 Bulk Reservation and Status Validation​
+The updated SRS gives detailed rules for bulk reservations in FR-21, FR-21.1 and FR-21.2.​
+
+M05 is responsible for reservation validation and item states, while M06 provides checkout and 
+return information.​
+The overall reservation status must be calculated from its items rather than stored as a separate 
+state that can change those items.​
+The SRS also provides examples in Appendix D. D04 and D05 can be used later to verify the 
+derived summary rules.​
+14.6 Architecture and Deployment Validation​
+
+The Package, Component and Deployment Diagrams are checked against the requirements and 
+the module responsibilities.
+The Deployment Diagram meets the main structural requirements of Task 13.​
+The centralized database design also provides a suitable basis for coordinating related records. 
+However, the exact transaction and recovery mechanisms still need to be checked during 
+implementation.​
+
+14.7 Non-Functional Requirements Coverage​
+The SRS includes non-functional requirements that affect architecture, deployment and 
+implementation.​
+
+
+The current Deployment Diagram shows the main running components but does not show a 
+backup system, recovery environment or detailed security mechanisms.​
+These are not necessarily errors in a high-level deployment diagram. They should be described 
+in the detailed deployment and implementation documents and verified during testing.​
+14.8 Issues Requiring Follow-Up​
+The following items remain open after comparing the current documents.​
+Additional Cross-Validation Findings​
+
+Review Status​
+The current module and deployment design has been updated to address the known FR-21 and 
+FR-29 issues. The main responsibilities are identifiable, and the architecture includes the 
+required deployment components.​
+
+However, the review cannot yet be considered complete. Full sub-requirement traceability and 
+confirmation of unresolved SRS questions are still required before final sign-off.​
+These issues should be checked with the relevant team members before the final submission. 
+They should not be marked as resolved until the corresponding design or test evidence is 
+available.​
+14.9 Conclusion​
+The current architecture provides identifiable modules for the main functional requirements in 
+the SRS. The domain class diagram and ER diagram are also generally consistent with the 
+module division.​
+The design separates equipment reservations from physical handover, supports item-level 
+reservation records and uses a centralized database for shared business information. The 
+Deployment Diagram includes the browser, application server, database, attachment storage 
+and external SMS/email service.​
+Several areas still need further work, especially responsibility transfer, derived reservation 
+summaries, dashboard queries, backup and recovery, and cross-module consistency.​
+The current documents provide a reasonable basis for implementation, but this review does not 
+establish full requirements compliance. A detailed FR/NFR traceability matrix and actual test 
+evidence are still needed before final acceptance.​

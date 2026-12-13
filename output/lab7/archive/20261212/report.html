@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Lab 7 4+1 架构设计</title>
+<style>
+@page { size:A4; }
+* { box-sizing:border-box; }
+body { margin:0; color:#202d36; font:10.5pt/1.58 'Microsoft YaHei', 'Noto Sans SC', sans-serif; }
+.sheet { break-after:page; }
+.sheet:last-child { break-after:auto; }
+.eyebrow { color:#3e6276; font-size:10pt; font-weight:700; margin:0 0 4mm; letter-spacing:0.055em; }
+h1,h2,h3 { color:#172a36; line-height:1.32; margin:0; }
+h1 { font-size:26pt; margin-bottom:3mm; }
+h2 { font-size:20pt; margin-bottom:4mm; }
+h3 { font-size:13pt; margin:5mm 0 2mm; }
+.project { font-size:15pt; color:#284b5f; line-height:1.5; margin:0 0 7mm; }
+p { margin:0 0 3mm; }
+ul { margin:0 0 3mm; padding-left:5mm; }
+li { margin:0 0 1.3mm; }
+.intro { font-size:11.5pt; }
+.muted { color:#50626f; }
+.small { font-size:9pt; line-height:1.5; }
+table { width:100%; margin:3mm 0 5mm; border-collapse:collapse; table-layout:fixed; font-size:9.3pt; line-height:1.45; }
+th,td { border:0.55pt solid #cfdae1; padding:1.9mm 2.2mm; vertical-align:top; overflow-wrap:anywhere; }
+th { text-align:left; color:#203746; background:#eaf0f4; font-weight:700; }
+tbody tr:nth-child(even) { background:#f8fafb; }
+.trace th,.trace td { padding:1.7mm 2mm; }
+.meta th:first-child,.meta td:first-child { width:24%; }
+.note { margin:3mm 0 0; color:#435765; }
+figure { margin:3mm 0 5mm; text-align:center; break-inside:avoid; }
+figure img { display:block; max-width:100%; max-height:var(--figure-height,130mm); margin:0 auto 2mm; }
+figcaption { color:#3a505e; font-size:9pt; line-height:1.5; }
+.fragment { color:#4c6270; margin-bottom:4mm; }
+</style>
+</head>
+<body>
+<section class="sheet">
+  <div class="eyebrow">软件体系结构与设计　Lab 7</div>
+  <h1>4+1 架构设计</h1>
+  <div class="project">户外健身活动与共享装备协同调度平台</div>
+  <p class="intro">大家平时在浏览器里报名户外活动、预约公共装备，或者在临近出发时提交例外取消申请。现场工作则由领队把关：带队领队组织活动并登记签到，装备的管辖领队当面确认借出和归还验收，管理员负责审核、例外审批与争议裁决。实物交接发生在线下，平台负责把每一步的约定、履约事实和凭证清楚地记下来。</p>
+  <p>整个应用采用清晰的分层结构。浏览器对接 Web 页面和应用 API；后端把业务拆成八个模块，部署在同一个应用服务器里，统一通过数据访问层读写一个集中数据库。系统把活动报名、单件预约明细和现场交接记录分开存储，既分清了线上排期和线下履约，也能在活动取消时准确释放名额和未借出的装备档期。</p>
+  <h3>视图与阅读入口</h3>
+  <table class="meta"><thead><tr><th>视图</th><th>主要回答什么问题</th><th>对应图表与说明</th></tr></thead><tbody>
+    <tr><td>场景视图（+1）</td><td>系统面向哪些人，他们平时用来办什么事</td><td>图 1、关键用例</td></tr>
+    <tr><td>逻辑视图</td><td>核心业务对象有哪些，责任和历史记录怎么挂钩</td><td>图 2–4、实体对应关系</td></tr>
+    <tr><td>进程视图</td><td>请求进来后怎么协作，哪些写入必须打包成败</td><td>图 5–8、图 11–12、并发与恢复规则</td></tr>
+    <tr><td>开发视图</td><td>后端代码和模块怎么划分，彼此怎么依赖</td><td>图 9、模块职责和依赖</td></tr>
+    <tr><td>物理视图</td><td>程序和数据分别跑在哪儿，外部服务怎么接</td><td>图 10、连接和恢复约束</td></tr>
+  </tbody></table>
+  <h3>贯穿各视图的设计约束</h3>
+  <ul>
+    <li>所有资格和截止判断都以服务器时钟为准，页面统一按 Asia/Shanghai 显示。提交报名必须严格早于有效截止时间和活动开始时间；如果活动没单独设提前截止，就以开始时间为准。</li>
+    <li>每次请求都在服务端核对身份、当前角色和对象归属。领队只能操作自己带的活动和管辖装备；同一账号不能同时担任领队和管理员，也不能切换角色给自己审核。领队和管理员以普通成员身份报名时，同样占名额。</li>
+    <li>关键状态和档期占用都在集中数据库里统一更新。附件文件放进受控文件存储，数据库里保存元数据、权限关联和审计线索。项目最终交付完整可运行系统及配套的设计、测试和用户文档。</li>
+  </ul>
+  <p class="small muted">本设计依据 Lab 7 实验手册、软件需求规格说明书 A v1.3、Lab 9 集中式数据库约束及课程 4+1 视图讲义编写。</p>
+</section>
+<section class="sheet">
+  <div class="eyebrow">场景视图</div>
+  <h2>参与者与关键用例</h2>
+  <p>这里的“参与者”包括普通用户，也包括符合报名条件的领队和管理员；一旦他们切回领队或管理员身份处理管理事项，服务端会另外校验对应权限。图里的装备借出和归还验收，统一由该装备的管辖领队当面确认。</p>
+  <figure style="--figure-height:100mm"><img src="figures/fig01-use-cases.svg" alt="参与者、领队和管理员与八个用例之间的关联"><figcaption>图 1　角色与关键用例</figcaption></figure>
+  <table class="trace"><colgroup><col style="width:17%"><col style="width:24%"><col></colgroup><thead><tr><th>用例</th><th>核心操作</th><th>触发条件、结果与例外处理</th></tr></thead><tbody>
+    <tr><td>UC-B01</td><td>活动提交与审核发布</td><td>领队填完必填项后送审。管理员只要在活动开始前批准就能发布；如果驳回，必须写明理由并退回草稿。</td></tr>
+    <tr><td>UC-B02</td><td>活动报名</td><td>系统依次检查活动状态、用户资格、截止时间和剩余名额。最后一个名额只放行一个人，重复提交不会多占名额。</td></tr>
+    <tr><td>UC-B03</td><td>报名取消与例外审批</td><td>离开始还有 24 小时以上可直接取消；不足 24 小时须在开始前提例外申请，管理员可在开始后继续批。审批前原报名仍有效，已签到或已完成时直接关闭待审申请。</td></tr>
+    <tr><td>UC-B04</td><td>装备预约</td><td>逐件核查装备状态、取还时间窗、现有占用和用户资格。关联预约要核对本人有效报名并覆盖活动时段；一次约多件时，任一件失败整单回滚。</td></tr>
+    <tr><td>UC-B05</td><td>装备借出与归还验收</td><td>管辖领队当面核验人和实物后再登记借出，归还时把实际交回、系统录入和验收完成三个时间分开记，验收通过才释放剩余档期。</td></tr>
+    <tr><td>UC-B06</td><td>活动取消或中止</td><td>按活动阶段和原因更新报名和尚未借出的关联明细，保留已经借出装备的归还责任，并通知操作前所有有效报名者。</td></tr>
+    <tr><td>UC-B07</td><td>违规与限制评估</td><td>迟还由系统自动记，缺席和损坏由管理员核定。核对来源、发生时间和未消费记录后，再决定是否触发新一轮限制。</td></tr>
+    <tr><td>UC-B08</td><td>违规申诉与裁定</td><td>从系统记下用户首次完整阅读详情起算 7 天。管理员写明理由后裁定，申诉成立时撤销违规并按规则提前解除限制。</td></tr>
+  </tbody></table>
+</section>
+<section class="sheet">
+  <div class="eyebrow">逻辑视图</div>
+  <h2>活动与参与记录</h2>
+  <p>活动记录保存着当前负责人、有效报名截止、人数上限和生命周期状态。报名记录把用户和活动连起来，而签到、签到更正以及例外取消申请则单独建表，把现场参与事实和审核往来清清楚楚地分开留痕。</p>
+  <figure style="--figure-height:135mm"><img src="figures/fig02-activity-classes.svg" alt="用户、活动、报名、签到与审核记录的类图"><figcaption>图 2　活动与报名领域类图</figcaption></figure>
+  <h3>对象与业务规则</h3>
+  <ul>
+    <li>同一个人对同一场活动最多只能有一条有效报名。如果取消后想重新报，满足条件时会新建一条记录，原来的取消记录和审批结果都原样留着。</li>
+    <li>活动发布前每次审核的决定和理由都会保存。已发布但还没开始的活动，加名额可以直接改并记审计；想减名额必须找管理员审批，批准那一刻还要重新核对当前有效报名人数。</li>
+    <li>活动正常结束由系统到点推进，领队再给已签到的成员确认完成。如果是中途叫停（中止），已签到或已完成的报名保留原状态和事实并标为终结，其余报名统一记为活动中止。</li>
+  </ul>
+  <p class="small muted">对应 Lab 9 的活动、活动审核、名额调整申请、报名、签到和例外取消申请。关联需求：FR-03–FR-06、FR-22。</p>
+</section>
+<section class="sheet">
+  <div class="eyebrow">逻辑视图</div>
+  <h2>装备预约与交接</h2>
+  <p>用户提交的一张预约单里可以包含一件或多件装备，每一件对应一条独立的预约明细，并锁定当时生效的资料版本。如果这次是跟着活动借装备，预约单就挂在本人有效报名上；单独借用时，报名引用留空即可。</p>
+  <figure style="--figure-height:126mm"><img src="figures/fig03-equipment-classes.svg" alt="装备类型、装备实例、资料版本、预约单、预约明细和交接记录的类图"><figcaption>图 3　装备与预约领域类图</figcaption></figure>
+  <h3>事实和派生显示</h3>
+  <ul>
+    <li>每件装备实例的标识固定不变。审核只针对当次提交的资料版本，待审期间有改动就得重审。已批版本决定新预约的类型、编号、交接地点和服务时间，老明细沿用原约定版本（见 FR-07.1.3）。</li>
+    <li>每件装备的借还结果记在各自明细里。“待验收”由交接时间派生，页面显示“借用中”并附提示。实际交回不晚于录入、验收不早于实际交回；维修、锁定和异常各自保留，更正事实须留原值和证据（见 FR-10.1.3）。</li>
+    <li>整张预约单的状态由明细汇总得出：全取消就显示“已取消”，全完成显示“已完成”，既有取消又有完成则显示“已结束”。只要还有没办完的件，就按逾期未还、待验收、借用中、待取用的优先级给出主提示，部分取消和部分借出另列件数。</li>
+  </ul>
+  <p class="small muted">对应 Lab 9 的装备类型、装备实例、资料版本、预约单、预约明细、交接、报损与换装记录。关联需求：FR-07–FR-11、FR-21、FR-23、FR-27、FR-30。</p>
+</section>
+<section class="sheet">
+  <div class="eyebrow">逻辑视图</div>
+  <h2>责任移交与违规申诉</h2>
+  <p>领队卸任或调整时，交接清单会列出他手头所有未结束的活动、管辖装备和还没完结的借还单。违规记录都挂着具体的来源单据，管理员看证据处理缺席、损坏和申诉；限制依据表则专门锁住这一轮处罚真正用掉的那三条违规。</p>
+  <figure style="--figure-height:105mm"><img src="figures/fig04-governance-classes.svg" alt="用户、责任移交、违规、申诉和限制依据的类图"><figcaption>图 4　管理与裁定领域类图</figcaption></figure>
+  <table class="meta"><thead><tr><th>业务对象</th><th>关联方式与处理边界</th></tr></thead><tbody>
+    <tr><td>责任移交</td><td>清单必须先由在任且启用的接任领队确认，再交给管理员批准。批准前系统会重新核对清单，如果期间内容变了，必须重新确认。批准后责任和权限同步切换，历史负责人继续留档。</td></tr>
+    <tr><td>违规与申诉</td><td>迟还和损坏挂在预约明细上，缺席挂在报名记录上，同一来源同一种违规不能重复算。首次完整阅读时间记在违规记录上；一条违规可以多次申诉并留存历史，但同一时间最多只能有一份待审申诉。</td></tr>
+    <tr><td>本轮限制与依据</td><td>用户当前没有生效限制时，系统在（评估时刻减 30 天，评估时刻］区间里，按事件时间和记录编号挑出最早的三条有效、未消费违规作为固定依据，并永久标记已消费。限制持续 30 天，只拦新增报名和预约；一旦撤销导致依据不足三条，立即解除限制。</td></tr>
+    <tr><td>通知、证据及审计</td><td>通知任务绑定接收人和业务事件，站内消息记录已读状态，发送尝试表单独记录哪一步失败。图片等附件跟着所属业务对象做权限控制，审计和更正表则完整留住原始事实和改动轨迹。</td></tr>
+  </tbody></table>
+  <p class="small muted">关联需求：FR-02、FR-14–FR-18、FR-23–FR-26、NFR-05。具体表结构、字段和基数见 Lab 9。</p>
+</section>
+<section class="sheet">
+  <div class="eyebrow">进程视图</div>
+  <h2>活动审核发布与报名签到</h2>
+  <p>活动管理模块 M02 盯紧审核和状态流转，报名管理模块 M03 负责管名额和参与记录。每次写入前都会当场重查资格和截止时间，哪怕后台定时任务晚跑了几秒，也不会放过已经过期的操作。</p>
+  <figure style="--figure-height:158mm"><img src="figures/fig05-activity-flow.svg" alt="活动创建、审核、发布、报名、签到、正常结束和中止的活动图"><figcaption>图 5　活动组织与参与活动图</figcaption></figure>
+  <h3>报名与减额共用检查边界</h3>
+  <p>用户点报名和管理员批减少名额，都会竞争同一条活动记录的互斥锁。拿到锁之后，系统再统一检查活动是否已发布、有没有过有效截止或开始时间、当前有效报名数以及是否重复报名。如果并发报名先一步占满了名额，减额审批就得按新人数重新核对；反过来减额先批下来，新报名就按缩减后的上限判断。网络抖动时，前端凭请求编号查询提交结果即可。</p>
+  <p class="small muted">关联用例：UC-B01、UC-B02。需求：FR-03–FR-06、FR-22、NFR-SAF-01、NFR-08、NFR-09。</p>
+</section>
+<section class="sheet">
+  <div class="eyebrow">进程视图</div>
+  <h2>装备预约、借出与归还验收</h2>
+  <p>装备预约管理 M05 负责查资格和档期，装备资产管理 M04 提供实物信息和已批版本，装备交接管理 M06 负责盯紧线下借出和归还验收。预约单一旦落库，后面借出、交回和验收就按明细逐件推进。</p>
+  <figure style="--figure-height:167mm"><img src="figures/fig06-equipment-flow.svg" alt="装备预约、取用截止、借出、迟还、交回和归还验收的活动图"><figcaption>图 6　装备预约与交接活动图</figcaption></figure>
+  <p>计划占用按左闭右开区间 [取用时间, 应还时间) 计算，上一单的应还时间和下一单的取用时间刚好接上时允许预约，但真正往外借之前，必须确认上一单已经验收完。东西交回来了但还没验收，页面不再显示当前逾期，真实发生过的迟还记录仍保留，同时继续拦住新预约和再次借出。如果是用户按时还了、领队晚录入造成的误罚，按 FR-14.1.3 留痕撤销并马上重算限制。</p>
+  <p class="small muted">关联用例：UC-B04、UC-B05、UC-B07。需求：FR-07–FR-11、FR-14、FR-21、FR-23、FR-27、FR-30。</p>
+</section>
+<section class="sheet">
+  <div class="eyebrow">进程视图</div>
+  <h2>跨模块交互与联动取消</h2>
+  <p>取消操作往往同时牵扯活动名额和装备档期，所以交由应用编排层统一协调。不管是用户直接退报、例外获批，还是整场活动取消或中止，都会先按 SRS 核对触发条件，通过后在一个事务里同时落库核心状态和通知任务。</p>
+  <figure style="--figure-height:92mm"><img src="figures/fig07-cancellation-sequence.svg" alt="取消协调器调用活动报名和预约交接，原子保存并在提交后处理通知的顺序图"><figcaption>图 7　取消联动与异步通知顺序图</figcaption></figure>
+  <h3>联动前后的状态</h3>
+  <table class="meta"><thead><tr><th>触发场景</th><th>系统怎么处理</th></tr></thead><tbody>
+    <tr><td>报名直接取消</td><td>离活动开始还有至少 24 小时可以直接退；不到 24 小时就必须在开始前提交例外申请。</td></tr>
+    <tr><td>例外获批</td><td>管理员写明理由并确认报名仍可取消。如果成员已经签到或完成，就直接关闭待审申请；真是误记了签到，得先走受控更正。</td></tr>
+    <tr><td>活动取消或中止</td><td>还没开始可以取消，已经开始只能中止并记为已结束。系统同步处理受影响的报名和待审例外，保留真实参与事实，中止不记缺席，并通知操作前所有有效报名者。</td></tr>
+    <tr><td>关键字段修改</td><td>活动已发布、未开始且还没人报名时，撤回草稿重审即可。一旦有人报了名，就必须取消原活动并新建草稿重审，让大家重新报名。调人数上限另走 FR-04.2.2。</td></tr>
+  </tbody></table>
+  <p>联动取消只动那些还没借出去的关联预约明细；已经拿到手的装备照常要还，跟活动无关的独立预约也不受影响。名额、明细和占用在同一个事务里一起改完；后面的通知如果生成、保存或推送失败，各自记账重试，绝不反过来回滚已经成功的取消结果。</p>
+  <p class="small muted">关联用例：UC-B03、UC-B06。需求：FR-04、FR-13、FR-17、FR-18、FR-22、NFR-SAF-02、NFR-08。</p>
+</section>
+<section class="sheet">
+  <div class="eyebrow">进程视图</div>
+  <h2>预约与交接的事务边界</h2>
+  <figure style="--figure-height:115mm"><img src="figures/fig07a-reservation-sequence.svg" alt="参与者提交预约后由管辖领队分别确认借出、交回与验收的顺序图"><figcaption>图 8　预约申请与实物交接顺序图</figcaption></figure>
+  <table class="meta"><thead><tr><th>并发或同步场景</th><th>提交顺序、重试与异常处理</th></tr></thead><tbody>
+    <tr><td>同一装备并发预约</td><td>提交时按装备编号固定顺序加锁，重新检查整张单子里的每件装备和时段；只要有一件撞期或不可用，整笔预约都不生效。预约成功后则允许按单件取消并单独释放档期。</td></tr>
+    <tr><td>预约、取消与换装</td><td>操作都以当前明细状态和当初约定的条件为准。换装需要用户同意，并由管理员在取用截止前确认；系统同步核查新装备，把释放旧占用和建立新占用放在同一事务里提交。</td></tr>
+    <tr><td>归还和逾期扫描</td><td>现场交回、验收和后台逾期扫描共享同一条明细的串行锁，防止撞车。逾期统一按应还时刻记账，重复扫描直接复用结果；过了取用截止没来拿，系统只释放档期，不自动记违规。</td></tr>
+    <tr><td>责任移交</td><td>管理员点批准前，系统会再核一遍接收人资格和清单版本；清单只要有变动就得重新确认。批准时把未结束活动、装备、未完结借还和权限打包切给接任者。</td></tr>
+    <tr><td>后台任务</td><td>定时任务负责补齐活动结束、预约超时和限制到期等状态，但业务入口不等任务，收到请求就当场判资格。任务失败时记下对象、原因和请求编号，重试按原事件去重。</td></tr>
+  </tbody></table>
+  <p class="small muted">关联需求：FR-02、FR-07–FR-10、FR-14、FR-15、FR-17、FR-20、FR-21、FR-26、NFR-08、NFR-09。</p>
+</section>
+<section class="sheet">
+  <div class="eyebrow">开发视图</div>
+  <h2>应用组件与业务模块</h2>
+  <p>Web 应用负责页面和工作台，应用 API 统一做登录校验、入参检查和结果查询。工作台待办和统计由应用层按角色汇总，跨模块流程交给应用编排层，读写统一收口到数据访问层。后台执行器复用同一套业务规则。</p>
+  <figure style="--figure-height:90mm"><img src="figures/fig08-component.svg" alt="Web 应用、API、应用编排、八个业务模块、后台执行器和数据访问层的组件图"><figcaption>图 9　应用组件图</figcaption></figure>
+  <table class="trace"><colgroup><col style="width:26%"><col></colgroup><thead><tr><th>模块</th><th>主要职责与依赖关系</th></tr></thead><tbody>
+    <tr><td>M01 身份与访问控制</td><td>管账号、登录会话、角色权限、对象归属和账号停用；责任移交时配合应用编排同步切换权限。</td></tr>
+    <tr><td>M02 活动管理</td><td>管活动资料、审核发布、关键变更和名额调整；取消联动时调用 M03、M05，并向 M06 查已借出事实。</td></tr>
+    <tr><td>M03 报名管理</td><td>管报名名额、现场签到、签到更正和例外取消申请；校验时读取 M02 的活动边界和 M07 的限制状态。</td></tr>
+    <tr><td>M04 装备资产管理</td><td>管装备台账、唯一资产编号、资料版本、服务窗口和在役状态，给 M05 和 M06 提供权威资料。</td></tr>
+    <tr><td>M05 装备预约管理</td><td>管批量预约、冲突判断、单件取消和整单状态汇总；读取 M03 的有效报名、M04 的实例、M06 的交接和 M07 的限制。</td></tr>
+    <tr><td>M06 装备交接管理</td><td>管线下借出、交回、归还验收和报损登记；读取 M04 的管辖归属和 M05 的预约约定，并对外提供履约事实。</td></tr>
+    <tr><td>M07 违规与申诉管理</td><td>管逾期、缺席、损坏认定、30 天限制轮次和申诉裁决；核查时读取 M03 的签到记录和 M06 的交接证据。</td></tr>
+    <tr><td>M08 通知与审计</td><td>管站内消息、发送重试、业务事件留痕和操作审计，接收其他七个模块发来的通知任务与审计记录。</td></tr>
+  </tbody></table>
+</section>
+<section class="sheet">
+  <div class="eyebrow">物理视图</div>
+  <h2>部署节点与连接</h2>
+  <p>大家平时直接用手机或电脑浏览器访问平台。后端的 Web 页面、API、八个业务模块、数据访问层和后台执行器都跑在应用服务器上。所有结构化业务数据集中存在一个关系数据库里，图片等附件放在受控存储中，必须经过应用层鉴权才能读写。</p>
+  <figure style="--figure-height:117mm"><img src="figures/fig09-deployment.svg" alt="浏览器、应用服务器、共享数据库、附件存储、外部服务与备份的部署图"><figcaption>图 10　平台部署图</figcaption></figure>
+  <table class="meta"><thead><tr><th>节点连接</th><th>部署与运维约定</th></tr></thead><tbody>
+    <tr><td>浏览器至应用</td><td>正式环境强制走 HTTPS，接口用 JSON 返回业务码、提示语和请求编号。本机调试允许 HTTP，所有外部服务密钥都只留在服务端。</td></tr>
+    <tr><td>应用至数据节点</td><td>应用统一读写集中数据库和受控附件存储，每次访问先核对记录归属，数据库保存权限判断和关联线索。到期证据清理与恢复重放按 NFR-05 执行。</td></tr>
+    <tr><td>应用至外部服务</td><td>短信和邮件负责验证码与外部推送。验证通道出故障时按 SRS 规则切备用渠道；推送失败自动重试，站内消息照常可读。地图服务异常时退回显示纯文字地址。</td></tr>
+    <tr><td>备份与恢复</td><td>每天把数据库、附件、配置和必需的恢复密钥材料独立备份到外部位置。要求恢复点距故障不超过 24 小时，2 小时内把核心业务拉起来并做完一致性核查。</td></tr>
+  </tbody></table>
+  <p class="small muted">具体选哪种数据库引擎和托管环境由实现阶段决定。依据：SRS §2.4–3.4、FR-17、NFR-03–NFR-05、NFR-07。</p>
+</section>
+<section class="sheet">
+  <div class="eyebrow">需求追踪</div>
+  <h2>功能需求与设计对应</h2>
+  <p>这张表按 SRS 主编号梳理了每组功能需求在架构里的落点。更细的子编号规则以 SRS 正文和附录为准，对应的实体和表结构见 Lab 9。</p>
+  <table class="trace"><colgroup><col style="width:19%"><col style="width:25%"><col style="width:25%"><col></colgroup><thead><tr><th>需求编号</th><th>对应视图与图表</th><th>主要负责模块</th><th>架构中落实的记录或规则</th></tr></thead><tbody>
+    <tr><td>FR-01、FR-02、FR-26</td><td>图 1、图 4、图 9</td><td>M01、应用编排、M02、M04、M06</td><td>用户、当前角色、会话、责任移交与清单；清单变动后必须重确认，权限随责任一并移交。</td></tr>
+    <tr><td>FR-03、FR-04</td><td>UC-B01、UC-B06，图 2、5、7、11、12</td><td>M02、M03、M05</td><td>活动资料、审核历史、名额调整、关键字段修改和活动中止事实。</td></tr>
+    <tr><td>FR-05、FR-06、FR-22</td><td>UC-B02、UC-B03，图 2、5、7</td><td>M02、M03、M07、M08</td><td>有效报名、容量校验、签到及更正、例外取消申请、名单导出和操作审计。</td></tr>
+    <tr><td>FR-07、FR-30</td><td>UC-B04、UC-B05，图 3、6、8</td><td>M04、M05、M06</td><td>装备资料及审核版本、唯一实物标识、用户同意的换装、临时锁定与异常提示。</td></tr>
+    <tr><td>FR-08、FR-11、FR-21、FR-27</td><td>UC-B04，图 3、6、8</td><td>M03、M04、M05、M06</td><td>关联有效报名、预约单与逐件明细、时段占用和借期上限，整单状态从明细现算。</td></tr>
+    <tr><td>FR-09、FR-10、FR-23</td><td>UC-B05，图 3、6、8</td><td>M04、M05、M06</td><td>现场借出；分开记实际交回、录入和验收时间；报损说明及受控图片附件。</td></tr>
+    <tr><td>FR-12、FR-13</td><td>UC-B03、UC-B06，图 3、7、12</td><td>M02、M03、M05、M06、M08</td><td>个人记录与按权限汇总的准备视图；取消时原子更新报名、名额、明细和占用。</td></tr>
+    <tr><td>FR-14、FR-15、FR-16、FR-25</td><td>UC-B07、UC-B08，图 4、6、8</td><td>M03、M06、M07</td><td>违规来源去重、首次完整阅读起算申诉、固定三条限制依据、严重程度分类和撤销。</td></tr>
+    <tr><td>FR-17、FR-18、FR-24、FR-28</td><td>图 4 说明、图 7、9、10</td><td>M08、M01、后台执行器</td><td>通知任务、分阶段失败尝试、普通提醒偏好、不可关闭的重要提醒和操作审计。</td></tr>
+    <tr><td>FR-19、FR-20、FR-29</td><td>图 8、9 及应用层</td><td>M02–M08、应用 API</td><td>按首次发布、报名成功、验收完成、有效违规和注册时间统计；预约事件去重；工作台按权限查 [当前, 当前+24 小时] 待归还并单列逾期；M05 细分预约拒绝原因。</td></tr>
+  </tbody></table>
+</section>
+<section class="sheet">
+  <div class="eyebrow">需求追踪</div>
+  <h2>质量要求与设计核对</h2>
+  <p>下表把非功能需求拆到了具体的架构设计和后续验收动作里。架构本身只负责留好支撑条件，最终达不达标要看实测环境和真实运行结果。</p>
+  <table class="trace"><colgroup><col style="width:19%"><col style="width:44%"><col></colgroup><thead><tr><th>质量需求</th><th>架构里的支撑方式</th><th>开发完成后怎么验</th></tr></thead><tbody>
+    <tr><td>NFR-01、NFR-02</td><td>见图 9、10。核心写入保持短事务，外部地图和消息推送从主流程拆出去，账号验证按接口约定独立超时。</td><td>在固定硬件和数据集下跑 100 人负载，核对浏览和写操作 P95、错误率与超时；按 SRS 检查浏览器和视口适配。</td></tr>
+    <tr><td>NFR-SAF-01、NFR-SAF-02</td><td>图 5 在提交入口拦住缺路线、难度、安全提示或负责人的活动；图 7 在取消或中止前锁住有效报名名单并建通知任务。</td><td>测试缺项拦截；验证活动取消或中止后，通知是否覆盖所有原有效报名者，以及失败后的恢复记录。</td></tr>
+    <tr><td>NFR-03、NFR-04</td><td>见图 9、10。M01 和 API 统一做服务端鉴权、会话失效和敏感操作再验证；线上走 HTTPS，附件与隐私按归属放行。</td><td>核查密码慢哈希与随机盐、登录限速、会话失效、跨账号越权拦截，以及常规输入和浏览器安全防护。</td></tr>
+    <tr><td>NFR-05</td><td>见图 4、10。业务事实、附件元数据、审计和清理记录互相关联，附件和备份均按角色受控访问。</td><td>验证 90 天保护期、未结事项排除、受控清理流程，以及从备份恢复后重放清理记录、防止已删隐私复现。</td></tr>
+    <tr><td>NFR-06</td><td>见图 5–8、9。用统一业务流程和幂等机制兜住核心事务，执行失败的事件自动进后台重试和管理员待办。</td><td>做连续 2 小时稳定性测试，每 5 分钟至少跑完一轮核心流程，专门带上重复提交和卡点截止场景。</td></tr>
+    <tr><td>NFR-07</td><td>见图 10。每天把数据库、附件、配置和必要密钥材料备份到独立位置。</td><td>实际做一次恢复演练，确认恢复点不超过 24 小时、2 小时内恢复可用，并核对名额、占用、归还、违规和通知。</td></tr>
+    <tr><td>NFR-08、NFR-09</td><td>见图 5–9。靠原子事务、请求去重、入口当场判资格和后台按对象回查，避免漏跑或重复扣减。</td><td>压测并发抢位、重复提交、批量预约撞期、取消中断、迟还扫描以及后台任务故障后的恢复。</td></tr>
+  </tbody></table>
+  <h3>参考资料</h3>
+  <p class="small muted">1. M Faizan Khan, Software Architecture and Design Lab Manual, Week 7, Architectural Representation。</p>
+  <p class="small muted">2. Software Architecture，Lecture 3，第 48–64 页，4+1 视图、UML 表示和部署视图。</p>
+  <p class="small muted">3. 本项目《软件需求规格说明书》A v1.3，以及《集中式数据库设计》Lab 9。</p>
+</section>
+<section class="sheet">
+  <div class="eyebrow">进程视图补充图</div>
+  <h2>审核发布与取消联动</h2>
+  <figure style="--figure-height:78mm"><img src="figures/fig07b-publication-sequence.svg" alt="领队提交活动、管理员审核以及批准驳回超时分支的顺序图"><figcaption>图 11　提交审核与发布顺序图</figcaption></figure>
+  <p class="small muted">领队提交草稿后，管理员批准、驳回或超时未审的交互。UC-B01；FR-03、FR-04.1.1、FR-17.1、FR-18.1.1。</p>
+  <figure style="--figure-height:90mm"><img src="figures/fig07c-cancellation-flow.svg" alt="活动级与报名级取消、事务处理及通知的活动图"><figcaption>图 12　取消联动活动图</figcaption></figure>
+  <p class="small muted">活动取消、中止及个人退报在事务内释放名额与占用，提交后发通知。UC-B03、UC-B06；FR-04.1.2、FR-04.3、FR-13、FR-17、FR-22、NFR-08。</p>
+</section>
+</body>
+</html>

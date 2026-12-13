@@ -1,0 +1,41 @@
+{
+  "a": {
+    "missing_template_sections": [],
+    "FR_count": 30,
+    "missing_FR": [],
+    "duplicate_FR": [],
+    "missing_source_text": [],
+    "east_asian_fonts": [
+      "宋体",
+      "黑体"
+    ],
+    "pages": 9,
+    "sha256": "c8cd16266f37deecf81b900e0db2ffda510cc202c45ad43e4a858177d3c39eee"
+  },
+  "b": {
+    "missing_template_sections": [],
+    "FR_count": 31,
+    "missing_FR": [],
+    "duplicate_FR": [],
+    "missing_source_text": [],
+    "east_asian_fonts": [
+      "宋体",
+      "黑体"
+    ],
+    "pages": 10,
+    "sha256": "83246514c11463383fdb6b58eac96a60d88b493b9541a3e71331a70666814b16"
+  },
+  "s": {
+    "missing_template_sections": [],
+    "FR_count": 30,
+    "missing_FR": [],
+    "duplicate_FR": [],
+    "missing_source_text": [],
+    "east_asian_fonts": [
+      "Microsoft YaHei"
+    ],
+    "pages": 13,
+    "sha256": "c173e4e007fa14f5c6ec48905a1cfa1b3872d2afd636f99c1a2c345cc0834b83"
+  },
+  "originals_unchanged": true
+}

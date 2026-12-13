@@ -1,0 +1,8 @@
+Authoring marker has completed successfully for all three documents. Proceed.
+Bundled Poppler directory:
+C:\Users\Valerie\.cache\codex-runtimes\codex-primary-runtime\dependencies\native\poppler\Library\bin
+LibreOffice directory (prepend to PATH):
+C:\Users\Valerie\AppData\Local\Temp\unsad_srs_render_runtime\extracted\program
+Renderer:
+C:\Users\Valerie\.codex\plugins\cache\openai-primary-runtime\documents\26.1112.11217\skills\documents\render_docx.py
+Use a unique render directory and profile per version. Review every output page.

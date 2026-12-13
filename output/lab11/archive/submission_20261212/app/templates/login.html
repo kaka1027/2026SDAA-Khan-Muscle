@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}登录{% endblock %}
+{% block content %}
+<div class="login-layout">
+  <section class="welcome">
+    <div>
+      <h1>户外健身活动与<br>共享装备协同调度平台</h1>
+      <p>报名活动、预约公共装备，跟进领用与归还。</p>
+    </div>
+    <dl class="demo-accounts">
+      {% for name, email, role in accounts %}
+      <div><dt>{{ role_names[role] }}</dt><dd><code>{{ email }}</code></dd></div>
+      {% endfor %}
+      <div><dt>演示密码</dt><dd><code>TrailDemo!2026</code></dd></div>
+    </dl>
+  </section>
+  <section class="card login-card">
+    <h2>登录工作台</h2>
+    {% if failed %}<p class="alert" role="alert">邮箱或密码不匹配。</p>{% endif %}
+    <form method="post" class="stack">
+      {{ csrf() }}
+      <label>邮箱<input name="email" type="email" autocomplete="username" required maxlength="254" placeholder="member@outdoor.test"></label>
+      <label>密码<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+      <button type="submit">登录</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

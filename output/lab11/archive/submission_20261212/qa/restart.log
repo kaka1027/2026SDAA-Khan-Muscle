@@ -1,0 +1,10 @@
+TrailTogether: http://127.0.0.1:58971
+INFO:root:GET /
+INFO:root:GET /
+INFO:root:GET /style.css
+INFO:root:GET /app.js
+INFO:root:GET /i18n.js
+INFO:root:GET /api/state
+INFO:root:GET /favicon.ico
+INFO:root:POST /api/login
+INFO:root:GET /api/state

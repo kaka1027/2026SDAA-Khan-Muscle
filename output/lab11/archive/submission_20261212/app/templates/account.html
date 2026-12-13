@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}账号{% endblock %}
+{% block content %}
+<h1>账号</h1>
+<div class="grid">
+  <section class="card">
+    <h2>{{ g.user.display_name }}</h2>
+    <p>{{ g.user.email }}</p><p>{{ role_names[g.user.role] }}</p>
+    <p>{{ '启用' if g.user.status == 'ACTIVE' else '停用' }}</p>
+    <form method="post" action="{{ url_for('auth.logout') }}">{{ csrf() }}<button class="secondary">退出登录</button></form>
+  </section>
+  {% if g.user.role == 'ADMIN' %}
+  <section class="card">
+    <h2>管理员再次验证</h2>
+    <p>裁决申诉、创建演示账号前需在最近 5 分钟内验证密码。</p>
+    <form class="stack" action="{{ url_for('auth.reauth') }}" method="post">
+      {{ csrf() }}<label>密码<input name="password" type="password" required maxlength="128"></label><button>验证身份</button>
+    </form>
+    <p><a href="{{ url_for('auth.users') }}">管理演示账号</a></p>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

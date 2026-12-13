@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}操作未完成{% endblock %}
+{% block content %}
+<section class="card error-box">
+  <h1>操作未完成</h1>
+  <p role="alert">{{ message }}</p>
+  <p class="muted">状态 {{ status }} · 请求 {{ g.request_id }}</p>
+  <a class="button" href="{{ url_for('home' if g.user else 'login') }}">{{ '返回工作台' if g.user else '返回登录' }}</a>
+</section>
+{% endblock %}

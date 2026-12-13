@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}审计记录{% endblock %}
+{% block content %}
+<h1>审计记录</h1>
+<form class="card actions filters" method="get">
+  <label>操作人编号<input name="actor" type="number" min="1" value="{{ actor or '' }}"></label>
+  <label>对象类型<input name="category" maxlength="60" value="{{ category }}"></label>
+  <label>对象编号<input name="object_id" type="number" min="1" value="{{ object_id or '' }}"></label>
+  <button>查询</button>
+</form>
+<div class="card table-scroll">
+  <table><thead><tr><th>时间</th><th>操作人</th><th>业务对象</th><th>变更</th><th>请求编号</th></tr></thead>
+  <tbody>{% for entry in entries %}
+    <tr><td>{{ entry.occurred_at|full_dt }}</td><td>{{ entry.display_name or '系统' }}<br>{{ role_names.get(entry.actor_role, '系统') }}</td>
+      <td>{{ entry.object_type }} #{{ entry.object_id or 0 }}</td><td><strong>{{ entry.action }}</strong><br>{{ entry.detail }}</td><td><code>{{ entry.request_id }}</code></td></tr>
+  {% else %}<tr><td colspan="5">没有匹配的操作记录。</td></tr>{% endfor %}</tbody></table>
+</div>
+{% endblock %}

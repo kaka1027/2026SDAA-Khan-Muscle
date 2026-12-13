@@ -1,0 +1,55 @@
+@page {
+    size: A4;
+    margin: 16mm 15mm 17mm;
+    @bottom-left {
+        content: "Lab 9 / 数据库设计";
+        font: 8pt "Microsoft YaHei", sans-serif;
+        color: #4e5e62;
+    }
+    @bottom-right {
+        content: counter(page) " / " counter(pages);
+        font: 8pt "Microsoft YaHei", sans-serif;
+        color: #4e5e62;
+    }
+}
+* { box-sizing: border-box; }
+body { margin: 0; color: #20262a; font: 10pt/1.55 "Microsoft YaHei", sans-serif; }
+h1, h2, h3 { color: #171b1c; line-height: 1.35; margin: 0; break-after: avoid; }
+h1 { font-size: 24pt; }
+h2 { font-size: 15pt; margin-top: 5mm; }
+h3 { font-size: 11.5pt; margin-top: 4mm; }
+p { margin: 2mm 0; orphans: 2; widows: 2; }
+.label { margin: 0 0 4mm; color: #42575d; font-size: 9.5pt; }
+.project { margin: 2.5mm 0 8mm; font-size: 13pt; font-weight: 600; }
+.new-page { break-before: page; margin-top: 0; }
+figure { margin: 4mm 0 0; break-inside: avoid; }
+figure h3 { margin: 0 0 1mm; }
+figure svg { width: 100%; height: auto; display: block; }
+figcaption { color: #445156; font-size: 9pt; margin-top: 1mm; }
+table { border-collapse: collapse; table-layout: fixed; width: 100%; margin: 2.5mm 0 4mm; }
+th, td { text-align: left; vertical-align: top; border: .25mm solid #d7dedf; }
+th { background: #e9efee; color: #1c3236; font-weight: 700; }
+tr { break-inside: avoid; }
+thead { display: table-header-group; }
+tr:nth-child(even) td { background: #f7f9f9; }
+.summary td, .summary th { padding: 1.5mm 2mm; }
+.summary td:first-child, .summary th:first-child { width: 28%; }
+.summary td:first-child { font-weight: 600; }
+.dictionary { break-inside: avoid; }
+.dictionary h3 code { font: bold 9.5pt Consolas, monospace; color: #31595e; }
+.dictionary p { font-size: 9.3pt; margin: 1.2mm 0; break-after: avoid; }
+.fields { font: 9pt/1.35 "Microsoft YaHei", sans-serif; margin-top: 1.2mm; }
+.fields td, .fields th { padding: 1.1mm 1.5mm; }
+.fields col:nth-child(1) { width: 26%; }
+.fields col:nth-child(2) { width: 8%; }
+.fields col:nth-child(3) { width: 8%; }
+.fields col:nth-child(4) { width: 24%; }
+.fields col:nth-child(5) { width: 34%; }
+.fields td:first-child, .fields td:nth-child(2), .fields td:nth-child(4) {
+    font-family: Consolas, "Microsoft YaHei", monospace;
+    overflow-wrap: anywhere;
+}
+ol, ul { padding-left: 6mm; margin: 2mm 0 3mm; }
+li { margin: 1mm 0; break-inside: avoid; }
+.references { font-size: 9pt; color: #445156; }
+@media screen { main { max-width: 210mm; margin: auto; padding: 15mm; } }

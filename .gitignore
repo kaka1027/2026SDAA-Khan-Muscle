@@ -1,5 +1,22 @@
+# 根目录仅跟踪原项目与课程产物
+/*
+!/.gitignore
+!/README.md
+!/docs/
+!/paper/
+!/scripts/
+!/src/
+!/tests/
+!/output/
+
+# 运行数据、依赖缓存和备份
 __pycache__/
 *.py[cod]
 src/data/
 .tmp/
 backups/
+node_modules/
+
+# 本机文档验证工具和交付包的解压测试目录
+/output/lab11/archive/docx_qa_tools/
+/output/lab11/Lab11_KsMuscle_Runnable/

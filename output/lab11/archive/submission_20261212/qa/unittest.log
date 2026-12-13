@@ -1,0 +1,27 @@
+test_live_inventory_goals_and_guides (test_coach.CoachTests.test_live_inventory_goals_and_guides) ... ok
+test_http_auth_csrf_escaping_and_logout (test_platform.HTTPTests.test_http_auth_csrf_escaping_and_logout) ... ok
+test_24_hour_boundary_and_leader_exception (test_platform.PlatformTests.test_24_hour_boundary_and_leader_exception) ... ok
+test_activity_workflow (test_platform.PlatformTests.test_activity_workflow) ... ok
+test_cancel_cascade_preserves_borrowed_and_independent (test_platform.PlatformTests.test_cancel_cascade_preserves_borrowed_and_independent) ... ok
+test_cancellation_rolls_back_if_notification_storage_fails (test_platform.PlatformTests.test_cancellation_rolls_back_if_notification_storage_fails) ... ok
+test_concurrent_last_place_and_registration_retry (test_platform.PlatformTests.test_concurrent_last_place_and_registration_retry) ... ok
+test_concurrent_reservations (test_platform.PlatformTests.test_concurrent_reservations) ... ok
+test_demotion_requires_transfer_and_sensitive_reauth (test_platform.PlatformTests.test_demotion_requires_transfer_and_sensitive_reauth) ... ok
+test_half_open_intervals_and_atomic_batch (test_platform.PlatformTests.test_half_open_intervals_and_atomic_batch) ... ok
+test_handover_and_return_are_idempotent (test_platform.PlatformTests.test_handover_and_return_are_idempotent) ... ok
+test_linked_requires_own_registration_and_coverage (test_platform.PlatformTests.test_linked_requires_own_registration_and_coverage) ... ok
+test_maintenance_blocks_new_reservations_and_flags_existing (test_platform.PlatformTests.test_maintenance_blocks_new_reservations_and_flags_existing) ... ok
+test_notification_delivery_failure_retries_without_business_rollback (test_platform.PlatformTests.test_notification_delivery_failure_retries_without_business_rollback) ... ok
+test_overdue_is_unique_and_blocks_future_delivery (test_platform.PlatformTests.test_overdue_is_unique_and_blocks_future_delivery) ... ok
+test_password_reset_invalidates_session (test_platform.PlatformTests.test_password_reset_invalidates_session) ... ok
+test_reservation_retry_and_changed_payload (test_platform.PlatformTests.test_reservation_retry_and_changed_payload) ... ok
+test_restriction_appeal_and_no_old_retrigger (test_platform.PlatformTests.test_restriction_appeal_and_no_old_retrigger) ... ok
+test_restriction_expires_without_retriggering_old_records (test_platform.PlatformTests.test_restriction_expires_without_retriggering_old_records) ... ok
+test_role_and_object_boundaries (test_platform.PlatformTests.test_role_and_object_boundaries) ... ok
+test_statistics_count_cancelled_registration_and_first_publish (test_platform.PlatformTests.test_statistics_count_cancelled_registration_and_first_publish) ... ok
+test_timeout_and_activity_clock_are_idempotent (test_platform.PlatformTests.test_timeout_and_activity_clock_are_idempotent) ... ok
+
+----------------------------------------------------------------------
+Ran 22 tests in 4.745s
+
+OK

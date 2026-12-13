@@ -1,0 +1,409 @@
+# users|用户账号|M01|手机号与邮箱分别唯一，至少一项已经验证的联系方式。停用保留历史和受限入口。个人资料清理按专门流程执行。
+id|ID|必填|PK|账号编号
+display_name|V(120)|必填||显示名称
+mobile|V(32)|可空|UQ|标准化后的已验证手机号
+email|V(254)|可空|UQ|标准化后的已验证邮箱
+password_hash|V(255)|必填||含算法、盐值和参数的密码哈希
+status|V(16)|必填|CK|ACTIVE 启用，DISABLED 停用
+registered_at|TS|必填||注册成功时刻和新增用户统计口径
+disabled_at|TS|可空||停用时刻
+# sessions|登录会话|M01|只存令牌摘要。密码重设使该账号全部会话失效，退出仅撤销当前会话。
+id|ID|必填|PK|会话编号
+user_id|ID|必填|FK users.id|所属账号
+token_hash|V(128)|必填|UQ|登录令牌摘要
+created_at|TS|必填||开始时刻
+last_seen_at|TS|必填||上次有效操作时刻
+expires_at|TS|必填||绝对到期时刻，创建后 12 小时
+revoked_at|TS|可空||撤销时刻
+reauth_at|TS|可空||管理员最近一次再次验证时刻
+# roles|角色字典|M01|初始化为普通用户、领队、管理员。
+code|V(16)|必填|PK|USER、LEADER、ADMIN
+name|V(40)|必填||角色名称
+# user_roles|账号角色历史|M01|同账号同角色至多一条在授记录。LEADER 和 ADMIN 不得同时在授。
+id|ID|必填|PK|授权记录
+user_id|ID|必填|FK users.id|获授权账号
+role_code|V(16)|必填|FK roles.code|授权角色
+granted_by|ID|可空|FK users.id|操作人，系统初始化可空
+granted_at|TS|必填||授权时刻
+revoked_by|ID|可空|FK users.id|撤权人
+revoked_at|TS|可空||撤权时刻
+# verification_challenges|渠道验证|M01|同用途和目标的重发立即作废原可用验证码。验证码有效 5 分钟，至多输错 5 次。
+id|ID|必填|PK|验证编号
+user_id|ID|可空|FK users.id|注册前没有账号
+purpose|V(24)|必填|CK|REGISTER／PASSWORD_RESET／CHANNEL_CHANGE
+channel|V(12)|必填|CK|SMS 或 EMAIL
+target_hash|V(128)|必填||标准化目标的密钥摘要，用于限流和核对
+code_hash|V(128)|必填||验证码的密钥摘要
+sent_at|TS|必填||发送申请时刻
+expires_at|TS|必填||到期时刻
+failed_checks|INT|必填|CK|失败次数，0 至 5
+consumed_at|TS|可空||验证成功并消费时刻
+revoked_at|TS|可空||重发或撤销后失效时刻
+# auth_attempts|认证尝试|M01|保留实施限流所需的最小信息。不保存密码、验证码或完整令牌。
+id|ID|必填|PK|尝试编号
+challenge_id|ID|可空|FK verification_challenges.id|对应发送或校验请求
+user_id|ID|可空|FK users.id|能识别账号时填写
+action|V(24)|必填|CK|CODE_SEND／CODE_CHECK／LOGIN／REAUTH
+target_hash|V(128)|可空||渠道标准化目标或账号标识的密钥摘要
+ip_hash|V(128)|必填||IP 密钥摘要
+outcome|V(24)|必填||结果代码，包含成功、失败、限流
+occurred_at|TS|必填||尝试时刻
+# activities|活动|M02|PK 稳定。人数上限大于零，且当前有效报名人数不超过上限。有效报名截止不得晚于开始，结束晚于开始。
+id|ID|必填|PK|活动编号
+leader_id|ID|必填|FK users.id|当前负责人
+source_activity_id|ID|可空|FK activities.id|取消后复制时关联源活动
+title|V(160)|必填||标题
+description|TEXT|必填||活动说明
+route|TEXT|必填||路线
+meeting_location|V(300)|必填||文字集合地点
+difficulty|V(24)|必填||难度
+safety_notes|TEXT|必填||安全提示
+starts_at|TS|必填||计划开始
+ends_at|TS|必填||计划结束
+registration_deadline_at|TS|必填||有效报名截止，未提前截止时等于开始
+capacity|INT|必填|CK|正整数人数上限
+status|V(20)|必填|CK|见活动状态
+first_published_at|TS|可空||首次发布时刻，只写一次
+closed_at|TS|可空||取消或实际结束时刻
+closed_by|ID|可空|FK users.id|取消或中止操作人，按时结束可空
+terminated|BOOL|必填||进行中被中止时为真
+closure_reason|TEXT|可空||取消或中止时必填
+created_at|TS|必填||建档时刻
+updated_at|TS|必填||最近业务变更时刻
+# activity_reviews|活动审核|M02|每次提交保留审核快照。活动至多有一条待审记录。活动负责人和审核人由角色与归属权限校验。
+id|ID|必填|PK|审核编号
+activity_id|ID|必填|FK activities.id|审核目标
+submitted_by|ID|必填|FK users.id|提交者
+submitted_at|TS|必填||提交时刻
+submitted_snapshot|JSON|必填||本次提交内容的快照
+status|V(16)|必填|CK|PENDING／APPROVED／REJECTED／CLOSED
+reviewed_by|ID|可空|FK users.id|管理员
+reviewed_at|TS|可空||处理时刻
+decision_reason|TEXT|可空||决定或关闭理由，处理后必填
+# capacity_change_requests|活动减额申请|M02|同活动至多一条待处理减额。批准时重新取得活动锁，校验当前上限和有效人数。
+id|ID|必填|PK|减额申请编号
+activity_id|ID|必填|FK activities.id|对应活动
+submitted_by|ID|必填|FK users.id|负责人
+proposed_capacity|INT|必填|CK|拟调整的正整数上限
+reason|TEXT|必填||申请原因
+status|V(16)|必填|CK|PENDING／APPROVED／REJECTED／CLOSED
+submitted_at|TS|必填||申请时刻
+reviewed_by|ID|可空|FK users.id|审核管理员
+reviewed_at|TS|可空||审核或关闭时刻
+decision_reason|TEXT|可空||处理理由
+# registrations|报名|M03|同用户同活动至多一条有效报名。历史报名长期保留。报名准入由活动与账号记录共同判定。
+id|ID|必填|PK|报名编号
+activity_id|ID|必填|FK activities.id|对应活动
+user_id|ID|必填|FK users.id|参加者
+status|V(20)|必填|CK|见报名状态
+activity_terminated_at|TS|可空||随所属活动中止写入，保留签到或完成事实，排除中止后的有效名额
+registered_at|TS|必填||报名成功时刻
+status_changed_at|TS|必填||最近状态变化时刻
+cancelled_at|TS|可空||报名取消时刻，与成功时刻分别用于统计
+closed_by|ID|可空|FK users.id|操作者，系统任务可空
+closure_reason|TEXT|可空||取消或中止依据
+# attendance_records|签到与更正记录|M03|同报名可有多笔历史事实。更正追加记录，保留原记录、自关联及操作审计。
+id|ID|必填|PK|事实编号
+registration_id|ID|必填|FK registrations.id|对应报名
+recorded_by|ID|必填|FK users.id|登记领队
+operation|V(24)|必填|CK|CHECK_IN／COMPLETE／CORRECT／ABSENCE_EVIDENCE
+original_record_id|ID|可空|FK attendance_records.id|更正时指向同报名原事实
+occurred_at|TS|必填||实际发生时间
+recorded_at|TS|必填||录入时刻
+result_status|V(20)|可空||形成的报名状态，单记证据可空
+reason|TEXT|可空||更正原因或证据说明
+evidence_reference|TEXT|可空||核实依据和受控证据引用
+# exception_requests|例外取消申请|M03|每条报名至多一条待处理。重新提交另存一条记录，重新报名关闭旧报名的待处理申请。
+id|ID|必填|PK|申请编号
+registration_id|ID|必填|FK registrations.id|申请对应的报名
+submitted_at|TS|必填||提交时刻，严格早于活动开始
+reason|TEXT|必填||文字理由
+status|V(16)|必填|CK|PENDING／APPROVED／REJECTED／CLOSED
+decided_by|ID|可空|FK users.id|处理管理员，系统关闭可空
+decided_at|TS|可空||决定或关闭时刻
+decision_reason|TEXT|可空||处理说明
+# equipment_types|装备类型|M04|一类可有零件或多件装备。已有历史引用的类型保留。
+id|ID|必填|PK|类型编号
+name|V(100)|必填|UQ|类型名称
+description|TEXT|可空||类型说明
+active|BOOL|必填||可否选作新资料的类型
+# equipment_instances|装备实例|M04|每件实物拥有稳定 ID 和负责人。在役后必须有当前已通过审核资料；当前资产编号全局唯一。
+id|ID|必填|PK|装备实物 ID
+leader_id|ID|必填|FK users.id|当前管辖领队
+current_approved_version_id|ID|可空|FK equipment_profile_versions.id|当前批准版本，须属本实例
+current_asset_no|V(64)|可空|UQ|与当前批准版本编号一致，未批准时可空
+status|V(20)|必填|CK|见装备状态
+locked|BOOL|必填||是否临时锁定
+locked_by|ID|可空|FK users.id|当前锁定操作者
+locked_at|TS|可空||当前锁定开始
+lock_reason|TEXT|可空||当前锁定原因
+created_at|TS|必填||首次登记时间
+# equipment_profile_versions|装备资料版本|M04|实例与版本号组合唯一。已批准版本只读。服务时间另以子表表示，并随该版本保留。
+id|ID|必填|PK|资料版本 ID
+equipment_id|ID|必填|FK equipment_instances.id|稳定实物 ID
+version_no|INT|必填|CK|从 1 起，按实例递增
+type_id|ID|必填|FK equipment_types.id|本版本类型
+asset_no|V(64)|必填||本版本资产编号，历史允许重复
+name|V(150)|必填||名称
+description|TEXT|必填||装备说明
+handover_location|V(300)|必填||约定交接地点
+service_timezone|V(80)|必填||服务窗口时区，例如 Asia/Shanghai
+status|V(16)|必填|CK|DRAFT／PENDING／APPROVED／REJECTED／CLOSED
+created_by|ID|必填|FK users.id|编辑领队
+created_at|TS|必填||创建时刻
+# equipment_service_windows|交接服务窗口|M04|同版本同星期窗口不得重叠。每窗左闭右开。跨午夜窗口拆为相邻两段。
+id|ID|必填|PK|时间窗口编号
+profile_version_id|ID|必填|FK equipment_profile_versions.id|所属版本
+weekday|INT|必填|CK|1 至 7，星期一为 1
+opens_minute|INT|必填|CK|当天起始分钟，0 至 1439
+closes_minute|INT|必填|CK|结束分钟，1 至 1440，晚于开始
+# equipment_reviews|装备资料审核|M04|每次送审独立一条历史。每实例至多一个待审版本，每版本至多一条待审记录。
+id|ID|必填|PK|审核编号
+profile_version_id|ID|必填|FK equipment_profile_versions.id|被审核版本
+submitted_by|ID|必填|FK users.id|送审领队
+submitted_at|TS|必填||送审时刻
+status|V(16)|必填|CK|PENDING／APPROVED／REJECTED／CLOSED
+reviewed_by|ID|可空|FK users.id|审核管理员
+reviewed_at|TS|可空||处理时刻
+decision_reason|TEXT|可空||处理理由
+# settings_versions|业务配置版本|M05|键与版本号组合唯一。每键至多一条当前生效配置，历史版本保留。
+id|ID|必填|PK|配置版本 ID
+setting_key|V(64)|必填||如 INDEPENDENT_MAX_HOURS
+version_no|INT|必填|CK|正整数版本号
+integer_value|INT|必填|CK|正整数小时，初始默认 168
+changed_by|ID|可空|FK users.id|管理员，初始化可空
+effective_at|TS|必填||生效时刻
+superseded_at|TS|可空||被新版本替代的时刻
+# reservation_orders|预约单|M05|单笔成功提交生成一张单。关联预约对应本人有效报名，独立预约记录校验时的配置版本。
+id|ID|必填|PK|预约单号
+borrower_id|ID|必填|FK users.id|借用人
+registration_id|ID|可空|FK registrations.id|关联预约绑定的具体报名
+limit_version_id|ID|可空|FK settings_versions.id|仅独立预约填写
+request_id|ID|必填|FK request_records.id，UQ|原子提交的幂等请求
+created_at|TS|必填||提交成功时刻
+# reservation_items|预约明细与时段|M05|每单可有多件，每件单独取消或交接。资料版本须属于对应实物，换装服务窗口和时段重新核验。
+id|ID|必填|PK|单件预约 ID
+order_id|ID|必填|FK reservation_orders.id|所属预约单
+equipment_id|ID|必填|FK equipment_instances.id|当前安排的实物
+profile_version_id|ID|必填|FK equipment_profile_versions.id|约定资料快照
+pickup_at|TS|必填||约定取用
+due_at|TS|必填|CK|应还时刻，晚于取用
+status|V(24)|必填|CK|见单件预约状态
+occupancy_released_at|TS|可空||取消或验收完成时释放占用
+status_changed_at|TS|必填||状态变更时间
+exception_code|V(48)|可空||异常原因代码，供协调
+exception_marked_at|TS|可空||当前异常标记时刻
+cancelled_by|ID|可空|FK users.id|取消操作者，系统处理可空
+cancellation_reason|TEXT|可空||取消时保留理由
+# equipment_substitutions|换装记录|M05|只允许管理员在待取用、未到取用截止且用户同意时换装。保留旧实例和旧约定版本。
+id|ID|必填|PK|换装编号
+item_id|ID|必填|FK reservation_items.id|对应明细
+from_equipment_id|ID|必填|FK equipment_instances.id|原装备
+to_equipment_id|ID|必填|FK equipment_instances.id|替代装备
+from_profile_version_id|ID|必填|FK equipment_profile_versions.id|原资料版本
+to_profile_version_id|ID|必填|FK equipment_profile_versions.id|替代版本
+approved_by|ID|必填|FK users.id|管理员
+consented_at|TS|必填||借用人同意时刻
+consent_reference|TEXT|必填||同意证据
+changed_at|TS|必填||换装提交时刻
+reason|TEXT|必填||处理说明
+# handover_records|借还交接|M06|每明细至多一条交接记录，实际借出才创建。实际交回不得早于借出或晚于录入。验收不得早于实际交回。
+id|ID|必填|PK|交接记录编号
+item_id|ID|必填|FK reservation_items.id，UQ|对应单件预约
+borrowed_by|ID|必填|FK users.id|处理借出的管辖领队
+borrowed_at|TS|必填||实际借出时刻
+actual_returned_at|TS|可空||归还事实时间
+return_recorded_by|ID|可空|FK users.id|归还录入领队
+returned_recorded_at|TS|可空||归还录入时间
+accepted_by|ID|可空|FK users.id|验收操作人
+acceptance_completed_at|TS|可空||验收完成时间
+condition_code|V(16)|可空|CK|验收结果，INTACT 或 DAMAGED
+condition_notes|TEXT|可空||验收说明
+# return_corrections|归还事实更正|M06|更新当前交接记录时原子追加前后值和依据。不同操作权限和原因由业务校验。
+id|ID|必填|PK|更正编号
+handover_id|ID|必填|FK handover_records.id|更正的交接
+corrected_by|ID|必填|FK users.id|经授权的更正人
+corrected_at|TS|必填||本次更正操作时刻
+before_values|JSON|必填||原时间、验收状态及说明
+after_values|JSON|必填||核实后事实
+reason|TEXT|必填||更正理由
+evidence_reference|TEXT|必填||证据的文字说明或受控引用
+# return_review_requests|归还事实核查|M06|借用人对本人交接提出核查和证据，管辖领队核实，有争议由管理员处理。保留结果，有实际更正时关联更正记录。
+id|ID|必填|PK|归还核查编号
+handover_id|ID|必填|FK handover_records.id|相关交接记录
+submitted_by|ID|必填|FK users.id|提出核查的借用人
+submitted_at|TS|必填||提出时刻
+reason|TEXT|必填||情况及所依据的材料
+status|V(16)|必填|CK|PENDING／ESCALATED／RESOLVED
+handled_by|ID|可空|FK users.id|最终处理人
+handled_at|TS|可空||处理结束时刻
+resolution|TEXT|可空||核实结果及依据
+correction_id|ID|可空|FK return_corrections.id|同次交接的更正记录
+# damage_reports|报损记录|M06|至少有对应装备，交接发现则同时关联该次交接。报损是证据输入，支持管理员进一步认定。
+id|ID|必填|PK|报损编号
+equipment_id|ID|必填|FK equipment_instances.id|报损装备
+handover_id|ID|可空|FK handover_records.id|相关借还交接
+reported_by|ID|必填|FK users.id|提交人
+reported_at|TS|必填||报损提交时刻
+description|TEXT|必填||具体说明，禁止空白
+discovered_at|TS|必填||发现损坏时刻
+# responsibility_transfers|责任移交|M01|接收人与移交人不同。接收确认必须对应当前清单版本。批准时重核权限、现存责任和清单版本。
+id|ID|必填|PK|移交单编号
+from_leader_id|ID|必填|FK users.id|移交人
+to_leader_id|ID|必填|FK users.id|正常启用的接收领队
+initiated_by|ID|必填|FK users.id|发起人
+initiated_at|TS|必填||创建时刻
+reason|TEXT|必填||移交原因
+manifest_version|INT|必填|CK|当前清单版本，正整数
+confirmed_version|INT|可空||接收人最后确认版本
+confirmed_at|TS|可空||确认时刻
+status|V(20)|必填|CK|PENDING_CONFIRMATION／CONFIRMED／APPROVED／REJECTED／CLOSED
+decided_by|ID|可空|FK users.id|批准或驳回管理员
+decided_at|TS|可空||处理时刻
+decision_reason|TEXT|可空||决定依据
+# transfer_items|责任移交明细|M01|活动、装备和未完成预约明细三种目标恰填一项。同一移交清单版本不可重复同目标。
+id|ID|必填|PK|移交明细 ID
+transfer_id|ID|必填|FK responsibility_transfers.id|所属移交单
+manifest_version|INT|必填|CK|所在清单版本
+activity_id|ID|可空|FK activities.id|活动目标
+equipment_id|ID|可空|FK equipment_instances.id|装备目标
+reservation_item_id|ID|可空|FK reservation_items.id|尚未完成借还的预约目标
+# violations|违规记录|M07|缺席关联报名，逾期和损坏关联明细。来源与类型组合唯一且撤销后仍保留。读取时刻写入后不可重置。
+id|ID|必填|PK|违规编号
+user_id|ID|必填|FK users.id|参与者或借用人
+type|V(16)|必填|CK|ABSENCE／OVERDUE／DAMAGE
+registration_id|ID|可空|FK registrations.id|缺席来源
+reservation_item_id|ID|可空|FK reservation_items.id|逾期或损坏来源
+damage_report_id|ID|可空|FK damage_reports.id|损坏证据来源，可附核查依据
+status|V(16)|必填|CK|EFFECTIVE 生效，REVOKED 撤销
+event_at|TS|必填||按来源判定的实际事件时间
+effective_at|TS|必填||确认生效时间
+confirmed_by|ID|可空|FK users.id|管理员确认，自动逾期为空
+severity|V(16)|可空|CK|MINOR 轻微，SERIOUS 严重
+evidence_summary|TEXT|必填||认定依据
+first_read_at|TS|可空||用户第一次完整阅读确认时刻
+revoked_at|TS|可空||撤销时刻
+revoked_by|ID|可空|FK users.id|撤销管理员，系统自动撤销可空
+revoked_reason|TEXT|可空||撤销及更正依据
+# restrictions|违规限制轮次|M07|同用户最多一轮执行中。实际资格按服务器时间判断，正常到期后可检查开始下一轮。
+id|ID|必填|PK|限制轮次 ID
+user_id|ID|必填|FK users.id|受限账号
+starts_at|TS|必填||本轮检查成功时刻
+ends_at|TS|必填||计划结束，开始后 30 天
+status|V(16)|必填|CK|ACTIVE／EXPIRED／RELEASED
+closed_at|TS|可空||到期或提前解除时刻
+closure_reason|TEXT|可空||提前解除依据
+# restriction_basis|限制固定依据|M07|每轮恰好三条，顺序值为 1 至 3。撤销后依据不删除，违规全历史最多消费一次。
+restriction_id|ID|必填|PK，FK restrictions.id|本轮限制
+rank_no|INT|必填|PK，CK|选取顺序，1 至 3
+violation_id|ID|必填|FK violations.id，UQ|纳入依据的违规
+# appeals|违规申诉|M07|每条违规可以保留多条申诉，每次最多一条待审。所有申诉使用同一个首次阅读时刻计算截止。
+id|ID|必填|PK|申诉 ID
+violation_id|ID|必填|FK violations.id|申诉目标
+submitted_at|TS|必填||申请时刻
+reason|TEXT|必填||文字理由
+status|V(16)|必填|CK|PENDING／UPHELD／REJECTED／CLOSED
+decided_by|ID|可空|FK users.id|管理员，撤销后系统关闭可空
+decided_at|TS|可空||决定时刻
+decision_reason|TEXT|可空||决定或关闭理由
+# reminder_preferences|普通提醒偏好|M08|只影响普通提醒呈现或外部推送。站内历史始终生成，重要提醒一直醒目显示。
+user_id|ID|必填|PK，FK users.id|所属账号
+ordinary_highlight|BOOL|必填||普通提醒醒目展示偏好
+ordinary_push|BOOL|必填||普通提醒外部推送偏好
+updated_at|TS|必填||最近保存时刻
+# outbox_events|通知任务|M08|业务同事务为每名接收人保存发送任务及决策时的接收人。幂等键防止重建相同任务。
+id|ID|必填|PK|任务 ID
+recipient_id|ID|必填|FK users.id|接收人
+request_id|ID|必填|FK request_records.id|业务请求或系统任务
+dedupe_key|V(200)|必填|UQ|事件、接收人与用途合成的防重键
+event_type|V(48)|必填||通知事件类别
+object_type|V(48)|必填||源对象类型
+object_id|ID|必填||源对象编号，供追踪
+payload|JSON|必填||最小消息数据快照
+important|BOOL|必填||重要通知标记
+status|V(16)|必填|CK|PENDING／RUNNING／DONE／MANUAL
+created_at|TS|必填||随业务事务写入
+next_attempt_at|TS|可空||下一次调度时刻
+lease_expires_at|TS|可空||工作进程租约超时点
+# notifications|站内通知|M08|一个任务至多生成一条站内通知。推送失败不影响已入库消息。通知已读独立于违规阅读。
+id|ID|必填|PK|站内消息 ID
+outbox_event_id|ID|必填|FK outbox_events.id，UQ|对应通知任务
+title|V(180)|必填||站内标题
+body|TEXT|必填||站内消息正文
+created_at|TS|必填||消息成功保存时刻
+read_at|TS|可空||读取该条通知的时刻
+# notification_attempts|通知执行历史|M08|记录任务分阶段尝试。相同任务、阶段和执行序号组合唯一。生成或保存失败可在没有站内消息时落库。
+id|ID|必填|PK|执行记录 ID
+outbox_event_id|ID|必填|FK outbox_events.id|任务来源
+notification_id|ID|可空|FK notifications.id|站内消息，尚未生成时为空
+stage|V(16)|必填|CK|GENERATE／SAVE／PUSH
+attempt_no|INT|必填|CK|同阶段的正整数执行序号
+triggered_by|ID|可空|FK users.id|人工操作的管理员，自动执行为空
+attempted_at|TS|必填||尝试时刻
+status|V(16)|必填|CK|SUCCESS／FAILED／UNKNOWN
+failure_reason|TEXT|可空||失败时的脱敏原因
+# attachments|证据附件元数据|M08|业务父记录的外键恰填一项。例外、报损和申诉各自最多 3 张。文件由受控存储保管，数据库保留完整关联。
+id|ID|必填|PK|证据 ID
+exception_request_id|ID|可空|FK exception_requests.id|例外证据
+damage_report_id|ID|可空|FK damage_reports.id|报损证据
+appeal_id|ID|可空|FK appeals.id|申诉证据
+attendance_record_id|ID|可空|FK attendance_records.id|签到更正或缺席核查证据
+return_correction_id|ID|可空|FK return_corrections.id|已核实的归还更正证据
+return_review_id|ID|可空|FK return_review_requests.id|待核查的归还证据
+uploaded_by|ID|必填|FK users.id|上传人
+uploaded_at|TS|必填||上传成功时间
+storage_key|V(300)|必填|UQ|随机受控文件键
+media_type|V(32)|必填|CK|经实测的 image/jpeg 或 image/png
+size_bytes|ID|必填|CK|1 至 5,242,880 字节
+sha256|V(64)|必填||SHA-256 摘要
+deleted_at|TS|可空||批准清理后记录时间
+# request_records|幂等请求|数据访问层|调用范围、操作和幂等键三列组合唯一。同键不同消息摘要拒绝。系统事件使用稳定来源键。
+id|ID|必填|PK|内部请求编号
+scope_key|V(120)|必填||账号或系统任务命名范围
+actor_id|ID|可空|FK users.id|登录操作者，系统任务可空
+operation|V(64)|必填||操作名
+idempotency_key|V(120)|必填||客户端或任务幂等键
+payload_hash|V(128)|必填||规范化后的请求摘要
+received_at|TS|必填||首次受理时间
+finished_at|TS|可空||完成时间
+outcome|V(16)|必填|CK|RUNNING／SUCCEEDED／REJECTED
+result_code|V(64)|可空||结果或业务拒绝代码
+result_reference|JSON|可空||重试所用结果引用，禁止存秘密
+# audit_logs|审计记录|M08|仅受控服务追加，业务成功的审计同事务保存。隐私查询与名单导出留痕，审计前后值按字段脱敏。
+id|ID|必填|PK|审计 ID
+request_id|ID|必填|FK request_records.id|请求或系统任务编号
+actor_id|ID|可空|FK users.id|操作人，系统任务可空
+actor_role|V(16)|可空|FK roles.code|当时角色，系统任务为空
+activity_id|ID|可空|FK activities.id|活动维度
+equipment_id|ID|可空|FK equipment_instances.id|装备维度
+subject_user_id|ID|可空|FK users.id|受影响用户
+action|V(64)|必填||操作类别
+object_type|V(48)|必填||具体业务对象类型
+object_id|ID|可空||对象编号，尚未创建可空
+before_values|JSON|可空||脱敏前值
+after_values|JSON|可空||脱敏后值
+evidence_reference|JSON|可空||更正所用的受控证据引用
+reason|TEXT|可空||处理原因
+outcome|V(16)|必填|CK|SUCCESS／REJECTED／FAILED
+occurred_at|TS|必填||操作时间
+# business_events|业务事件|M08|预约提交、成功、冲突、取消、借出和验收完成均按稳定事件键去重。保留失败操作的事件，避免回滚丢失。
+id|ID|必填|PK|业务事件 ID
+request_id|ID|必填|FK request_records.id|请求编号
+event_key|V(200)|必填|UQ|请求、事件种类与对象维度去重键
+event_type|V(48)|必填||业务事件类别
+user_id|ID|可空|FK users.id|相关用户
+activity_id|ID|可空|FK activities.id|相关活动
+equipment_id|ID|可空|FK equipment_instances.id|相关装备
+item_id|ID|可空|FK reservation_items.id|相关明细，失败时可空
+occurred_at|TS|必填||事件发生时刻
+code|V(64)|可空||失败或冲突代码
+# cleanup_records|隐私清理记录|M08|记录实际清理目标与范围，恢复后按同一幂等键重放。保存清理清单的受控备份，覆盖数据库快照后的清理。
+id|ID|必填|PK|清理记录 ID
+request_id|ID|必填|FK request_records.id，UQ|清理或恢复重放幂等凭据
+initiated_by|ID|必填|FK users.id|发起管理员
+initiated_at|TS|必填||发起时刻
+scope_manifest|JSON|必填||目标编号、清理字段或文件键及范围
+retention_anchor_at|TS|必填||本次清理目标中最晚保留起点
+completed_at|TS|可空||清理结束时刻
+outcome|V(16)|必填|CK|PENDING／SUCCEEDED／FAILED
+result_summary|TEXT|可空||结果描述与可恢复进度

@@ -1,0 +1,56 @@
+PAGE 1
+Software Architecture and Design
+Lab Manual
+Architectural Representation
+Week 7 Lab
+Made By:
+M Faizan Khan
+Session: Fall 2024
+(South China Normal University, China)
+
+PAGE 2
+Week 7- Lab
+Objectives
+
+Identify the 4+1 model of the software System.
+
+Understand the 4+1 model.
+What is an Architectural Representation
+Software architecture specifies a high level of software system abstraction by employing
+decomposition,
+composition, architecture
+styles,
+and
+quality
+attributes.
+Every
+software
+architecture must describe its collection of components and the connections and interactions
+among these components. It must also specify the deployment configuration of all components
+and connections. Additionally, a software architecture design must conform to the project's
+functional and nonfunctional requirements.
+Lab Tasks
+Lab Task 1
+As You have already practiced the 4+1 Model. Now is the time for your Lab Project to Represent
+in 4+1 Architectural Representation Model. For every view you need to design the specified
+diagram to fulfil the task.
+Recommended Readings:
+The 4+1 model includes the following essential views.
+The model provides four essential views:
+◦
+the logical view,
+◦
+the process view,
+◦
+the physical view, and
+◦
+the development view
+For understandings see lecture Number 6 slides. Their you will be able to know which diagrams
+you need to made and how to represent your model in 4+1 architectural representation.
+
+PAGE 3
+Lab Submission/Checking:
+After each and every lab you have time to work on the project at home. I will check all the work
+in the lab groupwise and I can ask question to any groupmate. Every groupmate should have the
+proper knowledge of their project.
+You are suggested to bring your work in every lab.

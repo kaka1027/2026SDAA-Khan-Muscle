@@ -1,0 +1,56 @@
+@startuml
+!pragma layout smetana
+skinparam backgroundColor white
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 15
+skinparam shadowing false
+skinparam dpi 180
+skinparam ArrowColor #55646E
+skinparam ArrowThickness 1.1
+skinparam nodesep 24
+skinparam ranksep 25
+skinparam classBackgroundColor #F2F6F8
+skinparam classBorderColor #647D8A
+skinparam packageBackgroundColor #F8FAFC
+skinparam componentBackgroundColor #F2F6F8
+skinparam componentBorderColor #647D8A
+skinparam usecaseBackgroundColor #F0F6F2
+skinparam usecaseBorderColor #6A8A78
+skinparam activityBackgroundColor #F0F6F2
+skinparam activityBorderColor #6A8A78
+skinparam sequenceParticipantBackgroundColor #F2F6F8
+skinparam sequenceParticipantBorderColor #647D8A
+skinparam noteBackgroundColor #FFF9EC
+skinparam noteBorderColor #B5A476
+skinparam componentStyle rectangle
+component "Web 应用\n活动／装备／个人记录／工作台" as UI
+component "应用 API\n权限检查、查询与命令入口" as API
+component "应用编排\n取消联动、责任移交、工作台查询" as ORCH
+package "业务服务" as BS {
+  component "M01\n身份与访问控制" as M01
+  component "M02\n活动管理" as M02
+  component "M03\n报名管理" as M03
+  component "M04\n装备资产管理" as M04
+  component "M05\n装备预约管理" as M05
+  component "M06\n装备交接管理" as M06
+  component "M07\n违规与申诉管理" as M07
+  component "M08\n通知与审计" as M08
+  M01 -[hidden]right- M02
+  M02 -[hidden]right- M03
+  M03 -[hidden]right- M04
+  M05 -[hidden]right- M06
+  M06 -[hidden]right- M07
+  M07 -[hidden]right- M08
+  M01 -[hidden]down- M05
+  M02 -[hidden]down- M06
+  M03 -[hidden]down- M07
+  M04 -[hidden]down- M08
+}
+component "数据访问层\n统一事务边界与数据访问" as DAL
+component "后台执行器\n时间任务与通知重试" as W
+UI --> API : 提交与查询
+API --> ORCH : 分派
+ORCH --> BS : 调用模块服务
+BS --> DAL : 读写业务数据
+W --> BS : 调用到期及待办处理
+@enduml

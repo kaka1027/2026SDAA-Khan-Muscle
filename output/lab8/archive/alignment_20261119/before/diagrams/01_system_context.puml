@@ -1,0 +1,98 @@
+@startuml
+!theme plain
+
+skinparam backgroundColor white
+skinparam defaultFontName Segoe UI
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam roundcorner 12
+skinparam dpi 150
+skinparam padding 8
+skinparam nodesep 30
+skinparam ranksep 40
+
+skinparam defaultFontColor #574238
+skinparam ArrowColor #887568
+skinparam ArrowFontColor #574238
+skinparam titleFontColor #574238
+skinparam captionFontColor #574238
+skinparam actor {
+  BackgroundColor white
+  BorderColor #887568
+  FontColor #574238
+}
+skinparam rectangle {
+  BackgroundColor #FFFBEB
+  BorderColor #BCA477
+  FontColor #574238
+}
+skinparam package {
+  BackgroundColor #FFFBEB
+  BorderColor #BCA477
+  FontColor #574238
+}
+skinparam usecase {
+  BackgroundColor #EEF7F2
+  BorderColor #7A9B87
+  FontColor #574238
+}
+skinparam state {
+  BackgroundColor #EEF7F2
+  BorderColor #7A9B87
+  FontColor #574238
+  AttributeFontColor #574238
+  BackgroundColor<<boundary>> #FFFBEB
+  BorderColor<<boundary>> #BCA477
+  BackgroundColor<<exception>> #FFF1F3
+  BorderColor<<exception>> #C7959C
+  BackgroundColor<<record>> #F4F1FA
+  BorderColor<<record>> #A59AB9
+}
+skinparam rectangle {
+  BackgroundColor<<service>> #F4F1FA
+  BorderColor<<service>> #A59AB9
+}
+skinparam note {
+  BackgroundColor #FFF7E6
+  BorderColor #BCA477
+  FontColor #574238
+}
+hide stereotype
+
+skinparam defaultFontSize 20
+skinparam titleFontSize 26
+skinparam actorFontSize 21
+skinparam packageFontSize 20
+skinparam rectangleFontSize 20
+skinparam usecaseFontSize 20
+skinparam stateFontSize 20
+skinparam ArrowFontSize 18
+skinparam noteFontSize 18
+skinparam captionFontSize 17
+skinparam nodesep 22
+skinparam ranksep 30
+skinparam dpi 150
+
+title System Context
+left to right direction
+actor "User" as U
+actor "Leader" as L
+actor "Administrator" as A
+rectangle "Outdoor Activity &\nEquipment Sharing Platform" as S
+rectangle "SMS / Email\nProvider" as M <<service>>
+rectangle "Map Service\n(optional)" as MAP <<service>>
+U <--> S : Participation & reservations\nRecords, messages & appeals
+L <--> S : Own activities\nEquipment & handovers
+A <--> S : Reviews & decisions\nRoles, audits & statistics
+S --> M : Verification & delivery requests
+M --> S : Verification & delivery results
+S --> MAP : Necessary location data
+MAP --> S : Map display data
+note bottom of S
+  Browser-based service; offline handovers.
+  Leaders also have user capabilities.
+  Delivery failure: keep in-app messages.
+  Map unavailable: show the text address.
+end note
+
+@enduml

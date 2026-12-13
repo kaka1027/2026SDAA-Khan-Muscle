@@ -104,3 +104,21 @@ python scripts/backup.py src/data/platform.sqlite3 backups/2026-12-12.sqlite3
 全站采用首页一致的炭黑、深绿与荧光绿运动配色；iOS风格选择器覆盖器械借取与管理弹窗。补充双语完整业务验证：`node tests/browser-acceptance.cjs`。
 
 登录页、右上角与弹窗标题栏的太阳/月亮按钮切换**黑夜 / 明亮**主题。偏好保存在浏览器，刷新和重新登录后保留；切换不清空表单。主题验证：`node tests/browser-theme.cjs`。
+
+## 软件架构与设计课程作业
+
+本项目围绕“户外健身活动与共享装备协同调度平台”展开。Lab 6 至 Lab 9 的最终提交版统一以《软件需求规格说明书》A v1.3 为准。
+
+| 实验 | 当前提交文件 | 主要内容 |
+| --- | --- | --- |
+| Lab 6 | [PDF](output/lab6/Lab6_Project_Statement.pdf) · [Word](output/lab6/Lab6_Project_Statement.docx) · [Markdown](output/lab6/Lab6_Project_Statement.md) | 选题说明与问题陈述，包含项目背景、目标、范围边界与阶段交付 |
+| Lab 7 | [PDF](output/lab7/Lab7_4plus1_Architecture.pdf) · [Word](output/lab7/Lab7_4plus1_Architecture.docx) · [Markdown](output/lab7/Lab7_4plus1_Architecture.md) | 4+1 架构设计，包含场景、逻辑、进程、开发与物理视图，附需求追踪 |
+| Lab 8 | [PDF](output/lab8/Lab8_Software_Requirements.pdf) · [Word](output/lab8/Lab8_Software_Requirements.docx) · [Markdown](output/lab8/Lab8_Software_Requirements.md) | 软件需求规格说明书，包含手册规定的五章、项目参数、状态规则与 95 项编号需求 |
+| Lab 9 | [PDF](output/lab9/Lab9_Database_Design.pdf) · [Word](output/lab9/Lab9_Database_Design.docx) · [Markdown](output/lab9/Lab9_Database_Design.md) | 集中式数据库设计，包含完整数据字典、总图与分域 ER 图 |
+| Lab 11 | [PDF](output/lab11/Lab11_GUI_MVC_Implementation.pdf) · [Word](output/lab11/Lab11_GUI_MVC_Implementation.docx) · [Markdown](output/lab11/Lab11_GUI_MVC_Implementation.md) · [可运行系统 ZIP](output/lab11/Lab11_KsMuscle_Runnable.zip) | 图形界面与 MVC 实现报告，包含三类角色界面、SQLite 持久化、实跑复验及需求差异对照 |
+
+Word 版可直接编辑正文与表格，报告中的图以图片呈现。Markdown 版在对应位置嵌入 PlantUML 代码，Lab 11 的实跑界面截图使用相对路径引用。
+
+各 `output/labN/` 目录顶层只放当前要交的最终文件；可编辑源文件、历史备份、构建和校验脚本都收在对应实验的 `archive/` 里。课程手册、课件和组员原始交付件分别保存在本机的 `Labs/`、`slides/` 和 `materials/`。
+
+相关入口：[Lab 8 编号需求源](output/lab8/archive/submission_20261212/submission_source.md) · [整合前的 SRS 说明](output/lab8/archive/submission_20261212/README_before_submission.md)

@@ -1,0 +1,72 @@
+@startuml
+!pragma layout smetana
+skinparam backgroundColor white
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 15
+skinparam shadowing false
+skinparam dpi 180
+skinparam ArrowColor #55646E
+skinparam ArrowThickness 1.1
+skinparam nodesep 24
+skinparam ranksep 25
+skinparam classBackgroundColor #F2F6F8
+skinparam classBorderColor #647D8A
+skinparam packageBackgroundColor #F8FAFC
+skinparam componentBackgroundColor #F2F6F8
+skinparam componentBorderColor #647D8A
+skinparam usecaseBackgroundColor #F0F6F2
+skinparam usecaseBorderColor #6A8A78
+skinparam activityBackgroundColor #F0F6F2
+skinparam activityBorderColor #6A8A78
+skinparam sequenceParticipantBackgroundColor #F2F6F8
+skinparam sequenceParticipantBorderColor #647D8A
+skinparam noteBackgroundColor #FFF9EC
+skinparam noteBorderColor #B5A476
+hide empty methods
+skinparam classAttributeIconSize 0
+class "装备类型" as Kind
+class "装备实例" as Item {
+  实物稳定标识与当前资产编号
+  状态、临时锁定、管辖领队
+}
+class "装备资料版本" as Version {
+  装备类型与资产编号
+  提交版本与审批状态
+  交接地点和服务时间
+}
+class "报名" as Registration
+class "预约单" as Order {
+  借用人、关联报名（可空）
+  预约方式、请求编号
+  --
+  计算整批展示结果()
+}
+class "预约明细" as Detail {
+  取用时刻、取用截止时刻、应还时刻
+  单件状态、占用释放时刻
+}
+class "交接记录" as Handover {
+  确认借出时刻
+  实际交回、录入、验收完成时刻
+  完好情况与说明
+}
+class "换装记录" as Swap {
+  原实例、替代实例
+  同意、决定及理由
+}
+class "报损记录" as Damage {
+  文字说明、证据
+}
+class "归还更正记录" as Correction
+Kind "1" -- "0..*" Version : 版本分类
+Item "1" -- "1..*" Version
+Registration "0..1" -- "0..*" Order : 关联依据
+Order "1" *-- "1..*" Detail
+Item "1" -- "0..*" Detail
+Version "1" -- "0..*" Detail : 约定版本
+Detail "1" -- "0..1" Handover
+Detail "1" -- "0..*" Swap
+Handover "1" -- "0..*" Correction : 保留历史更正
+Item "1" -- "0..*" Damage
+Handover "0..1" -- "0..*" Damage : 可关联本次交接
+@enduml

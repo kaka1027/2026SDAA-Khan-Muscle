@@ -1,0 +1,51 @@
+@startuml
+!pragma layout smetana
+skinparam backgroundColor white
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 15
+skinparam shadowing false
+skinparam dpi 180
+skinparam ArrowColor #55646E
+skinparam ArrowThickness 1.1
+skinparam nodesep 24
+skinparam ranksep 25
+skinparam classBackgroundColor #F2F6F8
+skinparam classBorderColor #647D8A
+skinparam packageBackgroundColor #F8FAFC
+skinparam componentBackgroundColor #F2F6F8
+skinparam componentBorderColor #647D8A
+skinparam usecaseBackgroundColor #F0F6F2
+skinparam usecaseBorderColor #6A8A78
+skinparam activityBackgroundColor #F0F6F2
+skinparam activityBorderColor #6A8A78
+skinparam sequenceParticipantBackgroundColor #F2F6F8
+skinparam sequenceParticipantBorderColor #647D8A
+skinparam noteBackgroundColor #FFF9EC
+skinparam noteBorderColor #B5A476
+hide footbox
+actor "领队" as L
+actor "管理员" as A
+participant "应用 API" as API
+participant "活动管理 M02" as M
+database "集中数据库" as D
+L -> API : 提交本人活动草稿
+API -> M : 检查角色、归属、资料和时间
+alt 提交条件满足
+  M -> D : 保存待审核状态
+  M --> API : 提交成功
+  API --> L : 显示待审核
+  A -> API : 批准或驳回并填写理由
+  API -> M : 核对管理员权限与待审状态
+  alt 批准且活动尚未开始
+    M -> D : 提交已发布、审核记录及通知任务
+  else 驳回
+    M -> D : 退回草稿并记录理由及通知任务
+  else 批准时活动已经开始
+    M --> API : 拒绝发布并说明原因
+  end
+  API --> A : 返回审核结果
+else 缺项、时间错误或无权限
+  M --> API : 返回问题，保留原状态
+  API --> L : 显示拒绝原因
+end
+@enduml
