@@ -800,22 +800,6 @@ function taskRow(caption, action, id, title) {
 function evidenceLinks(record) {
   return (record?.evidence_files||[]).map(id=>`<p><a href="/api/evidence?id=${id}" target="_blank" rel="noopener">查看证据图片 #${id}</a></p>`).join('');
 }
-function workspaceActions(admin) {
-  const rows=[];
-  for(const transfer of state.transfers.filter(x=>x.status==='pending')) {
-    if(admin && transfer.confirmed) rows.push(taskRow('责任移交 #'+transfer.id,'approve_transfer',transfer.id,'审批移交'));
-    if(!admin && !transfer.confirmed) rows.push(taskRow('责任移交 #'+transfer.id,'confirm_transfer',transfer.id,'确认接收清单'));
-  }
-  for(const item of state.cancellation_requests.filter(x=>x.status==='pending')) rows.push(taskRow('例外取消申请 #'+item.id,admin?'review_cancellation':'view_cancellation',item.id,admin?'处理申请':'查看申请'));
-  if(admin) {
-    for(const item of state.capacity_requests.filter(x=>x.status==='pending')) rows.push(taskRow('活动 #'+item.activity_id+' 调整至 '+item.capacity+' 人','review_capacity',item.id,'处理名额申请'));
-    for(const item of state.replacements.filter(x=>x.status==='accepted')) rows.push(taskRow('预约 #'+item.reservation_id+' 已同意换装','apply_replacement',item.id,'执行换装'));
-    for(const item of state.failed_notifications) rows.push(taskRow('通知 #'+item.id+' 投递失败','retry_notification',item.id,'重试通知'));
-    for(const item of state.scheduled_failures) rows.push(taskRow('状态更新失败 '+item.request_id,'retry_task','','重试状态更新'));
-  }
-  if(state.due_soon?.length) rows.push(taskRow('未来 24 小时待归还 '+state.due_soon.length+' 件','due_soon','','查看待归还'));
-  return rows.join('');
-}
 let recordsSection = 'my-registrations';
 const expandedRecords = new Set();
 let selectedTripId;
@@ -1366,9 +1350,84 @@ function leaderView(){
     {id:'transfer',label:'责任移交',items:transfers}
   ],button('new_activity','','创建活动','primary'));
 }
-function adminView(){
-  return heading('OPERATIONS CONSOLE','有序协同，安心出发','审核发布内容，处理违规申诉，管理人员与责任移交。')+`<section class="panel"><h2>待审核活动</h2>${state.activities.filter(a=>a.status==='pending').map(a=>`<div class="row"><div><strong>${userText(a.title)}</strong><span class="meta">${userText(a.owner_name)} · ${date(a.start)}</span></div><div class="actions">${button('activity',a.id,'完整详情')}${button('review_activity',a.id,'审核','primary')}</div></div>`).join('')||empty('当前没有待审核活动')}</section><section class="panel"><h2>待审核装备</h2>${state.equipment_revisions.filter(x=>x.status==='pending').map(x=>taskRow('装备资料版本 #'+x.id,'review_equipment_revision',x.id,'查看并审核')).join('')}${state.equipment.filter(e=>e.status==='pending').map(e=>`<div class="row"><div><strong>${userText(e.name)} · ${userText(e.asset)}</strong><p class="meta">${userText(e.description)}<br>${userText(e.place)} · ${date(e.available_from)} → ${date(e.available_to)}<br>负责人：${userText(e.owner_name)}</p></div>${button('review_equipment',e.id,'审核','primary')}</div>`).join('')||empty('当前没有待审核装备')}</section><div class="split"><section class="panel"><h2>违规核定</h2>${state.violations.filter(v=>v.status==='pending').map(v=>`<div class="row"><div><strong>#${v.id} ${label(v.kind)} · 用户 #${v.user_id}</strong><p class="small">${userText(v.evidence)}</p></div>${button('review_violation',v.id,'核定')}${button('classify_violation',v.id,'违规分类')}</div>`).join('')||empty('没有待核定违规')}</section><section class="panel"><h2>申诉处理</h2>${state.appeals.filter(a=>a.status==='pending').map(a=>`<div class="row"><div><strong>申诉 #${a.id} · 违规 #${a.violation_id}</strong><p class="small">${userText(a.reason)}</p></div>${button('review_appeal',a.id,'裁定')}</div>`).join('')||empty('没有待处理申诉')}</section></div><section class="panel"><h2>人员与权限</h2>${button('create_admin','','创建管理员')}${state.users.map(u=>`<div class="row"><div><strong>${userText(u.name)}</strong><span class="meta">用户 #${u.id} · ${label(u.role)} · ${u.active?'启用':'停用'}</span></div>${u.role!=='admin'?button('manage_user',u.id,'管理权限'):''}</div>`).join('')}</section><section class="panel"><h2>调度异常与责任管理</h2><div class="actions">${button('transfer','','移交活动 / 装备责任')}${button('set_independent_limit','','独立预约借期')}${button('equipment_locks','','临时锁定装备')}${button('course_review','','证据保留与清理')}</div>${workspaceActions(true)}${state.activities.filter(a=>['published','running'].includes(a.status)).map(a=>`<div class="row"><span>${userText(a.title)}</span>${button('cancel_activity',a.id,'取消 / 中止活动')}</div>`).join('')}${state.reservations.filter(r=>r.risk&&r.status==='reserved').map(r=>`<div class="row"><div>预约 #${r.id} · ${userText(r.equipment_name)}<p class="danger small">${text(r.risk)}</p></div><div class="actions">${button('cancel_reservation',r.id,'取消异常预约')}${button('propose_replacement',r.id,'提议换装')}</div></div>`).join('')}</section>`;
+function changedEquipmentFields(revision){
+  const original = state.equipment.find(item=>item.id===revision.equipment_id);
+  const draft = JSON.parse(revision.details);
+  const fields = [['name','装备名称'],['asset','唯一资产编号'],['type','装备类型'],['description','描述'],
+    ['place','交接地点'],['available_from','可服务开始'],['available_to','可服务结束'],
+    ['opens','每日开放时间'],['closes','每日关闭时间']];
+  const display = (key,value)=>value ? (key.startsWith('available_')?date(value):userText(value)) : '—';
+  const rows = fields.filter(([key])=>!original || (original[key]||'')!==(draft[key]||''));
+  return '<div class="operations-compare"><table><thead><tr><th>字段</th>'
+    +(original?'<th>当前生效资料</th>':'')+'<th>待审核版本</th></tr></thead><tbody>'
+    +rows.map(([key,caption])=>`<tr><th scope="row">${caption}</th>${original?`<td>${display(key,original[key])}</td>`:''}
+      <td>${display(key,draft[key])}</td></tr>`).join('')+'</tbody></table></div>';
 }
+
+function adminView(){
+  const makeTask = (action,item,title,subtitle,description,caption,extras='',enabled=true)=>({
+    key:action+'-'+item.id,title,subtitle,
+    details:()=>`<div class="operations-material">${description||''}</div>
+      <div class="actions">${enabled?button(action,item.id,caption,'primary'):''}${extras}</div>`
+  });
+  const reviewers = state.activities.filter(a=>a.status==='pending').map(a=>makeTask('review_activity',a,
+    userText(a.title),`<span>活动审核</span> · ${userText(a.owner_name)} · ${date(a.start)}`,
+    `<p>${userText(a.description)}</p><p>${userText(a.place)} · ${userText(a.route)}</p><p>${userText(a.safety)}</p>`,
+    '审核',button('activity',a.id,'完整详情','subtle'),a.owner_id!==state.user.id&&a.submitted_by!==state.user.id));
+  const equipmentRevisions = state.equipment_revisions.filter(item=>item.status==='pending');
+  reviewers.push(...equipmentRevisions.map(item=>makeTask('review_equipment_revision',item,
+    userText(JSON.parse(item.details).name),`<span>装备资料版本</span> #${item.id}`,
+    changedEquipmentFields(item),'查看并审核','',item.submitted_by!==state.user.id)));
+  reviewers.push(...state.equipment.filter(e=>e.status==='pending' && !equipmentRevisions.some(item=>item.equipment_id===e.id))
+    .map(e=>makeTask('review_equipment',e,userText(e.name),`<span>器材审核</span> · ${userText(e.asset)}`,
+      `<p>${userText(e.description)}</p><p>${userText(e.place)}</p><p>${date(e.available_from)} → ${date(e.available_to)}</p>`,
+      '审核','',e.owner_id!==state.user.id&&e.submitted_by!==state.user.id)));
+  const exceptions = [
+    ...state.cancellation_requests.filter(item=>item.status==='pending').map(item=>makeTask('review_cancellation',item,
+      `<span>例外取消申请</span> #${item.id}`,`<span>待处理</span> · ${date(item.created)}`,
+      `<p>${userText(item.reason)}</p>${evidenceLinks(item)}`,'处理申请')),
+    ...state.violations.filter(item=>item.status==='pending').map(item=>makeTask('review_violation',item,
+      `<span>违规核定</span> · <span>${label(item.kind)}</span>`,`<span>用户</span> #${item.user_id} · ${date(item.event_time)}`,
+      `<p>${userText(item.evidence)}</p>`,'核定',button('classify_violation',item.id,'违规分类','subtle'))),
+    ...state.appeals.filter(item=>item.status==='pending').map(item=>makeTask('review_appeal',item,
+      `<span>申诉处理</span> #${item.id}`,`<span>违规记录</span> #${item.violation_id}`,
+      `<p>${userText(item.reason)}</p>${evidenceLinks(item)}`,'裁定')),
+    ...state.capacity_requests.filter(item=>item.status==='pending').map(item=>makeTask('review_capacity',item,
+      `<span>调整活动名额</span> #${item.activity_id}`,`<span>申请人数</span> ${item.capacity}`,
+      `<p>${userText(item.reason||'')}</p>`,'处理名额申请')),
+    ...state.reservations.filter(item=>item.risk&&item.status==='reserved').map(item=>makeTask('propose_replacement',item,
+      userText(item.equipment_name),`<span>预约交付异常</span> #${item.id}`,`<p>${userText(item.risk)}</p>`,
+      '提议换装',button('cancel_reservation',item.id,'取消异常预约','subtle'))),
+    ...state.replacements.filter(item=>item.status==='accepted').map(item=>makeTask('apply_replacement',item,
+      `<span>用户已同意换装</span> #${item.id}`,`<span>预约</span> #${item.reservation_id}`,
+      `<p><span>替代装备</span> #${item.equipment_id}</p>`,'执行换装')),
+    ...state.failed_notifications.map(item=>makeTask('retry_notification',item,
+      `<span>通知投递失败</span> #${item.id}`,`<span>已尝试次数</span> ${item.attempts}`,
+      `<p>${userText(item.failure)}</p>`,'重试通知')),
+    ...state.scheduled_failures.map((item,index)=>({
+      ...makeTask('retry_task',{id:''},'<span>状态更新失败</span>',
+        `<span>请求编号</span> ${text(item.request_id)}`,`<p>${userText(item.reason)}</p>`,'重试状态更新'),
+      key:'retry-task-'+index
+    }))
+  ];
+  const people = state.users.map(u=>makeTask('manage_user',u,userText(u.name),
+    `<span>${label(u.role)}</span> · <span>${u.active?'启用':'停用'}</span>`,`<p><span>用户</span> #${u.id}</p>`,
+    '管理权限','',u.role!=='admin'));
+  const transfers = state.transfers.filter(item=>item.status==='pending').map(item=>makeTask('approve_transfer',item,
+    `<span>责任移交</span> #${item.id}`,`<span>${item.confirmed?'等待管理员批准':'等待接收人确认'}</span>`,
+    `<p>${userText(item.reason)}</p>`,'审批移交','',item.confirmed));
+  const schedule = state.activities.filter(a=>['published','running'].includes(a.status)).map(a=>makeTask('cancel_activity',a,
+    userText(a.title),`<span>${label(a.status)}</span> · ${date(a.start)}`,`<p>${userText(a.place)}</p>`,'取消 / 中止活动'));
+  return workspaceView('admin','管理控制台',[
+    {id:'reviews',label:'待审核',items:reviewers},
+    {id:'exceptions',label:'业务异常',items:exceptions},
+    {id:'people',label:'人员与权限',items:people,controls:button('create_admin','','创建管理员')},
+    {id:'dispatch',label:'调度与移交',items:[...transfers,...schedule],controls:`<div class="operations-filters">
+      ${button('transfer','','移交活动 / 装备责任')}${button('set_independent_limit','','独立预约借期')}
+      ${button('equipment_locks','','临时锁定装备')}${button('course_review','','证据保留与清理')}${state.due_soon?.length?button('due_soon','','查看待归还'):''}</div>`}
+  ]);
+}
+
 let auditFilters={},auditOffset=0;
 async function showAudits(){
   const rows=await api('audit?'+new URLSearchParams({...auditFilters,offset:auditOffset}));

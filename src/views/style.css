@@ -1359,6 +1359,12 @@ html[data-theme=light] .operations-item { background: transparent; }
 .operations-detail-meta, .operations-empty { color: var(--muted); }
 .operations-detail p, .operations-item { overflow-wrap: anywhere; }
 .operations-detail .row { display: block; }
+.operations-material { margin-block: 12px; }
+.operations-compare { overflow-x: auto; }
+.operations-compare table { width: 100%; table-layout: fixed; }
+.operations-compare th, .operations-compare td { white-space: normal; overflow-wrap: anywhere; vertical-align: top; padding: 8px; }
+.operations-compare th:first-child { width: 25%; }
+.operations-compare td:last-child { background: #91b94712; }
 .operations-detail .loan-progress { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 0; list-style: none; padding: 0; margin: 22px 0; --loan-surface: var(--operations-surface); }
 .operations-filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
 .operations-filters button { font-size: 12px; }

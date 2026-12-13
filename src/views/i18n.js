@@ -154,6 +154,21 @@ Khan 运动助手|Khan Sports Guide
 等待管理员批准|Awaiting administrator approval
 等待你确认清单|Awaiting your confirmation
 处理意见|Review notes
+字段|Field
+当前生效资料|Current approved details
+待审核版本|Version under review
+活动审核|Activity review
+器材审核|Equipment review
+调整活动名额|Activity capacity change
+申请人数|Requested capacity
+预约交付异常|Handover issue
+用户已同意换装|Replacement accepted by borrower
+通知投递失败|Notification delivery failed
+已尝试次数|Attempts
+状态更新失败|Status update failed
+等待接收人确认|Awaiting recipient confirmation
+业务异常|Operational issues
+调度与移交|Dispatch and transfers
 其他借还|Other loans
 下一步|Next step
 借出|Pickup
