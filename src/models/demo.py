@@ -1,5 +1,7 @@
 """Fictional, opt-in walkthrough records; never overwrite existing business data."""
 from datetime import timedelta
+import json
+from models.messages import payload
 from models.platform import BEIJING, now, stamp
 
 
@@ -90,11 +92,13 @@ def seed_walkthrough(database):
             (f'预约 #{pending} 已确认：可调节哑铃。请按预约时间到器材借还处取用。',False),
             ('教学演示：核心稳定课程已完成，弹力带已验收归还。',True),
             ('教学演示：周末循环训练已取消，未借出的关联器材预约同步取消。',True),
-            (f'违规记录 #{violations[0]}：overdue，状态 effective，可在7天内申诉',False),
+            (f'违规记录 #{violations[0]}：overdue，状态 effective，首次查看详情后开始计算申诉期',False),
             ('教学演示：申诉已支持。核实按时归还，相关违规已撤销，不计入有效违规。',True),
         ]
         for index,(message,read) in enumerate(messages):
-            db.execute('INSERT INTO notifications(user_id,message,created,read) VALUES(?,?,?,?)',(uid,message,stamp(t-timedelta(hours=index*3)),int(read)))
+            key,params=payload(message)
+            db.execute('INSERT INTO notifications(user_id,message,created,read,message_key,message_params) VALUES(?,?,?,?,?,?)',
+                (uid,message,stamp(t-timedelta(hours=index*3)),int(read),key,json.dumps(params,ensure_ascii=False)))
         db.execute('INSERT INTO audit(actor_id,role,created,action,object_type,object_id,request_id,summary,result) VALUES(?,?,?,?,?,?,?,?,?)',
             (lid,'leader',stamp(t),'demo_seed','activities',upcoming,'demo-walkthrough-v1','初始化虚构教学示例，不代表真实业务操作','success'))
         db.execute("INSERT INTO demo_versions VALUES('muscle-walkthrough-v1')")

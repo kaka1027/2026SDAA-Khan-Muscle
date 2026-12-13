@@ -528,6 +528,17 @@ TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature 
 新增报名与预约受限：|New registrations and bookings restricted:
 。归还、查询和申诉不受影响。|. Returns, record access and appeals remain available.
 站内通知|Notifications
+重要|Important
+查看信用状态|Review credit standing
+定位信用记录|Find related credit record
+新增报名与预约受限|New registrations and bookings are restricted
+当前信用状态|Current credit standing
+归还、查询和申诉仍可办理。|Returns, inquiries and appeals remain available.
+当前没有生效的信用限制。|There are no active credit restrictions.
+违规记录与申诉|Violations and appeals
+首次查看完整详情后开始计算 7 天申诉期。|The seven-day appeal period starts when you first open the full details.
+申诉截止|Appeal deadline
+限制期间|Restriction period
 已读|Read
 未读|Unread
 暂时没有新消息|No messages yet

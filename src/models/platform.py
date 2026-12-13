@@ -772,6 +772,12 @@ class Platform:
                 params=() if not where else (uid,)
                 result_totals[table]=db.execute(f'SELECT COUNT(*) FROM {table}'+where,params).fetchone()[0]
                 result[table] = [dict(x) for x in db.execute(f'SELECT * FROM {table}'+where+' ORDER BY id DESC LIMIT ? OFFSET ?',(*params,page_limit,offsets[table]))]
+            for notification in result['notifications']:
+                notification['important'] = notification['message_key'] in IMPORTANT_NOTIFICATIONS
+            current_time = stamp()
+            result['active_restrictions'] = [dict(record) for record in db.execute(
+                'SELECT start,end FROM restrictions WHERE user_id=? AND revoked=0 AND start<=? AND end>? ORDER BY end',
+                (uid,current_time,current_time))]
             self.attach_evidence_ids(db,'appeals',result['appeals'])
             if admin:
                 result_totals['users']=db.execute('SELECT COUNT(*) FROM users').fetchone()[0]

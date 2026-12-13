@@ -331,7 +331,7 @@ function mountPagination(){
         || (page==='equipment' && collection!=='equipment')) continue;
     if (page==='records' && (recordsSection==='my-equipment' || collection!=='registrations')) continue;
     if (page==='messages' && !(messageSection==='inbox' ? collection==='notifications'
-        : ['violations','appeals','restrictions'].includes(collection))) continue;
+        : ['violations','appeals'].includes(collection))) continue;
     const more=document.createElement('button');more.type='button';more.dataset.collection=collection;
     more.append('加载更多',' · ',label(collection));
     more.onclick=async()=>{
@@ -1154,6 +1154,7 @@ let selectedMessage = null;
 let mobileMessageOpen = false;
 let inboxScroll = 0;
 let messageSettingsOpen = false;
+let linkedViolationId = null;
 const narrowInbox = window.matchMedia('(max-width: 760px)');
 const notificationTitles = {
   'booking.timeout':'预约取用超时', 'booking.cancelled':'预约已取消', 'booking.borrowed':'器材已借出',
@@ -1170,50 +1171,78 @@ function notificationText(message){
   return `<span data-notification="${text(message.message_key||'legacy.text')}" data-params="${text(message.message_params||'{}')}" data-fallback="${text(message.message)}">${text(message.message)}</span>`;
 }
 
+function notificationCreditLink(message){
+  if(message.message_key==='credit.restricted')return button('message_credit','','查看信用状态');
+  if(!['violation.created','violation.reviewed','appeal.reviewed'].includes(message.message_key))return '';
+  let id;
+  try{id=Number(JSON.parse(message.message_params)?.id);}catch{return '';}
+  if(message.message_key==='appeal.reviewed'){
+    id=state.appeals.find(appeal=>appeal.id===id && appeal.user_id===state.user.id)?.violation_id;
+  }
+  return state.violations.some(v=>v.id===id && v.user_id===state.user.id)
+    ?button('message_credit',id,'定位信用记录'):'';
+}
+
 function inboxView(){
   const items = state.notifications.filter(item=>!unreadOnly || !item.read)
-    .sort((a,b)=>Date.parse(b.created)-Date.parse(a.created)||b.id-a.id);
+    .sort((a,b)=>Number(Boolean(b.important&&!b.read))-Number(Boolean(a.important&&!a.read))
+      ||Date.parse(b.created)-Date.parse(a.created)||b.id-a.id);
   const selected = items.find(item=>item.id===selectedMessage);
   const title = item=>notificationTitles[item.message_key]||'站内通知';
   const showDetail = Boolean(mobileMessageOpen && selected);
   return `<div class="inbox ${showDetail?'inbox-detail-open':''}">
     <section class="inbox-list" aria-labelledby="inbox-title">
-      <h2 id="inbox-title" class="visually-hidden">站内通知</h2>
+      <h2 id="inbox-title">站内通知</h2>
       <div class="view-tabs inbox-filters" role="group" aria-label="消息筛选">
         <button type="button" data-unread="all" aria-pressed="${!unreadOnly}">全部</button>
         <button type="button" data-unread="unread" aria-pressed="${unreadOnly}">未读</button>
       </div>
       ${items.length?`<ul>${items.map(item=>`<li><button type="button" class="inbox-item ${item.read?'':'is-unread'}" data-message-id="${item.id}" aria-pressed="${item.id===selected?.id}">
         <span class="inbox-dot" aria-hidden="true"></span><span class="visually-hidden">${item.read?'已读':'未读'}</span>
-        <span class="inbox-summary">${notificationTitles[item.message_key]?`<strong>${title(item)}</strong>`:''}${notificationText(item)}</span><span class="inbox-time">${date(item.created)}</span>
+        <span class="inbox-summary">${item.important&&!item.read?'<span class="inbox-priority">重要</span>':''}
+          ${notificationTitles[item.message_key]?`<strong>${title(item)}</strong>`:''}${notificationText(item)}</span><span class="inbox-time">${date(item.created)}</span>
       </button></li>`).join('')}</ul>`:`<p class="muted inbox-empty">${unreadOnly?'当前已加载的消息中没有未读消息。':'暂时没有新消息'}</p>`}
       <div id="messages-pagination"></div>
     </section>
     <section class="inbox-detail" aria-label="消息详情">
       ${selected?`<button type="button" class="inbox-back" data-inbox-back>返回消息列表</button>
         <h2 id="inbox-detail-title" tabindex="-1">${title(selected)}</h2>
-        <p class="muted">${date(selected.created)} <span>${selected.read?'已读':'未读'}</span></p>
+        <p class="inbox-detail-meta">${date(selected.created)} <span>${selected.read?'已读':'未读'}</span>
+          ${selected.important?'<span class="inbox-priority">重要</span>':''}</p>
         <div class="inbox-body">${notificationText(selected)}</div>
-        ${selected.read?'':button('read_notification',selected.id,'标记已读','primary')}`
-        :'<p class="muted">选择一条消息查看详情。</p>'}
+        <div class="actions">${selected.read?'':button('read_notification',selected.id,'标记已读','primary')}
+          ${notificationCreditLink(selected)}</div>`
+        :'<div class="inbox-placeholder"><p>选择一条消息查看详情。</p></div>'}
     </section>
   </div>`;
 }
 
-function messagesView(){
-  const restrictions=state.restrictions.filter(r=>r.user_id===state.user.id&&!r.revoked&&new Date(r.end)>new Date());
+function creditView(){
+  const restrictions=(state.active_restrictions||[]).filter(r=>Date.parse(r.end)>Date.now());
   const violations=state.violations.filter(v=>v.user_id===state.user.id);
-  const credit = `<section class="credit-feed">
-    <h2>信用与申诉</h2>
-    ${restrictions.map(r=>`<div class="notice warning"><span>新增报名与预约受限：</span> ${date(r.start)} — ${date(r.end)}<span>。归还、查询和申诉不受影响。</span></div>`).join('')}
-    ${violations.length?`<ul>${violations.map(v=>`<li><strong>${label(v.kind)} ${badge(v.status)}</strong>
-      <p class="muted">${date(v.event_time)}</p><p>${userText(v.evidence)}</p>
-      ${state.appeals.filter(a=>a.violation_id===v.id).map(a=>`<p><span>申诉：</span><span>${label(a.status)}</span> ${userText(a.decision||'')}</p>`).join('')}
-      ${v.status==='effective'?button('violation_detail',v.id,'查看违规详情'):''}</li>`).join('')}</ul>`
+  return `<section class="credit-feed" aria-labelledby="credit-title">
+    <div class="credit-standing ${restrictions.length?'is-restricted':''}">
+      <h2 id="credit-title" tabindex="-1">${restrictions.length?'新增报名与预约受限':'当前信用状态'}</h2>
+      ${restrictions.map(r=>`<p>${date(r.start)} — ${date(r.end)}</p>`).join('')}
+      <p>${restrictions.length?'归还、查询和申诉仍可办理。':'当前没有生效的信用限制。'}</p>
+    </div>
+    <h3>违规记录与申诉</h3>
+    ${violations.length?`<ul>${violations.map(v=>`<li class="credit-record" id="credit-record-${v.id}"
+      ${v.id===linkedViolationId?'data-linked':''} tabindex="-1">
+      <div><strong>${label(v.kind)}</strong> ${badge(v.status)}<p class="muted">${date(v.event_time)}</p></div>
+      ${button('violation_detail',v.id,'查看违规详情')}
+      ${v.status==='effective'&&!v.read_at?'<p class="small muted credit-note">首次查看完整详情后开始计算 7 天申诉期。</p>':''}
+      ${state.appeals.filter(a=>a.violation_id===v.id && a.user_id===state.user.id).map(a=>
+        `<div class="credit-appeal"><strong>申诉</strong> ${badge(a.status)}
+          ${a.decision?`<p>${userText(a.decision)}</p>`:''}</div>`).join('')}
+      </li>`).join('')}</ul>`
       :'<p class="muted">暂无违规记录，请继续文明参与。</p>'}
     <div id="messages-pagination"></div>
   </section>`;
-  return `<section class="activity-workspace" aria-labelledby="messages-title">
+}
+
+function messagesView(){
+  return `<section class="activity-workspace messages-workspace" aria-labelledby="messages-title">
     <div class="workspace-title"><h1 id="messages-title" tabindex="-1">消息与信用</h1>
       <details id="message-settings" ${messageSettingsOpen?'open':''}><summary>设置与查询</summary>
         <div class="actions">${state.user.active?button('contact_settings','','验证备用联系方式')+
@@ -1225,7 +1254,7 @@ function messagesView(){
       <button type="button" data-message-section="inbox" aria-pressed="${messageSection==='inbox'}">站内通知</button>
       <button type="button" data-message-section="credit" aria-pressed="${messageSection==='credit'}">信用与申诉</button>
     </div>
-    ${messageSection==='inbox'?inboxView():credit}
+    ${messageSection==='inbox'?inboxView():creditView()}
   </section>`;
 }
 const workspaces = {
@@ -1709,13 +1738,23 @@ async function handle(action,id){
     if(unreadOnly && reading && narrowInbox.matches) window.scrollTo({top:inboxScroll,behavior:'instant'});
     return;
   }
+  if(action==='message_credit'){
+    const ownViolation=state.violations.find(v=>v.id===id && v.user_id===state.user.id);
+    linkedViolationId=ownViolation?.id ?? null;
+    messageSection='credit';
+    mobileMessageOpen=false;
+    const selector=ownViolation?`#credit-record-${id}`:'#credit-title';
+    redrawMessages(selector,true);
+    document.querySelector(selector)?.scrollIntoView({block:'nearest',behavior:'instant'});
+    return;
+  }
   if(action==='logout'){
     await api('logout',{});
     state=null;page='activities';filter='全部';search='';gearType='';
     guideSelection={};guideOrigin=null;guideData=undefined;
     expandedRecords.clear();recordsSection='my-registrations';selectedTripId=undefined;
     equipmentLoans=undefined;selectedLoanId=undefined;equipmentHistoryOpen=false;
-    messageSection='inbox';unreadOnly=false;selectedMessage=null;mobileMessageOpen=false;messageSettingsOpen=false;
+    messageSection='inbox';unreadOnly=false;selectedMessage=null;mobileMessageOpen=false;messageSettingsOpen=false;linkedViolationId=null;
     Object.assign(workspaces.leader,{section:'handover',selected:null,detail:false});
     Object.assign(workspaces.admin,{section:'reviews',selected:null,detail:false});
     handoverFilter='all';
@@ -1773,10 +1812,13 @@ async function handle(action,id){
   }
   if(action==='violation_detail') {
     const {violation:v,appeal_deadline:deadline,restrictions}=await command(action,{id});
+    const record=state.violations.find(item=>item.id===id && item.user_id===state.user.id);
+    if(record)record.read_at=v.read_at;
+    document.querySelector(`#credit-record-${id} .credit-note`)?.remove();
     const pending=state.appeals.find(item=>item.violation_id===id && item.status==='pending');
-    return dialog('违规详情',`<p>${label(v.kind)} ${badge(v.status)}</p><p>${userText(v.evidence)}</p><p>发生于 ${date(v.event_time)}</p>
-      ${restrictions.map(r=>`<p>限制期间 ${date(r.start)} — ${date(r.end)}${r.revoked?' · 已撤销':''}</p>`).join('')}
-      ${deadline?`<p>申诉截止 ${date(deadline)}</p>`:''}
+    return dialog('违规详情',`<p>${label(v.kind)} ${badge(v.status)}</p><p>${userText(v.evidence)}</p><p><span>发生于</span> ${date(v.event_time)}</p>
+      ${restrictions.map(r=>`<p><span>限制期间</span> ${date(r.start)} — ${date(r.end)}${r.revoked?' · <span>已撤销</span>':''}</p>`).join('')}
+      ${deadline?`<p><span>申诉截止</span> ${date(deadline)}</p>`:''}
       ${pending?button('appeal_evidence',pending.id,'补充证据'):v.status==='effective' && deadline && new Date(deadline)>=new Date()?button('appeal',id,'提交申诉'):''}`,null);
   }
   if(action.endsWith('_evidence')){
@@ -1892,7 +1934,13 @@ function redrawMessages(selector, moveFocus=false){
   const focus = selector && (content.querySelector(selector) || content.querySelector('#messages-title'));
   if (focus && moveFocus) focus.focus({preventScroll:true});
   window.scrollTo({top:scroll,behavior:'instant'});
-  enterView(content.querySelector(narrowInbox.matches && !mobileMessageOpen ? '.inbox-list, .credit-feed' : '.inbox-detail, .credit-feed'));
+  if(reducedMotion.matches)return;
+  const detail=content.querySelector('#inbox-detail-title')?.closest('.inbox-detail');
+  if(detail && selector==='#inbox-detail-title' && window.gsap){
+    gsap.from(detail,{opacity:.65,x:10,duration:.22,ease:'power2.out',clearProps:'transform,opacity'});
+  }else if(selector?.startsWith('#credit-')){
+    enterView(focus);
+  }
 }
 
 document.addEventListener('click',async event=>{
@@ -2027,6 +2075,7 @@ document.addEventListener('click',async event=>{
   if(target.dataset.messageSection){
     messageSection = target.dataset.messageSection;
     mobileMessageOpen = false;
+    linkedViolationId = null;
     redrawMessages(`[data-message-section="${messageSection}"]`,true);
     return;
   }

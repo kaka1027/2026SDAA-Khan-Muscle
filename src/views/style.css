@@ -1415,12 +1415,19 @@ html[data-theme=light] .audit-overview { background: #eaf2e4; }
   .operations-detail-open .operations-detail { display: block; }
   .operations-workspace .operations-back { display: inline-block; margin-bottom: 14px; }
 }
-#message-settings summary { cursor: pointer; display: list-item; padding: 6px 8px; }
+.messages-workspace h1 { font-size: clamp(26px,4vw,46px); }
+.messages-workspace button { min-height: 44px; }
+#message-settings summary { cursor: pointer; display: list-item; padding: 12px 8px; min-height: 44px; }
 #message-settings .actions { margin: 8px 0 0; justify-content: flex-end; }
-.inbox { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
-.inbox-filters { margin: 0 0 4px; }
-.inbox-detail { border-inline-start: 1px solid var(--line); padding: 14px clamp(16px,3vw,36px); overflow-wrap: anywhere; }
+.inbox { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: clamp(14px,3vw,36px); }
+.inbox-list h2 { margin: 0 0 8px; font-size: 18px; }
+.inbox-filters { margin: 0 0 6px; }
+.inbox-detail { align-self: start; min-height: 240px; padding: clamp(18px,3vw,40px); border-radius: 14px; background: #172119; overflow-wrap: anywhere; }
+html[data-theme=light] .inbox-detail { background: #eaf2e4; }
 .inbox-detail h2 { scroll-margin-top: calc(var(--topbar-height,90px) + 14px); }
+.inbox-detail h2 { font-size: clamp(22px,3vw,36px); }
+.inbox-detail-meta { color: var(--muted); display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.inbox-placeholder { display: grid; min-height: 160px; place-items: center; text-align: center; color: var(--muted); }
 .inbox-detail .inbox-back { display: none; }
 .inbox-body { margin-block: 20px; white-space: pre-wrap; }
 .inbox-list li, .credit-feed li { border-bottom: 1px solid var(--line); }
@@ -1440,6 +1447,8 @@ html[data-theme=light] .audit-overview { background: #eaf2e4; }
 .inbox-list .inbox-item:hover, .inbox-list .inbox-item[aria-pressed=true] { background: #83985325; }
 .inbox-item:not(.is-unread) strong { font-weight: 500; }
 .inbox-summary { min-width: 0; overflow-wrap: anywhere; }
+.inbox-priority { display: inline-block; margin-inline-end: 5px; color: #f3c58b; font-size: 12px; }
+html[data-theme=light] .inbox-priority { color: #82460d; }
 .inbox-summary [data-notification] { display: block; margin-top: 2px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .inbox-summary [data-notification]:only-child { color: var(--ink); margin-top: 0; }
 .is-unread .inbox-summary [data-notification]:only-child { font-weight: 700; }
@@ -1447,8 +1456,18 @@ html[data-theme=light] .audit-overview { background: #eaf2e4; }
 .is-unread .inbox-dot { background: #91b947; }
 .inbox-time { color: var(--muted); font-size: 12px; }
 .inbox-empty { padding: 8px; }
-.credit-feed li { padding: 14px 0; overflow-wrap: anywhere; }
-.credit-feed .notice { overflow-wrap: anywhere; }
+.credit-feed { max-width: 900px; }
+.credit-standing { padding: clamp(18px,3vw,32px); background: #172119; border-radius: 14px; }
+html[data-theme=light] .credit-standing { background: #eaf2e4; }
+.credit-standing.is-restricted { border-inline-start: 4px solid #c78845; }
+.credit-standing > p { margin-bottom: 0; }
+.credit-feed h3 { margin: 24px 0 0; }
+.credit-record { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 6px 10px; padding: 14px 8px; overflow-wrap: anywhere; scroll-margin-top: calc(var(--topbar-height,90px) + 12px); }
+.credit-record[data-linked] { background: #83985325; box-shadow: inset 3px 0 #a2c653; }
+.credit-note, .credit-appeal { grid-column: 1/-1; }
+.credit-note { margin: 0; }
+.credit-appeal { padding-inline-start: 10px; border-inline-start: 1px solid var(--line); }
+.credit-appeal p { margin-block: 4px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width:760px) {
   .home-shortcuts { padding-block: 8px 28px; }
@@ -1457,7 +1476,7 @@ html[data-theme=light] .audit-overview { background: #eaf2e4; }
   .shortcut-icon svg { width: 36px; height: 32px; }
   .inbox { display: block; }
   .inbox .inbox-detail, .inbox-detail-open .inbox-list { display: none; }
-  .inbox-detail-open .inbox-detail { display: block; border-inline-start: 0; padding: 4px 0 12px; }
+  .inbox-detail-open .inbox-detail { display: block; }
   .inbox-detail-open .inbox-back { display: inline-block; margin-bottom: 12px; min-height: 44px; }
   .timeline-main { align-items: start; flex-direction: column; }
 }
