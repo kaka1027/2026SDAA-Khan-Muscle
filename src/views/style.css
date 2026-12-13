@@ -352,7 +352,12 @@ html[data-theme=light] .flow-hero h2,html[data-theme=light] .auth-story h1,html[
 html[data-theme=light] .flow-hero .accent-text{color:#d9fa55}
 html[data-theme=light] .flow-hero h1,html[data-theme=light] .flow-hero .eyebrow{color:#aebfa4}
 html[data-theme=light] .hero-actions .ghost{background:transparent;border-color:#ffffff40;color:#e9f2df}
-html[data-theme=light] .closing-section .hero-actions .ghost{border-color:#bdcbb1;color:#25351e}
+html[data-theme=light] .closing-section{background:#141a15;color:#fff}
+html[data-theme=light] .closing-section h2{color:#fff}
+html[data-theme=light] .closing-section .accent-text{color:#d9fa55}
+html[data-theme=light] .closing-section p,html[data-theme=light] .closing-section .eyebrow{color:#e1eadb}
+html[data-theme=light] .closing-section .hero-actions .ghost{background:#ffffff08;border-color:#ffffff70;color:#fff}
+html[data-theme=light] .closing-section .hero-actions .ghost:hover{background:#ffffff18;border-color:#ffffffb3;color:#fff}
 html[data-theme=light] .session-overview .stat{color:#192119}
 @media(max-width:760px){.theme-toggle{width:36px;height:36px;min-width:36px;padding:8px}.topbar-tools{gap:5px}}
 
