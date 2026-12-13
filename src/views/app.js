@@ -307,6 +307,7 @@ function render() {
   topbarObserver.observe(topbar);
   const renderers={activities:activitiesView,equipment:equipmentView,coach:coachView,records:recordsView,messages:messagesView,leader:leaderView,admin:adminView,audit:auditView};
   document.querySelector('.main').classList.toggle('guide-main',page==='coach');
+  document.querySelector('.main').classList.toggle('messages-main',page==='messages');
   document.querySelector('#content').innerHTML=(renderers[page]||activitiesView)();
   setupTripMap();
   mountEquipmentLoans();
@@ -1158,11 +1159,8 @@ function recordsView(){
 let messageSection = 'inbox';
 let unreadOnly = false;
 let selectedMessage = null;
-let mobileMessageOpen = false;
-let inboxScroll = 0;
 let messageSettingsOpen = false;
 let linkedViolationId = null;
-const narrowInbox = window.matchMedia('(max-width: 760px)');
 const notificationTitles = {
   'booking.timeout':'预约取用超时', 'booking.cancelled':'预约已取消', 'booking.borrowed':'器材已借出',
   'booking.returned':'器材已归还', 'loan.overdue':'器材逾期未还', 'booking.risk':'器材预约提醒',
@@ -1192,44 +1190,49 @@ function notificationCreditLink(message){
 
 function inboxView(){
   const items = state.notifications.filter(item=>!unreadOnly || !item.read)
-    .sort((a,b)=>Number(Boolean(b.important&&!b.read))-Number(Boolean(a.important&&!a.read))
-      ||Date.parse(b.created)-Date.parse(a.created)||b.id-a.id);
-  const selected = items.find(item=>item.id===selectedMessage);
-  const title = item=>notificationTitles[item.message_key]||'站内通知';
-  const showDetail = Boolean(mobileMessageOpen && selected);
-  return `<div class="inbox ${showDetail?'inbox-detail-open':''}">
-    <section class="inbox-list" aria-labelledby="inbox-title">
-      <h2 id="inbox-title">站内通知</h2>
-      <div class="view-tabs inbox-filters" role="group" aria-label="消息筛选">
+    .sort((a,b)=>Date.parse(b.created)-Date.parse(a.created)||b.id-a.id);
+  const important = items.filter(item=>item.important&&!item.read);
+  const other = items.filter(item=>!item.important||item.read);
+  return `<section class="inbox-list" aria-label="站内通知">
+      <div class="inbox-filters" role="group" aria-label="消息筛选">
         <button type="button" data-unread="all" aria-pressed="${!unreadOnly}">全部</button>
         <button type="button" data-unread="unread" aria-pressed="${unreadOnly}">未读</button>
       </div>
-      ${items.length?`<ul>${items.map(item=>`<li><button type="button" class="inbox-item ${item.read?'':'is-unread'}" data-message-id="${item.id}" aria-pressed="${item.id===selected?.id}">
-        <span class="inbox-dot" aria-hidden="true"></span><span class="visually-hidden">${item.read?'已读':'未读'}</span>
-        <span class="inbox-summary">${item.important&&!item.read?'<span class="inbox-priority">重要</span>':''}
-          ${notificationTitles[item.message_key]?`<strong>${title(item)}</strong>`:''}${notificationText(item)}</span><span class="inbox-time">${date(item.created)}</span>
-      </button></li>`).join('')}</ul>`:`<p class="muted inbox-empty">${unreadOnly?'当前已加载的消息中没有未读消息。':'暂时没有新消息'}</p>`}
+      ${important.length?`<h2 class="inbox-group-title inbox-priority">重要未读</h2><ul>${important.map(inboxRow).join('')}</ul>`:''}
+      ${other.length?`${important.length?'<h2 class="inbox-group-title">其他消息</h2>':''}<ul>${other.map(inboxRow).join('')}</ul>`:''}
+      ${items.length?'':`<p class="muted inbox-empty">${unreadOnly?'当前已加载的消息中没有未读消息。':'暂时没有新消息'}</p>`}
       <div id="messages-pagination"></div>
-    </section>
-    <section class="inbox-detail" aria-label="消息详情">
-      ${selected?`<button type="button" class="inbox-back" data-inbox-back>返回消息列表</button>
-        <h2 id="inbox-detail-title" tabindex="-1">${title(selected)}</h2>
-        <p class="inbox-detail-meta">${date(selected.created)} <span>${selected.read?'已读':'未读'}</span>
-          ${selected.important?'<span class="inbox-priority">重要</span>':''}</p>
-        <div class="inbox-body">${notificationText(selected)}</div>
-        <div class="actions">${selected.read?'':button('read_notification',selected.id,'标记已读','primary')}
-          ${notificationCreditLink(selected)}</div>`
-        :'<div class="inbox-placeholder"><p>选择一条消息查看详情。</p></div>'}
-    </section>
-  </div>`;
+    </section>`;
+}
+
+function inboxRow(item){
+  const open = item.id===selectedMessage;
+  const title = notificationTitles[item.message_key];
+  const actions = open ? (item.read?'':button('read_notification',item.id,'标记已读','primary'))+notificationCreditLink(item) : '';
+  return `<li class="inbox-entry${open?' is-open':''}">
+    <button type="button" class="inbox-item ${item.read?'':'is-unread'}" data-message-id="${item.id}"
+      aria-expanded="${open}" aria-controls="inbox-message-${item.id}">
+      <span class="inbox-dot" aria-hidden="true"></span><span class="visually-hidden">${item.read?'已读':'未读'}</span>
+      <span class="inbox-summary">
+        ${title||open?`<strong>${title||'站内通知'}</strong>`:''}
+        ${open?'':notificationText(item)}
+      </span>
+      <span class="inbox-time">${date(item.created)}</span><span class="inbox-caret" aria-hidden="true"></span>
+    </button>
+    <div class="inbox-detail" id="inbox-message-${item.id}" ${open?'':'hidden'}>
+      ${open?`<p class="inbox-body">${notificationText(item)}</p>
+        ${actions?`<div class="actions">${actions}</div>`:''}`:''}
+    </div>
+  </li>`;
 }
 
 function creditView(){
   const restrictions=(state.active_restrictions||[]).filter(r=>Date.parse(r.end)>Date.now());
-  const violations=state.violations.filter(v=>v.user_id===state.user.id);
+  const violations=state.violations.filter(v=>v.user_id===state.user.id)
+    .sort((a,b)=>Number(b.status==='effective')-Number(a.status==='effective')||Date.parse(b.event_time)-Date.parse(a.event_time)||b.id-a.id);
   return `<section class="credit-feed" aria-labelledby="credit-title">
     <div class="credit-standing ${restrictions.length?'is-restricted':''}">
-      <h2 id="credit-title" tabindex="-1">${restrictions.length?'新增报名与预约受限':'当前信用状态'}</h2>
+      <h2 id="credit-title" tabindex="-1">${restrictions.length?'新增报名与预约受限':'信用状态正常'}</h2>
       ${restrictions.map(r=>`<p>${date(r.start)} — ${date(r.end)}</p>`).join('')}
       <p>${restrictions.length?'归还、查询和申诉仍可办理。':'当前没有生效的信用限制。'}</p>
     </div>
@@ -1240,8 +1243,9 @@ function creditView(){
       ${button('violation_detail',v.id,'查看违规详情')}
       ${v.status==='effective'&&!v.read_at?'<p class="small muted credit-note">首次查看完整详情后开始计算 7 天申诉期。</p>':''}
       ${state.appeals.filter(a=>a.violation_id===v.id && a.user_id===state.user.id).map(a=>
-        `<div class="credit-appeal"><strong>申诉</strong> ${badge(a.status)}
-          ${a.decision?`<p>${userText(a.decision)}</p>`:''}</div>`).join('')}
+        a.decision?`<details class="credit-appeal"><summary><span>申诉结果</span> ${badge(a.status)}</summary>
+          <p>${userText(a.decision)}</p></details>`
+          :`<div class="credit-appeal"><span>申诉</span> ${badge(a.status)}</div>`).join('')}
       </li>`).join('')}</ul>`
       :'<p class="muted">暂无违规记录，请继续文明参与。</p>'}
     <div id="messages-pagination"></div>
@@ -1249,7 +1253,7 @@ function creditView(){
 }
 
 function messagesView(){
-  return `<section class="activity-workspace messages-workspace" aria-labelledby="messages-title">
+  return `<section class="messages-workspace" aria-labelledby="messages-title">
     <div class="workspace-title"><h1 id="messages-title" tabindex="-1">消息与信用</h1>
       <details id="message-settings" ${messageSettingsOpen?'open':''}><summary>设置与查询</summary>
         <div class="actions">${state.user.active?button('contact_settings','','验证备用联系方式')+
@@ -1767,19 +1771,18 @@ async function handle(action,id){
     }
     if(page!=='messages' || messageSection!=='inbox')return;
     const reading = selectedMessage===id;
-    if(unreadOnly && reading) { selectedMessage=null; mobileMessageOpen=false; }
-    redrawMessages(unreadOnly?'[data-unread=unread]':'#inbox-detail-title',reading);
-    if(unreadOnly && reading && narrowInbox.matches) window.scrollTo({top:inboxScroll,behavior:'instant'});
+    if(unreadOnly && reading) selectedMessage=null;
+    const focus = unreadOnly ? '[data-unread=unread]' : `[data-message-id="${id}"]`;
+    redrawMessages(reading?focus:undefined);
     return;
   }
   if(action==='message_credit'){
     const ownViolation=state.violations.find(v=>v.id===id && v.user_id===state.user.id);
     linkedViolationId=ownViolation?.id ?? null;
     messageSection='credit';
-    mobileMessageOpen=false;
+    selectedMessage=null;
     const selector=ownViolation?`#credit-record-${id}`:'#credit-title';
-    redrawMessages(selector,true);
-    document.querySelector(selector)?.scrollIntoView({block:'nearest',behavior:'instant'});
+    redrawMessages(selector);
     return;
   }
   if(action==='logout'){
@@ -1788,7 +1791,7 @@ async function handle(action,id){
     guideSelection={};guideOrigin=null;guideData=undefined;
     expandedRecords.clear();recordsSection='my-registrations';selectedTripId=undefined;
     equipmentLoans=undefined;selectedLoanId=undefined;equipmentHistoryOpen=false;
-    messageSection='inbox';unreadOnly=false;selectedMessage=null;mobileMessageOpen=false;messageSettingsOpen=false;linkedViolationId=null;
+    messageSection='inbox';unreadOnly=false;selectedMessage=null;messageSettingsOpen=false;linkedViolationId=null;
     Object.assign(workspaces.leader,{section:'handover',selected:null,detail:false});
     Object.assign(workspaces.admin,{section:'reviews',selected:null,detail:false});
     handoverFilter='all';
@@ -1960,20 +1963,20 @@ function setDisclosure(control, open){
   document.getElementById(control.getAttribute('aria-controls')).inert = !open;
 }
 
-function redrawMessages(selector, moveFocus=false){
+function redrawMessages(selector, animate=false){
   const content = document.querySelector('#content');
   const scroll = scrollY;
   content.innerHTML = messagesView();
   mountPagination();
   const focus = selector && (content.querySelector(selector) || content.querySelector('#messages-title'));
-  if (focus && moveFocus) focus.focus({preventScroll:true});
   window.scrollTo({top:scroll,behavior:'instant'});
-  if(reducedMotion.matches)return;
-  const detail=content.querySelector('#inbox-detail-title')?.closest('.inbox-detail');
-  if(detail && selector==='#inbox-detail-title' && window.gsap){
-    gsap.from(detail,{opacity:.65,x:10,duration:.22,ease:'power2.out',clearProps:'transform,opacity'});
-  }else if(selector?.startsWith('#credit-')){
-    enterView(focus);
+  if(!focus)return;
+  focus.focus({preventScroll:true});
+  focus.scrollIntoView({block:'nearest',behavior:'instant'});
+  if(animate){
+    const detail=content.querySelector('.inbox-entry.is-open .inbox-detail');
+    detail?.querySelector('.inbox-body').scrollIntoView({block:'nearest',behavior:'instant'});
+    enterView(detail);
   }
 }
 
@@ -2107,30 +2110,24 @@ document.addEventListener('click',async event=>{
     return;
   }
   if(target.dataset.messageSection){
+    if(messageSection===target.dataset.messageSection)return;
     messageSection = target.dataset.messageSection;
-    mobileMessageOpen = false;
+    selectedMessage = null;
     linkedViolationId = null;
-    redrawMessages(`[data-message-section="${messageSection}"]`,true);
+    redrawMessages(`[data-message-section="${messageSection}"]`);
     return;
   }
   if(target.dataset.unread){
+    if(unreadOnly===(target.dataset.unread==='unread'))return;
     unreadOnly = target.dataset.unread==='unread';
-    mobileMessageOpen = false;
-    redrawMessages(`[data-unread="${target.dataset.unread}"]`,true);
+    selectedMessage = null;
+    redrawMessages(`[data-unread="${target.dataset.unread}"]`);
     return;
   }
   if(target.dataset.messageId){
-    inboxScroll = scrollY;
-    selectedMessage = Number(target.dataset.messageId);
-    mobileMessageOpen = true;
-    redrawMessages('#inbox-detail-title',true);
-    if(narrowInbox.matches) document.querySelector('#inbox-detail-title').scrollIntoView({block:'start',behavior:'instant'});
-    return;
-  }
-  if(target.hasAttribute('data-inbox-back')){
-    mobileMessageOpen = false;
-    redrawMessages(`[data-message-id="${selectedMessage}"]`,true);
-    window.scrollTo({top:inboxScroll,behavior:'instant'});
+    const id = Number(target.dataset.messageId);
+    selectedMessage = selectedMessage===id ? null : id;
+    redrawMessages(`[data-message-id="${id}"]`,selectedMessage!==null);
     return;
   }
   if(target.dataset.catalogType){

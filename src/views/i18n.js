@@ -542,6 +542,10 @@ TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature 
 新增报名与预约受限：|New registrations and bookings restricted:
 。归还、查询和申诉不受影响。|. Returns, record access and appeals remain available.
 站内通知|Notifications
+重要未读|Important unread
+其他消息|Other messages
+信用状态正常|Good standing
+申诉结果|Appeal outcome
 重要|Important
 查看信用状态|Review credit standing
 定位信用记录|Find related credit record
@@ -936,8 +940,12 @@ TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature 
       .replace(/^统一密码：/, 'Shared password: ');
   }
   function notification(key,p,fallback=''){
-    if(language!=='en')return fallback;
     const state=value=>t({effective:'已生效',revoked:'已撤销',pending:'待审核',active:'在役',maintenance:'维修中',retired:'已停用',overdue:'逾期未还',absence:'缺席',damage:'损坏'}[value]||value);
+    if(language!=='en'){
+      if(key==='violation.created')return `违规 #${p.id} · ${state(p.kind)} · ${state(p.status)}${p.status==='effective'?'。首次查看完整违规详情后开始计算 7 天申诉期。':''}`;
+      if(key==='violation.reviewed')return `违规 #${p.id} · ${state(p.status)}。${p.reason}`;
+      return fallback;
+    }
     const templates={
       'booking.timeout':()=>`Booking #${p.id}: pickup expired and the booking was cancelled.`,
       'booking.cancelled':()=>`Booking #${p.id}: cancelled.`,
@@ -947,7 +955,7 @@ TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature 
       'booking.risk':()=>`Booking #${p.id}: ${t(p.detail)}`,
       'booking.link_cancelled':()=>`Linked registration cancelled: booking #${p.id} cancelled.`,
       'booking.link_return':()=>`Linked registration cancelled: booking #${p.id} remains on loan and must be returned.`,
-      'violation.created':()=>`Violation #${p.id}: ${state(p.kind)}, ${state(p.status)}. The appeal window starts when you first open the violation details.`,
+      'violation.created':()=>`Violation #${p.id}: ${state(p.kind)}, ${state(p.status)}.${p.status==='effective'?' The seven-day appeal period starts when you first open the full violation details.':''}`,
       'violation.reviewed':()=>`Violation #${p.id}: ${state(p.status)}. ${p.reason}`,
       'activity.approved':()=>`Activity #${p.id}: approved.`,
       'activity.rejected':()=>`Activity #${p.id}: rejected. ${p.reason}`,

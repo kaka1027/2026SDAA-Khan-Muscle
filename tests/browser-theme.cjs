@@ -66,7 +66,7 @@ const assert=require('node:assert/strict');
   const navPreviewHeight=await khanMenuItem.evaluate(button=>Math.ceil(button.getBoundingClientRect().bottom+18));
   await page.screenshot({path:'.tmp/khan-nav-desktop.png',clip:{x:0,y:0,width:page.viewportSize().width,height:navPreviewHeight}});
   await messages.click();
-  await page.locator('#inbox-detail-title, .inbox-list').first().waitFor();
+  await page.locator('.inbox-list').waitFor();
   const equipmentCard=page.locator('.equipment-shortcut-card');
   const khanCard=page.locator('.khan-shortcut');
   const verifyKhanScroll=async target=>{
@@ -279,9 +279,12 @@ with sqlite3.connect(sys.argv[1]) as db:
   assert.equal(important.important,true,'An important unread notification appears first');
   const violationId=Number(JSON.parse(important.message_params).id);
   await unread.click();
-  await page.locator('#inbox-detail-title').waitFor();
-  await page.locator('[data-inbox-back]').click();
   const opened=page.locator(`[data-message-id="${messageId}"]`);
+  const expanded=page.locator(`#inbox-message-${messageId}`);
+  await expanded.waitFor();
+  assert.equal(await opened.getAttribute('aria-expanded'),'true');
+  await opened.press('Enter');
+  await expanded.waitFor({state:'hidden'});
   assert.equal(await opened.evaluate(node=>node.classList.contains('is-unread')),true);
   assert.equal(await opened.evaluate(node=>node===document.activeElement),true);
   await opened.press('Enter');

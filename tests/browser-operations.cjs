@@ -160,14 +160,28 @@ async function verifyAudit(page,size){
 
 async function verifyMessages(page,size){
   const important=page.locator('.inbox-item.is-unread').first();
-  await important.locator('.inbox-priority').waitFor();
+  await page.locator('.inbox-priority').waitFor();
+  assert.equal(await page.locator('.inbox-detail:visible').count(),0);
   await (size==='mobile'?important.tap():important.press('Enter'));
+  const detail=page.locator('.inbox-detail:visible');
+  await detail.waitFor();
+  assert.equal(await detail.count(),1);
+  assert.equal(await important.getAttribute('aria-expanded'),'true');
+  assert.equal(await detail.getAttribute('id'),await important.getAttribute('aria-controls'));
+  if(size!=='tablet')await page.screenshot({path:join(output,`messages-${size}-expanded.png`)});
+  const second=page.locator('.inbox-item.is-unread').nth(1);
+  await second.press('Enter');
+  assert.equal(await important.getAttribute('aria-expanded'),'false');
+  assert.equal(await second.getAttribute('aria-expanded'),'true');
+  assert.equal(await detail.count(),1);
+  await important.press('Enter');
   await page.locator('[data-action=message_credit]').click();
   await page.locator('.credit-standing.is-restricted').waitFor();
   await page.locator('.credit-note').first().waitFor();
   if(size==='mobile')await page.screenshot({path:join(output,'messages-mobile-credit.png')});
   await page.locator('[data-message-section=inbox]').press('Enter');
   await important.waitFor();
+  assert.equal(await page.locator('.inbox-detail:visible').count(),0);
 }
 
 (async()=>{
