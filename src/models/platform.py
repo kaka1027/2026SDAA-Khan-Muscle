@@ -28,6 +28,24 @@ def pickup_deadline(booking):
     return min(parse(booking['end']), parse(booking['start']) + timedelta(hours=2))
 
 
+LOAN_PRIORITY = ('overdue', 'pending_inspection', 'borrowed', 'reserved')
+
+
+def loan_status(booking):
+    return 'pending_inspection' if booking['status']=='borrowed' and booking['received'] else booking['status']
+
+
+def loan_summary(counts):
+    total = sum(counts.values())
+    status = next((name for name in LOAN_PRIORITY if counts.get(name)), None)
+    cancelled = counts.get('cancelled', 0)
+    if not status:
+        status = 'cancelled' if cancelled == total else 'completed' if counts.get('completed') == total else 'ended'
+    open_loans = sum(counts.get(name, 0) for name in LOAN_PRIORITY[:-1])
+    return {'status':status,'counts':counts,'total':total,
+            'partial_cancelled':0 < cancelled < total,'partial_borrowed':0 < open_loans < total}
+
+
 def equipment_terms(equipment):
     fields = (*EQUIPMENT_FIELDS,'revision_id')
     return {key: equipment[key] for key in fields}
@@ -554,17 +572,102 @@ class Platform:
                                 GROUP BY batch,status,received""",(user_id,))
         for record in records:
             counts = groups.setdefault(record['batch'],{})
-            status = 'pending_inspection' if record['status']=='borrowed' and record['received'] else record['status']
+            status = loan_status(record)
             counts[status] = counts.get(status,0)+record['count']
-        result = {}
-        for batch,counts in groups.items():
-            total = sum(counts.values())
-            status = next((name for name in ('overdue','pending_inspection','borrowed','reserved') if counts.get(name)),None)
-            if not status:
-                status = 'cancelled' if counts.get('cancelled')==total else 'completed' if counts.get('completed')==total else 'ended'
-            open_loans = sum(counts.get(name,0) for name in ('overdue','pending_inspection','borrowed'))
-            result[batch] = {'status':status,'counts':counts,'total':total,'partial_cancelled':0<counts.get('cancelled',0)<total,'partial_borrowed':0<open_loans<total}
-        return result
+        return {batch:loan_summary(counts) for batch,counts in groups.items()}
+
+    def my_equipment(self, user, query):
+        view = query.get('view', 'active')
+        offset = int(query.get('offset', 0))
+        require(view in ('active','history') and offset >= 0, '借还列表参数无效')
+        limit = 20
+        with self.database.read() as db:
+            uid = user['id']
+            grouped = {}
+            for record in db.execute(
+                'SELECT id,batch,status,start,end,received,returned FROM reservations WHERE user_id=?', (uid,)
+            ):
+                key = f"batch-{record['batch']}" if record['batch'] else f"loan-{record['id']}"
+                grouped.setdefault(key, []).append(record)
+            groups = []
+            for key, items in grouped.items():
+                counts = {}
+                for item in items:
+                    status = loan_status(item)
+                    counts[status] = counts.get(status, 0) + 1
+                summary = loan_summary(counts)
+                status = summary['status']
+                if (status in LOAN_PRIORITY) != (view == 'active'):
+                    continue
+                if view == 'active':
+                    focus = min((item for item in items if loan_status(item)==status),
+                                key=lambda item: (self.loan_due(item), item['id']))
+                    order = (LOAN_PRIORITY.index(status), self.loan_due(focus), focus['id'])
+                else:
+                    focus = max(items, key=lambda item: (item['returned'] or item['end'], item['id']))
+                    order = (-parse(focus['returned'] or focus['end']).timestamp(), -focus['id'])
+                groups.append((order, {'id':key, 'focus_id':focus['id'], **summary},
+                               [item['id'] for item in items]))
+            groups.sort(key=lambda entry: entry[0])
+            selected = groups[offset:offset+limit]
+            ids = [rid for _,_,members in selected for rid in members]
+            loans = {}
+            for i in range(0, len(ids), 400):
+                loans.update(self.loan_details(db, uid, ids[i:i+400]))
+            return {
+                'server_time':stamp(),
+                'groups':[{**group, 'items':[loans[rid] for rid in members]} for _,group,members in selected],
+                'pagination':{'offset':offset, 'limit':limit, 'total':len(groups), 'has_more':offset+limit<len(groups)}
+            }
+
+    @staticmethod
+    def loan_due(item):
+        status = loan_status(item)
+        if status == 'reserved':
+            return stamp(pickup_deadline(item))
+        return item['received'] if status == 'pending_inspection' else item['end']
+
+    def loan_details(self, db, uid, ids):
+        placeholders = ','.join('?' for _ in ids)
+        rows = [dict(item) for item in db.execute(
+            f'SELECT r.*, e.name AS equipment_name FROM reservations r JOIN equipment e ON e.id=r.equipment_id '
+            f'WHERE r.user_id=? AND r.id IN ({placeholders})', (uid,*ids)
+        )]
+        loans = {item['id']:item for item in rows}
+        self.attach_evidence_ids(db,'reservations',rows)
+        for item in rows:
+            item['phase'] = loan_status(item)
+            item['handover'] = json.loads(item['terms']) if item['terms'] else {}
+            item['pickup_deadline'] = stamp(pickup_deadline(item))
+            # Older records only backfilled from the inspection timestamp have no receipt log.
+            item['return_timing'] = None
+            if item['received'] and item['received_logged']:
+                item['return_timing'] = 'late' if parse(item['received']) > parse(item['end']) else 'on_time'
+        for event in db.execute(
+            f"SELECT reservation_id,actor_id,action,created,detail FROM reservation_events WHERE reservation_id IN ({placeholders}) "
+            "AND action IN ('cancel','report_damage') ORDER BY id", ids
+        ):
+            item = loans[event['reservation_id']]
+            if event['action']=='report_damage':
+                item['damage_reported'] = event['created']
+            else:
+                item['cancellation_reason'] = {
+                    '取用超时':'pickup_timeout','关联报名取消':'activity_cancelled','交付异常取消':'handover_cancelled'
+                }.get(event['detail'], 'user_cancelled' if event['actor_id']==uid else 'handover_cancelled')
+                item['cancelled_at'] = event['created']
+        for violation in db.execute(
+            f"SELECT id,kind,status,object_id FROM violations WHERE user_id=? "
+            f"AND kind IN ('damage','overdue') AND object_id IN ({placeholders})", (uid,*ids)
+        ):
+            loans[violation['object_id']].setdefault('violations',{})[violation['kind']] = dict(violation)
+        for proposal in db.execute(
+            f"SELECT * FROM replacements WHERE status='pending' AND reservation_id IN ({placeholders}) "
+            "ORDER BY id", ids
+        ):
+            item = loans[proposal['reservation_id']]
+            if item['status']=='reserved':
+                item['replacement'] = dict(proposal)
+        return loans
 
     def enrolled(self, db, activity_id):
         return db.execute(f'SELECT COUNT(*) FROM registrations WHERE activity_id=? AND status IN {ACTIVE_REGISTRATIONS}',(activity_id,)).fetchone()[0]
@@ -1007,7 +1110,8 @@ class Platform:
                 return {'id':key,'message':'已取消预约'}
             require(booking['status']=='reserved','已借出装备须归还')
             db.execute("UPDATE reservations SET status='cancelled' WHERE id=?",(key,))
-            self.reservation_event(db,user,'cancel',request,key)
+            self.reservation_event(db,user,'cancel',request,key,
+                                   None if booking['user_id']==user['id'] else '交付异常取消')
             self.notify(db,booking['user_id'],f'预约 #{key} 已取消')
         else:
             self.owner(user,equipment)
@@ -1342,6 +1446,7 @@ class Platform:
             if equipment['status']=='active':
                 db.execute("UPDATE equipment SET status='maintenance' WHERE id=?",(equipment['id'],))
             self.risk(db,equipment['id'],'装备已报损，等待检查')
+            self.reservation_event(db,user,'report_damage',request,key,data['reason'])
             self.notify(db,equipment['owner_id'],f'预约 #{key}：装备已报损，请核查')
             kind='reservations'
         elif action=='add_evidence':

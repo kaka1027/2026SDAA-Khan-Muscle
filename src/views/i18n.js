@@ -141,6 +141,64 @@ Khan 运动助手|Khan Sports Guide
 本场须知|Activity notes
 待处理|To do
 历史记录|History
+其他借还|Other loans
+下一步|Next step
+借出|Pickup
+交回|Return
+验收|Inspection
+批量预约|Batch reservation
+重试|Retry
+交接进度|Handover progress
+交接详情|Handover details
+查看交接信息|View handover
+查看这件|View item
+查看这一批|View batch
+件器材|items
+请按约到场取用|Pick up at the scheduled time
+现在可以到场取用|Pickup is open
+已过取用截止|Pickup window closed
+取用窗口已结束，系统将更新预约状态。|The pickup window has closed. The system will update this reservation.
+请按时归还器材|Return the equipment on time
+请尽快归还器材|Return the equipment as soon as possible
+等待领队验收|Waiting for inspection
+此件已验收|Item inspected
+此件已取消|Item cancelled
+到现场出示预约，由负责器材的领队核验并确认借出。|Show your reservation in person. The equipment leader checks it and confirms pickup.
+把实物交给领队，由领队登记交回与验收。|Hand the equipment to the leader, who will record its return and inspection.
+实物已交回，领队完成验收后会更新结果。|The equipment has been handed back. The leader will update the record after inspection.
+可查看交回时间和验收结果。|View the return time and inspection result.
+可查看原约定和取消原因。|View the original arrangement and cancellation reason.
+已交回待验收|Returned, inspection pending
+已验收|Inspected
+超时未取 · 已取消|Pickup expired · Cancelled
+已逾期|Overdue by
+迟还|Returned late by
+按时归还|Returned on time
+验收发现损坏|Damage found during inspection
+损坏责任待核定|Damage responsibility awaiting review
+损坏责任已核定|Damage responsibility confirmed
+损坏违规已撤销|Damage violation revoked
+已报告损坏，待核查|Damage reported, awaiting review
+逾期记录已撤销|Overdue violation revoked
+历史记录未注明交回时间|Verified return time unavailable
+历史记录未注明取消原因|Cancellation reason unavailable
+原约定取用|Original pickup time
+约定取用|Scheduled pickup
+实际借出|Actual pickup
+交回录入时间|Return logged at
+取消时间|Cancelled at
+交接地点待确认|Handover location to be confirmed
+超时未取，预约已取消，时段已释放。|Pickup expired. The reservation was cancelled and the time slot released.
+用户主动取消预约。|The borrower cancelled the reservation.
+关联活动或报名取消，未借出的器材预约已取消。|The linked activity or registration was cancelled, so the uncollected reservation was cancelled.
+交付异常，预约已取消。|The reservation was cancelled due to a handover issue.
+正在加载借还记录…|Loading equipment loans…
+暂时无法加载借还记录|Equipment loans could not be loaded
+还没有借还历史|No loan history yet
+当前没有待取用或归还的器材|No equipment to pick up or return
+去看可借器材|Browse available equipment
+待登记|Not recorded yet
+未办理|Did not occur
 下一场|Upcoming
 报名管理|Manage registration
 切换即将开始的活动|Switch upcoming activity

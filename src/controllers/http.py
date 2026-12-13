@@ -101,6 +101,7 @@ class Controller(BaseHTTPRequestHandler):
             elif post and path=='/api/contact-code': result=model.issue_code(data,self.client_address[0],self.server.demo,'contact',user)
             elif post and path=='/api/update-contact': result=model.update_contact(user,data,request)
             elif not post and path=='/api/state': result=model.snapshot(user,query)
+            elif not post and path=='/api/my-equipment': result=model.my_equipment(user,query)
             elif not post and path=='/api/operation': result=model.operation(user,query.get('id'))
             elif not post and path=='/api/evidence':
                 content, mime = model.evidence_file(user,query.get('id'))

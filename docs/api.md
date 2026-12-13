@@ -102,6 +102,7 @@
 | 方法/路径 | 参数与返回 | 权限/语义 |
 | --- | --- | --- |
 | GET /api/availability | start/end 为带时区时间，type可选；返回当前可预约实例 | 排除非在役、服务窗口外、重叠及未归还逾期；查询不锁库存 |
+| GET /api/my-equipment | `view=active` 或 `view=history`，`offset` 为非负分组偏移量，默认取活动借还首批 | 只返回当前账号。每页最多 20 组，批量预约按整组返回；包含 `server_time`、`pagination` 以及 `groups`。各组提供 `focus_id`、状态数量和单件明细。 |
 | GET /api/state | limit 1～500，默认50；各集合用 `{collection}_offset`；返回pagination元数据 | 所有集合限制传输数量；角色及active使用数据库实时值 |
 | GET /api/roster | id活动；lang=en可选 | Model执行权限、脱敏、导出审计；Controller仅CSV序列化/公式防护 |
 | POST /api/contact | id报名或reservation_id预约、reason 3～200字 | 活动负责人/装备负责人/有效管理员；仅当前有效业务范围，查看留痕 |

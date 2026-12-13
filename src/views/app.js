@@ -61,6 +61,8 @@ async function api(path,data) {
 function toast(message) { const el=document.querySelector('#toast');el.textContent=message;el.classList.add('visible');setTimeout(()=>el.classList.remove('visible'),4500); }
 async function refresh() {
   const firstRender = !state;
+  const previousLoanRoot = document.querySelector('#my-equipment');
+  const loanScroll = previousLoanRoot ? scrollY : null;
   try {
     state=await api('state');
     const section = location.hash.slice(1);
@@ -69,6 +71,7 @@ async function refresh() {
       if (page==='records') recordsSection = section;
     }
     render();
+    if (loanScroll!==null && equipmentLoans) equipmentLoans.restoreScroll = loanScroll;
     if (firstRender && Object.hasOwn(sections,section)) revealSection(section,'instant');
   }
   catch(error) {if(error.status===401){state=null;renderAuth();}else toast(error.message);}
@@ -296,6 +299,7 @@ function render() {
   document.querySelector('.main').classList.toggle('guide-main',page==='coach');
   document.querySelector('#content').innerHTML=(renderers[page]||activitiesView)();
   setupTripMap();
+  mountEquipmentLoans();
   mountPagination();
   setupHomeMotion();
   updateScrollProgress();
@@ -313,7 +317,7 @@ function mountPagination(){
     if(!paging.has_more)continue;
     if (page==='coach' || (page==='activities' && collection!=='activities')
         || (page==='equipment' && collection!=='equipment')) continue;
-    if (page==='records' && collection!==recordCollection()) continue;
+    if (page==='records' && (recordsSection==='my-equipment' || collection!=='registrations')) continue;
     if (page==='messages' && !(messageSection==='inbox' ? collection==='notifications'
         : ['violations','appeals','restrictions'].includes(collection))) continue;
     const more=document.createElement('button');more.type='button';more.dataset.collection=collection;
@@ -775,32 +779,13 @@ function equipmentView(){
     <div id="equipment-pagination"></div>
   </section>`;
 }
-function reservationRow(r,leader=false,timeline=false){
+function reservationRow(r,leader=false){
   const open=['borrowed','overdue'].includes(r.status);
   const batch=state.batches?.[r.batch];
   const replacement=state.replacements.find(x=>x.reservation_id===r.id && x.status==='pending');
   const handover=r.handover?.place ? '<br>'+userText(r.handover.place) : '';
   const received=r.received ? '<br>实际交回 '+date(r.received)+(r.returned?' · 验收完成 '+date(r.returned):'') : '';
   const batchInfo=batch?.total>1 ? '<br>整批 '+label(batch.status)+(batch.partial_cancelled?' · 部分取消':'')+(batch.partial_borrowed?' · 部分借出':'')+' · '+Object.entries(batch.counts).map(([status,count])=>label(status)+' '+count).join(' / ') : '';
-  if (timeline) {
-    const deadline = r.status==='reserved' ? `<span>取用截止</span> ${date(reservationDue(r))}`
-      : open && !r.pending_inspection ? `<span>应还时间</span> ${date(r.end)}` : '';
-    return recordRow({
-      id:'reservation-'+r.id, title:r.handover?.name||r.equipment_name,
-      status:r.pending_inspection?'pending_inspection':r.status,
-      time:date(r.start)+' — '+date(r.end), deadline,
-      primary:replacement?button('accept_replacement',replacement.id,'处理换装提议'):'',
-      details:`<div class="timeline-booking">
-        <p><span>预约 #</span>${r.id} · ${r.registration_id?`<span>关联报名 #</span>${r.registration_id}`:'独立预约'}</p>
-        ${handover?`<p><span>交接地点</span> ${userText(r.handover.place)}</p>`:''}
-        ${received?`<span>实际交回</span> ${date(r.received)} ${r.returned?`· <span>验收完成</span> ${date(r.returned)}`:''}`:''}
-        ${batchInfo}${r.risk?`<p class="danger">${text(r.risk)}</p>`:''}${r.note?`<p>${userText(r.note)}</p>`:''}
-        <div class="actions">${r.status==='reserved'?button('cancel_reservation',r.id,'取消预约'):''}
-          ${state.user.active&&open?button('report_damage',r.id,'报告损坏'):''}
-          ${r.status==='completed'?button('reservation_evidence',r.id,'补充归还证据'):''}</div>
-      </div>`,
-    });
-  }
   return `<div class="row"><div><strong>${userText(r.handover?.name||r.equipment_name)} ${badge(r.pending_inspection?'pending_inspection':r.status)}</strong><div class="meta">${leader?userText(r.user_name)+' · ':''}预约 #${r.id} · ${r.registration_id?'关联报名 #'+r.registration_id:'独立预约'}<br>${date(r.start)} → ${date(r.end)}${handover}${received}${batchInfo}${r.risk?'<br><span class="danger">'+text(r.risk)+'</span>':''}${r.note?'<br>'+userText(r.note):''}</div></div><div class="actions">${!leader&&r.status==='reserved'?button('cancel_reservation',r.id,'取消预约'):''}${!leader&&replacement?button('accept_replacement',replacement.id,'处理换装提议'):''}${!leader&&state.user.active&&open?button('report_damage',r.id,'报告损坏'):''}${!leader&&r.status==='completed'?button('reservation_evidence',r.id,'补充归还证据'):''}${leader&&['reserved','borrowed','overdue'].includes(r.status)?button('reservation_contact',r.id,'业务联系'):''}${leader&&r.status==='reserved'?button('borrow',r.id,'确认借出','primary')+button('flag_equipment_terms',r.id,'标记交接异常'):''}${leader&&open?button('receive_return',r.id,r.received?'更正交回时间':'登记实物交回')+button('return',r.id,'归还验收','primary'):''}</div></div>`;
 }
 function registrationActions(r) {
@@ -902,13 +887,221 @@ function selectTrip(id){
   tripMap?.show(selected.activity_place || state.activities.find(item=>item.id===selected.activity_id)?.place);
 }
 
-function recordCollection(){
-  return recordsSection==='my-equipment' ? 'reservations' : 'registrations';
+let selectedLoanId;
+let equipmentHistoryOpen = false;
+let equipmentLoans;
+
+const loanTitle = loan=>loan.handover?.name || loan.equipment_name;
+const loanStatusText = loan=>({
+  pending_inspection:'已交回待验收',
+  completed:'已验收',
+  cancelled:loan.cancellation_reason==='pickup_timeout'?'超时未取 · 已取消':'已取消'
+}[loan.phase] || label(loan.phase));
+
+function loanDuration(milliseconds){
+  const minutes = Math.max(1, Math.ceil(milliseconds/60000));
+  return I18n.language==='en'
+    ? (minutes < 60 ? `${minutes} min` : `${Math.floor(minutes/60)} h ${minutes%60} min`)
+    : (minutes < 60 ? `${minutes} 分钟` : `${Math.floor(minutes/60)} 小时 ${minutes%60} 分钟`);
 }
 
-function reservationDue(item){
-  if (item.status!=='reserved') return item.end;
-  return item.pickup_deadline || new Date(Math.min(Date.parse(item.end),Date.parse(item.start)+7200000)).toISOString();
+function loanOutcome(loan){
+  const returnTiming = loan.return_timing==='late'
+    ? `<span>迟还</span> ${loanDuration(Date.parse(loan.received)-Date.parse(loan.end))}`
+    : loan.return_timing==='on_time' ? '<span>按时归还</span>' : loan.phase==='completed' ? '<span>历史记录未注明交回时间</span>' : '';
+  const condition = {good:'完好',damaged:'验收发现损坏'}[loan.condition];
+  const damage = loan.violations?.damage;
+  const damageStatus = {pending:'损坏责任待核定',effective:'损坏责任已核定',revoked:'损坏违规已撤销'}[damage?.status];
+  return [returnTiming,condition && `<span>${condition}</span>`,damageStatus && `<span>${damageStatus}</span>`,
+    loan.damage_reported && !loan.returned && '<span>已报告损坏，待核查</span>',
+    loan.violations?.overdue?.status==='revoked' && '<span>逾期记录已撤销</span>'].filter(Boolean).join(' · ');
+}
+
+function loanKeyTime(loan){
+  const timings = {
+    reserved:['取用截止',loan.pickup_deadline], borrowed:['应还时间',loan.end],
+    overdue:['应还时间',loan.end], pending_inspection:['实际交回',loan.received],
+    completed:loan.return_timing ? ['实际交回',loan.received] : ['验收完成',loan.returned],
+    cancelled:['原约定取用',loan.start]
+  };
+  const [caption,value] = timings[loan.phase] || [];
+  return value ? `<span>${caption}</span> ${date(value)}` : '';
+}
+
+function loanProgress(loan){
+  const steps = [['预约',loan.created],['借出',loan.borrowed],['交回',loan.received],['验收',loan.returned]];
+  const current = loan.phase==='cancelled'?-1:steps.findIndex(([,time])=>!time);
+  return `<ol class="loan-progress" aria-label="交接进度">${steps.map(([name,time],index)=>`
+    <li ${index===current?'aria-current="step"':''} class="${time?'is-done':''}"><span>${name}</span>
+      <small>${time?date(time):`<span>${loan.phase==='cancelled'?'未办理':'待登记'}</span>`}</small></li>`).join('')}</ol>`;
+}
+
+function loanBatchSummary(group){
+  if (group.total===1) return '';
+  const counts = Object.entries(group.counts).map(([status,count])=>`<span>${label(status)} ${count}</span>`);
+  if (group.partial_cancelled) counts.push(`<span>部分取消</span> ${group.counts.cancelled}`);
+  if (group.partial_borrowed) counts.push(`<span>部分借出</span> ${(group.counts.overdue||0)+(group.counts.pending_inspection||0)+(group.counts.borrowed||0)}`);
+  return `<p class="loan-batch-summary"><strong>${label(group.status)}</strong> · ${counts.join(' · ')}</p>`;
+}
+
+function loanMemberRows(group,selectedId){
+  return group.items.map(loan=>`<li class="loan-row">
+    <div><strong>${userText(loanTitle(loan))}</strong><p><span>${loanStatusText(loan)}</span> ${loanKeyTime(loan)}</p>
+      ${loanOutcome(loan)?`<p>${loanOutcome(loan)}</p>`:''}</div>
+    ${selectedId!==undefined?`<button type="button" data-loan-select="${loan.id}" aria-pressed="${loan.id===selectedId}">查看这件</button>`
+      :button('loan_detail',loan.id,'交接详情','subtle')}
+  </li>`).join('');
+}
+
+function loanFocus(group,loan,serverTime){
+  const next = {
+    reserved:['请按约到场取用','到现场出示预约，由负责器材的领队核验并确认借出。'],
+    borrowed:['请按时归还器材','把实物交给领队，由领队登记交回与验收。'],
+    overdue:['请尽快归还器材','把实物交给领队，由领队登记交回与验收。'],
+    pending_inspection:['等待领队验收','实物已交回，领队完成验收后会更新结果。'],
+    completed:['此件已验收','可查看交回时间和验收结果。'],
+    cancelled:['此件已取消','可查看原约定和取消原因。']
+  }[loan.phase];
+  if (loan.phase==='reserved') {
+    const serverNow = Date.parse(serverTime);
+    if (serverNow >= Date.parse(loan.pickup_deadline)) {
+      next[0] = '已过取用截止';
+      next[1] = '取用窗口已结束，系统将更新预约状态。';
+    } else if (serverNow >= Date.parse(loan.start)) next[0] = '现在可以到场取用';
+  }
+  const overdue = loan.phase==='overdue' && Date.parse(serverTime)>Date.parse(loan.end)
+    ? `<p class="loan-overdue"><span>已逾期</span> ${loanDuration(Date.parse(serverTime)-Date.parse(loan.end))}</p>` : '';
+  return `<section class="loan-focus" data-loan-phase="${loan.phase}" aria-labelledby="loan-focus-title">
+    <div class="loan-focus-body">
+      <div><p class="loan-kicker"><span>下一步</span> · <span>${next[0]}</span></p>
+        <h2 id="loan-focus-title">${userText(loanTitle(loan))}</h2>
+        <p class="loan-key-time">${loanKeyTime(loan)}</p>
+        ${loan.phase==='reserved'?`<p class="loan-secondary-time"><span>约定取用</span> ${date(loan.start)} · <span>应还时间</span> ${date(loan.end)}</p>`:''}
+        ${overdue}<p class="loan-address">${userText(loan.handover?.place || '交接地点待确认')}</p>
+        <p class="loan-guidance">${next[1]}</p>
+        ${loan.risk?`<p class="loan-risk">${userText(loan.risk)}</p>`:''}
+        ${loanOutcome(loan)?`<p class="loan-outcome">${loanOutcome(loan)}</p>`:''}
+        <div class="actions">${button('loan_detail',loan.id,'查看交接信息','primary')}
+          ${state.user.active && ['borrowed','overdue','pending_inspection'].includes(loan.phase) && !loan.damage_reported?button('report_damage',loan.id,'报告损坏','subtle'):''}
+        </div>
+      </div>
+      ${loanProgress(loan)}
+    </div>
+    ${group.total>1?`<div class="loan-members">${loanBatchSummary(group)}<ul>${loanMemberRows(group,loan.id)}</ul></div>`:''}
+  </section>`;
+}
+
+function loanGroupRow(group,view){
+  const loan = group.items.find(item=>item.id===group.focus_id);
+  if (group.total>1) {
+    const title = `<span>批量预约</span> · ${group.total} <span>件器材</span>`;
+    return view==='active'
+      ? `<li class="loan-row"><div><strong>${title}</strong>${loanBatchSummary(group)}</div>
+          <button type="button" data-loan-select="${loan.id}">查看这一批</button></li>`
+      : `<li><details class="loan-history-batch"><summary><strong>${title}</strong> · <span>${label(group.status)}</span></summary>
+          ${loanBatchSummary(group)}<ul>${loanMemberRows(group)}</ul></details></li>`;
+  }
+  return `<li class="loan-row"><div><strong>${userText(loanTitle(loan))}</strong>
+      <p><span>${loanStatusText(loan)}</span> ${loanOutcome(loan)?`· ${loanOutcome(loan)}`:''}</p>
+      <p>${loanKeyTime(loan)}</p>${loan.risk?`<p class="loan-risk">${userText(loan.risk)}</p>`:''}</div>
+    ${view==='active'?`<button type="button" data-loan-select="${loan.id}">查看这件</button>`:button('loan_detail',loan.id,'交接详情','subtle')}</li>`;
+}
+
+function renderEquipmentLoans(view){
+  const list = equipmentLoans[view];
+  const host = equipmentLoans.root.querySelector(`[data-loan-view="${view}"]`);
+  const more = list.pagination.has_more ? `<button type="button" data-loan-more="${view}">加载更多</button>` : '';
+  if (view==='history') {
+    host.innerHTML = list.groups.length ? `<ul class="loan-list">${list.groups.map(group=>loanGroupRow(group,view)).join('')}</ul>${more}`
+      : '<p class="muted">还没有借还历史</p>';
+    return;
+  }
+  const group = list.groups.find(group=>group.items.some(loan=>loan.id===selectedLoanId)) || list.groups[0];
+  if (!group) {
+    host.innerHTML = `<section class="loan-empty"><h2>当前没有待取用或归还的器材</h2>
+      ${state.user.active?'<button type="button" class="primary" data-page="equipment">去看可借器材</button>':''}</section>`;
+    return;
+  }
+  const loan = group.items.find(loan=>loan.id===selectedLoanId) || group.items.find(loan=>loan.id===group.focus_id);
+  selectedLoanId = loan.id;
+  const otherGroups = list.groups.filter(item=>item!==group);
+  host.innerHTML = loanFocus(group,loan,list.server_time) + (otherGroups.length || more
+    ? `<section class="loan-other"><h2>其他借还</h2><ul class="loan-list">${otherGroups.map(item=>loanGroupRow(item,view)).join('')}</ul>${more}</section>` : '');
+}
+
+async function loadEquipmentLoans(view, append=false){
+  const pageData = equipmentLoans;
+  const host = pageData.root.querySelector(`[data-loan-view="${view}"]`);
+  if (host.getAttribute('aria-busy')==='true') return;
+  const previous = pageData[view];
+  const offset = append ? previous.pagination.offset + previous.pagination.limit : 0;
+  host.setAttribute('aria-busy','true');
+  const trigger = host.querySelector('[data-loan-more]');
+  if (trigger) trigger.disabled = true;
+  try {
+    const result = await api(`my-equipment?view=${view}&offset=${offset}`);
+    if (pageData!==equipmentLoans || !host.isConnected) return;
+    pageData[view] = result;
+    if (append) {
+      const groups = new Map(previous.groups.map(group=>[group.id,group]));
+      result.groups.forEach(group=>groups.set(group.id,group));
+      result.groups = [...groups.values()];
+    }
+    renderEquipmentLoans(view);
+    if (pageData.restoreScroll!==undefined && pageData.active && (!equipmentHistoryOpen || pageData.history)) {
+      window.scrollTo({top:pageData.restoreScroll,behavior:'instant'});
+      delete pageData.restoreScroll;
+    }
+    if (append) (host.querySelector('[data-loan-more], .loan-row button') || host).focus({preventScroll:true});
+  } catch (error) {
+    if (pageData!==equipmentLoans || !host.isConnected) return;
+    if (append) toast(error.message);
+    else host.innerHTML = `<p role="alert">暂时无法加载借还记录</p><button type="button" data-loan-retry="${view}">重试</button>`;
+  } finally {
+    host.removeAttribute('aria-busy');
+    if (trigger?.isConnected) trigger.disabled = false;
+  }
+}
+
+function mountEquipmentLoans(){
+  const root = document.querySelector('#my-equipment');
+  if (!root) {
+    equipmentLoans = undefined;
+    return;
+  }
+  equipmentLoans = {root};
+  loadEquipmentLoans('active');
+  if (equipmentHistoryOpen) loadEquipmentLoans('history');
+}
+
+function showLoanDetail(id){
+  const loan = [equipmentLoans?.active,equipmentLoans?.history].flatMap(view=>view?.groups || [])
+    .flatMap(group=>group.items).find(loan=>loan.id===id);
+  if (!loan) return;
+  const reason = {pickup_timeout:'超时未取，预约已取消，时段已释放。',user_cancelled:'用户主动取消预约。',
+    activity_cancelled:'关联活动或报名取消，未借出的器材预约已取消。',handover_cancelled:'交付异常，预约已取消。'
+  }[loan.cancellation_reason] || '历史记录未注明取消原因';
+  const times = [
+    ['约定取用',loan.start],['取用截止',loan.pickup_deadline],['应还时间',loan.end],['实际借出',loan.borrowed],
+    ['实际交回',loan.received],['交回录入时间',loan.received_logged],['验收完成',loan.returned],['取消时间',loan.cancelled_at]
+  ];
+  dialog('交接详情',`<div class="loan-detail"><h3>${userText(loanTitle(loan))}</h3>
+    <p><span>${loanStatusText(loan)}</span> ${loanOutcome(loan)?`· ${loanOutcome(loan)}`:''}</p>
+    <dl class="detail-list"><dt>交接地点</dt><dd>${userText(loan.handover?.place || '交接地点待确认')}</dd>
+      <dt>预约</dt><dd>#${loan.id} · ${loan.registration_id?`<span>关联报名</span> #${loan.registration_id}`:'<span>独立预约</span>'}</dd>
+      ${loan.handover?.asset?`<dt>资产编号</dt><dd>${text(loan.handover.asset)}</dd>`:''}
+      ${times.filter(([name,value])=>value && (name!=='实际交回' || loan.received_logged || loan.phase==='pending_inspection'))
+        .map(([name,value])=>`<dt>${name}</dt><dd>${date(value)}</dd>`).join('')}
+    </dl>
+    ${loan.phase==='cancelled'?`<p class="loan-cancellation-reason">${reason}</p>`:''}${loan.risk?`<p class="loan-risk">${userText(loan.risk)}</p>`:''}
+    ${loan.note?`<p class="muted">${userText(loan.note)}</p>`:''}
+    ${evidenceLinks(loan)}
+    <div class="actions">
+      ${loan.phase==='reserved'?button('cancel_reservation',id,'取消预约'):''}
+      ${loan.replacement && state.user.active?button('accept_replacement',loan.replacement.id,'处理换装提议'):''}
+      ${loan.borrowed?button('reservation_evidence',id,'补充归还证据'):''}
+      ${loan.violations?.overdue || loan.violations?.damage?'<button type="button" data-loan-credit>信用与申诉</button>':''}
+    </div></div>`,null);
 }
 
 function disclosure(id, body, open=false){
@@ -929,22 +1122,15 @@ function recordRow({id, title, status, time, deadline, primary, details, alwaysE
 
 function recordsView(){
   const isEquipment = recordsSection==='my-equipment';
-  const byUser = state[recordCollection()].filter(item=>item.user_id===state.user.id);
+  const byUser = state.registrations.filter(item=>item.user_id===state.user.id);
   const current = Date.now();
-  const timeOf = item=>Date.parse(isEquipment?item.start:(item.activity_start||item.created));
-  const isPending = item=>isEquipment
-    ? ['reserved','borrowed','overdue'].includes(item.status) && !item.pending_inspection
-    : item.status==='registered' && timeOf(item)>current;
-  const isHistory = item=>isEquipment
-    ? ['completed','cancelled'].includes(item.status)
-    : ['completed','cancelled'].includes(item.status) || Date.parse(item.activity_end||item.activity_start||item.created)<=current;
-  const due = item=>isEquipment ? Date.parse(reservationDue(item)) : timeOf(item);
-  const pending = byUser.filter(isPending).sort((a,b)=>due(a)-due(b));
+  const timeOf = item=>Date.parse(item.activity_start||item.created);
+  const isPending = item=>item.status==='registered' && timeOf(item)>current;
+  const isHistory = item=>['completed','cancelled'].includes(item.status) || Date.parse(item.activity_end||item.activity_start||item.created)<=current;
+  const pending = byUser.filter(isPending).sort((a,b)=>timeOf(a)-timeOf(b));
   const underway = byUser.filter(item=>!isPending(item)&&!isHistory(item)).sort((a,b)=>timeOf(a)-timeOf(b));
   const history = byUser.filter(item=>!isPending(item)&&isHistory(item)).sort((a,b)=>timeOf(b)-timeOf(a));
-  const groups = [['待处理',isEquipment?pending:[]],['进行中',underway],['历史记录',isEquipment?history:[]]];
   const renderRow = (item, alwaysExpanded = false)=>{
-    if (isEquipment) return reservationRow(item,false,true);
     const canReserve = state.user.active && ['registered','checked_in'].includes(item.status);
     return recordRow({
       id:'registration-'+item.id, title:item.title, status:item.status, alwaysExpanded,
@@ -960,13 +1146,18 @@ function recordsView(){
       <a href="#my-registrations" data-section-link="my-registrations" ${!isEquipment?'aria-current="true"':''}>活动报名</a>
       <a href="#my-equipment" data-section-link="my-equipment" ${isEquipment?'aria-current="true"':''}>器材借还</a>
     </nav>
-    <div id="${recordsSection}" class="records-timeline" tabindex="-1">
-      ${isEquipment?'':tripOverview(pending)}
-      ${groups.filter(([,items])=>items.length).map(([name,items])=>`<section><h2>${name}</h2><ol>${items.map(item=>renderRow(item)).join('')}</ol></section>`).join('')}
-      ${!isEquipment && history.length?`<details class="trip-history"><summary><span>历史记录</span> <span class="muted">${history.length}</span></summary><ol>${history.map(item=>renderRow(item,true)).join('')}</ol></details>`:''}
-      ${byUser.length?'':`<p class="muted">${isEquipment?'还没有装备预约':'还没有报名记录，去发现一场活动吧。'}</p>`}
+    ${isEquipment?`<div id="my-equipment" class="equipment-loans records-timeline" tabindex="-1">
+      <div data-loan-view="active" tabindex="-1"><p role="status">正在加载借还记录…</p></div>
+      <details class="loan-history" ${equipmentHistoryOpen?'open':''}><summary>历史记录</summary>
+        <div data-loan-view="history" tabindex="-1"><p role="status">正在加载借还记录…</p></div>
+      </details>
+    </div>`:`<div id="my-registrations" class="records-timeline" tabindex="-1">
+      ${tripOverview(pending)}
+      ${underway.length?`<section><h2>进行中</h2><ol>${underway.map(item=>renderRow(item)).join('')}</ol></section>`:''}
+      ${history.length?`<details class="trip-history"><summary><span>历史记录</span> <span class="muted">${history.length}</span></summary><ol>${history.map(item=>renderRow(item,true)).join('')}</ol></details>`:''}
+      ${byUser.length?'':'<p class="muted">还没有报名记录，去发现一场活动吧。</p>'}
       <div id="records-pagination"></div>
-    </div>
+    </div>`}
   </section>`;
 }
 
@@ -1193,10 +1384,12 @@ async function handle(action,id){
     state=null;page='activities';filter='全部';search='';gearType='';
     guideSelection={};guideOrigin=null;guideData=undefined;
     expandedRecords.clear();recordsSection='my-registrations';selectedTripId=undefined;
+    equipmentLoans=undefined;selectedLoanId=undefined;equipmentHistoryOpen=false;
     messageSection='inbox';unreadOnly=false;selectedMessage=null;mobileMessageOpen=false;messageSettingsOpen=false;
     history.replaceState(null,'','/');
     renderAuth();return;
   }
+  if(action==='loan_detail') {showLoanDetail(id);return;}
   if(action==='activity'){
     if(!state.activities.some(a=>a.id===id))state.activities.push(await api('activity?id='+id));
     return showActivity(id);
@@ -1225,7 +1418,10 @@ async function handle(action,id){
     const detail=revision?JSON.parse(revision.details):null;
     const cancellation=action==='review_cancellation'?state.cancellation_requests.find(x=>x.id===id):null;
     const appeal=action==='review_appeal'?state.appeals.find(x=>x.id===id):null;
-    const replacement=action==='accept_replacement'?state.replacements.find(x=>x.id===id):null;
+    const replacement=action==='accept_replacement'
+      ? state.replacements.find(x=>x.id===id) || equipmentLoans?.active?.groups.flatMap(group=>group.items)
+        .find(item=>item.replacement?.id===id)?.replacement
+      : null;
     const proposed=replacement?state.equipment.find(x=>x.id===replacement.equipment_id):null;
     const information=(detail?`<p>${userText(detail.name)} · ${userText(detail.asset)}<br>${userText(detail.description)}<br>${userText(detail.place)}<br>${date(detail.available_from)} → ${date(detail.available_to)}<br>${text(detail.opens||'')} ${text(detail.closes||'')}</p>`:'')+
       (cancellation?`<p>${userText(cancellation.reason)}</p>${evidenceLinks(cancellation)}`:'')+
@@ -1374,6 +1570,7 @@ document.addEventListener('click',async event=>{
         disposeTripMap();
         document.querySelector('#content').innerHTML = recordsView();
         setupTripMap();
+        mountEquipmentLoans();
         mountPagination();
         history.replaceState(null,'','#'+section);
         document.querySelector(`[data-section-link="${section}"]`).focus({preventScroll:true});
@@ -1394,6 +1591,33 @@ document.addEventListener('click',async event=>{
     return;
   }
   const target=event.target.closest('button') || event.target.closest('.card')?.querySelector('[data-action]');if(!target || target.disabled)return;
+  if (target.dataset.loanSelect && equipmentLoans?.active) {
+    selectedLoanId = Number(target.dataset.loanSelect);
+    const withinFocus = target.closest('.loan-focus');
+    renderEquipmentLoans('active');
+    const next = withinFocus && document.querySelector(`[data-loan-select="${selectedLoanId}"]`);
+    if (next) next.focus({preventScroll:true});
+    else {
+      const title = document.querySelector('#loan-focus-title');
+      title.tabIndex = -1;
+      title.focus({preventScroll:true});
+      title.scrollIntoView({block:'center',behavior:reducedMotion.matches?'instant':'smooth'});
+    }
+    return;
+  }
+  if (target.dataset.loanMore) return loadEquipmentLoans(target.dataset.loanMore,true);
+  if (target.dataset.loanRetry) return loadEquipmentLoans(target.dataset.loanRetry);
+  if (target.hasAttribute('data-loan-credit')) {
+    modal.close();
+    await transitionContent(()=>{
+      page = pendingPage = 'messages';
+      messageSection = 'credit';
+      history.replaceState(null,'','/');
+      render();
+      document.querySelector('#messages-title')?.focus();
+    });
+    return;
+  }
   if(target.hasAttribute('data-language')){
     if(page==='coach') await loadGuide();
     const usage = modal.open ? modal.querySelector('[data-equipment-usage]') : null;
@@ -1490,6 +1714,10 @@ document.addEventListener('click',async event=>{
 
 document.addEventListener('toggle',event=>{
   if(event.target.id==='message-settings') messageSettingsOpen = event.target.open;
+  if(event.target.matches('.loan-history') && event.target.isConnected){
+    equipmentHistoryOpen = event.target.open;
+    if (equipmentHistoryOpen && !equipmentLoans?.history) loadEquipmentLoans('history');
+  }
 },true);
 
 window.addEventListener('hashchange',()=>{
