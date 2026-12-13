@@ -1,12 +1,16 @@
 """SRS acceptance rules through the real SQLite model and HTTP controller."""
 import concurrent.futures
+import base64
 import http.cookiejar
 import json
 import sqlite3
+import struct
 import sys
 import tempfile
 import threading
 import unittest
+import uuid
+import zlib
 import urllib.error
 import urllib.request
 from datetime import timedelta
@@ -36,7 +40,7 @@ class PlatformTests(unittest.TestCase):
         self.temp.cleanup()
 
     def cmd(self,action,data,user=None):
-        return self.model.command(user or self.user,action,data,'test-request')
+        return self.model.command(user or self.user,action,data,uuid.uuid4().hex)
 
     def reserve(self,ids=(1,),user=None,**extra):
         return self.cmd('reserve',{'equipment_ids':list(ids),'start':self.activity['start'],'end':self.activity['end'],**extra},user)
@@ -61,7 +65,7 @@ class PlatformTests(unittest.TestCase):
         self.cmd('review_activity',{'id':key,'approve':False,'reason':'需要补充路线'},self.admin)
         self.assertEqual(self.fetch('activities')[-1]['status'],'draft')
         self.cmd('submit_activity',{'id':key},self.leader)
-        self.cmd('review_activity',{'id':key,'approve':True},self.admin)
+        self.cmd('review_activity',{'id':key,'approve':True,'reason':'审核通过'},self.admin)
         self.cmd('register',{'id':key})
         with self.assertRaises(DomainError):self.cmd('save_activity',{**data,'id':key},self.leader)
         self.model.deliver_notifications()
@@ -127,11 +131,54 @@ class PlatformTests(unittest.TestCase):
             with self.assertLogs(level='ERROR'):self.model.tick()
         self.assertEqual(self.fetch('reservations')[0]['status'],'cancelled')
         self.assertEqual(self.fetch('notifications'),[])
-        self.model.tick();self.model.tick()
+        self.model.tick()
+        self.assertEqual(self.fetch('notifications'),[])
+        with patch('models.platform.now',return_value=now()+timedelta(minutes=1)):
+            self.model.tick();self.model.tick()
         self.assertEqual(len(self.fetch('notifications')),len(self.fetch('notification_outbox')))
         self.assertTrue(all(n['delivered'] for n in self.fetch('notification_outbox')))
 
-    def test_24_hour_boundary_and_leader_exception(self):
+    def test_notification_moves_to_admin_queue_after_three_retries(self):
+        t=now().replace(microsecond=0)
+        with self.database.transaction() as db:
+            self.model.notify(db,3,'测试消息')
+        with patch.object(self.model,'deliver_notification',side_effect=sqlite3.OperationalError('delivery down')):
+            for minutes in range(4):
+                with patch('models.platform.now',return_value=t+timedelta(minutes=minutes)):
+                    with self.assertLogs(level='ERROR'):
+                        self.model.deliver_notifications()
+        self.model.deliver_notifications()
+        queue=self.model.snapshot(self.admin)['failed_notifications']
+        self.assertEqual([(n['attempts'],n['failure']) for n in queue],[(4,'OperationalError')])
+        self.cmd('retry_notification',{'id':queue[0]['id']},self.admin)
+        self.assertEqual(len(self.fetch('notifications')),1)
+
+    def test_evidence_cleanup_waits_for_read_and_retention(self):
+        def chunk(kind, value):
+            return struct.pack('!I',len(value))+kind+value+struct.pack('!I',zlib.crc32(kind+value))
+        png=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('!IIBBBBB',1,1,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(bytes(4)))+chunk(b'IEND',b'')
+        image=base64.b64encode(png).decode()
+        purchase=self.reserve()['ids'][0]
+        t=now().replace(microsecond=0)
+        with patch('models.platform.now',return_value=t):
+            with self.database.transaction() as db:
+                db.execute("UPDATE reservations SET status='completed',returned=? WHERE id=?",(stamp(t),purchase))
+                violation=self.model.violation(db,3,'overdue',purchase,stamp(t),'proof','effective')
+            self.cmd('add_evidence',{'id':purchase,'type':'reservations','images':[image]})
+            self.cmd('record_course_review',{'closed':stamp(t),'password':'TrailDemo2026!'},self.admin)
+        attachment=self.fetch('evidence_files')[0]['id']
+        with self.assertRaises(DomainError):
+            self.model.evidence_file(self.second,attachment)
+        self.assertEqual(self.model.evidence_file(self.user,attachment)[0],png)
+        with patch('models.platform.now',return_value=t+timedelta(days=91)):
+            self.assertEqual(self.cmd('cleanup_evidence',{'password':'TrailDemo2026!'},self.admin)['removed'],[])
+            self.cmd('violation_detail',{'id':violation})
+        with patch('models.platform.now',return_value=t+timedelta(days=188)):
+            self.assertEqual(self.cmd('cleanup_evidence',{'password':'TrailDemo2026!'},self.admin)['removed'],[attachment])
+        self.assertEqual(len(self.fetch('reservations')),1)
+        self.assertEqual(len(self.fetch('violations')),1)
+
+    def test_24_hour_boundary_and_admin_exception(self):
         reg=self.cmd('register',{'id':1})['id']
         t=now().replace(microsecond=0)
         with self.database.transaction() as db:db.execute('UPDATE activities SET start=? WHERE id=1',(stamp(t+timedelta(hours=24)),))
@@ -139,13 +186,34 @@ class PlatformTests(unittest.TestCase):
         reg=self.cmd('register',{'id':1})['id']
         with patch('models.platform.now',return_value=t+timedelta(seconds=1)):
             with self.assertRaises(DomainError):self.cmd('cancel_registration',{'id':reg})
-            self.cmd('cancel_registration',{'id':reg,'reason':'突发情况'},self.leader)
+            with self.assertRaises(DomainError):self.cmd('cancel_registration',{'id':reg,'reason':'突发情况'},self.leader)
+            request=self.cmd('request_cancellation',{'id':reg,'reason':'突发情况'})['id']
+        with patch('models.platform.now',return_value=t+timedelta(hours=24,seconds=1)):
+            with self.assertRaises(DomainError):self.cmd('review_cancellation',{'id':request,'approve':True,'reason':'突发情况'},self.leader)
+            self.cmd('review_cancellation',{'id':request,'approve':True,'reason':'突发情况'},self.admin)
+            self.assertEqual(self.fetch('registrations')[-1]['status'],'cancelled')
 
     def test_maintenance_blocks_new_reservations_and_flags_existing(self):
         self.reserve()
         self.cmd('equipment_state',{'id':1,'status':'maintenance','reason':'检查维修'},self.leader)
         with self.assertRaises(DomainError):self.reserve(user=self.second)
         self.assertTrue(self.fetch('reservations')[0]['risk'])
+
+    def test_new_equipment_requires_current_review_submission(self):
+        source=self.fetch('equipment')[0]
+        details={name:source[name] for name in ('name','type','description','place','available_from','available_to')}
+        key=self.cmd('save_equipment',{'asset':'QA-DRAFT',**details},self.leader)['id']
+        with self.assertRaises(DomainError):
+            self.cmd('review_equipment',{'id':key,'approve':True,'reason':'review'},self.admin)
+        self.cmd('submit_equipment',{'id':key},self.leader)
+        old=self.fetch('equipment')[-1]['review_token']
+        self.cmd('save_equipment',{'id':key,'asset':'QA-DRAFT',**details,'place':'Updated point'},self.leader)
+        self.cmd('submit_equipment',{'id':key},self.leader)
+        current=self.fetch('equipment')[-1]['review_token']
+        with self.assertRaises(DomainError):
+            self.cmd('review_equipment',{'id':key,'review_token':old,'approve':True,'reason':'stale'},self.admin)
+        self.cmd('review_equipment',{'id':key,'review_token':current,'approve':True,'reason':'approved'},self.admin)
+        self.assertEqual(self.fetch('equipment')[-1]['status'],'active')
 
     def test_overdue_is_unique_and_blocks_future_delivery(self):
         self.reserve()
@@ -181,6 +249,7 @@ class PlatformTests(unittest.TestCase):
         with self.database.transaction() as db:
             for i in range(3):self.model.violation(db,3,'overdue',100+i,stamp(),'证据','effective')
         with self.assertRaises(DomainError):self.cmd('register',{'id':1})
+        self.cmd('violation_detail',{'id':1})
         appeal=self.cmd('appeal',{'id':1,'reason':'归还记录有误'})['id']
         self.cmd('review_appeal',{'id':appeal,'approve':True,'reason':'证据核实','password':'TrailDemo2026!'},self.admin)
         self.cmd('register',{'id':1})
@@ -208,15 +277,20 @@ class PlatformTests(unittest.TestCase):
         with self.assertRaises(DomainError):self.cmd('manage_user',{'id':2,'role':'user','password':'wrong'},self.admin)
         with self.assertRaises(DomainError):self.cmd('manage_user',{'id':2,'role':'user','password':'TrailDemo2026!'},self.admin)
         self.cmd('manage_user',{'id':4,'role':'leader','password':'TrailDemo2026!'},self.admin)
-        self.cmd('transfer',{'type':'equipment','id':1,'owner_id':4,'password':'TrailDemo2026!'},self.admin)
+        transfer=self.cmd('transfer',{'type':'equipment','id':1,'owner_id':4,'reason':'轮换','password':'TrailDemo2026!'},self.admin)['id']
+        self.assertEqual(self.fetch('equipment')[0]['owner_id'],2)
+        self.cmd('confirm_transfer',{'id':transfer},self.second)
+        self.cmd('approve_transfer',{'id':transfer,'password':'TrailDemo2026!'},self.admin)
         self.assertEqual(self.fetch('equipment')[0]['owner_id'],4)
 
     def test_password_reset_invalidates_session(self):
         login=self.model.login({'account':self.user['account'],'password':'TrailDemo2026!'})
-        token=self.model.reset_request({'account':self.user['account']},True)['reset_token']
-        self.model.reset({'token':token,'password':'AnotherStrong123!'})
+        account={'account':self.user['account']}
+        code=self.model.issue_code(account,'unit-test',True,'reset')
+        form={**account,'challenge':code['challenge'],'code':code['demo_code'],'password':'AnotherStrong123!'}
+        self.model.reset(form)
         with self.assertRaises(DomainError):self.model.authenticate(login['token'])
-        with self.assertRaises(DomainError):self.model.reset({'token':token,'password':'AnotherStrong123!'})
+        with self.assertRaises(DomainError):self.model.reset(form)
 
 
 class HTTPTests(unittest.TestCase):

@@ -2,7 +2,7 @@
 
 **Gear up. Get strong.** 借用合适的器材，找到运动伙伴，让每一次训练更有动力。K's Muscle 提供器材预约借还、活动组织与报名，以及带有侧边虚构教练 **K 教练** 的本地运动推荐助手。
 
-依据 `paper/` 中 SRS V1.1 与课程要求构建的 **MVC Web 系统**。后端采用 Python 标准库和 SQLite，前端采用 HTML / CSS / JavaScript；运行无需安装第三方依赖。
+依据课程要求构建的 **MVC Web 系统**，当前业务规则以 `SRS_draft_v1` 详细稿为准。后端采用 Python 标准库和 SQLite，前端采用 HTML / CSS / JavaScript，运行无需安装第三方依赖。
 
 ## 启动
 
@@ -22,7 +22,7 @@ python src/app.py --demo
 | 活动领队 | leader@example.test | TrailDemo2026! |
 | 公司管理员 | admin@example.test | TrailDemo2026! |
 
-`--demo` 只允许监听本机，并启用教学密码重置通道。它不发送真实邮件或短信。首次建库后可在界面注册更多普通用户，由管理员授予领队身份。
+`--demo` 只允许监听本机。虚构的 `@example.test` 账号可以直接在验证弹窗读取教学验证码，用于注册、重置密码或绑定联系方式。普通用户可由管理员授予领队身份。
 
 使用普通用户账号查看“我的行程”和“消息与信用”，可体验待参加、已完成、已取消活动，以及待取用、归还、逾期和申诉撤销示例。它们均为虚构教学数据。自动化浏览器测试使用 `--no-walkthrough` 隔离这些示例。
 

@@ -172,6 +172,39 @@ K's Muscle 首页|K's Muscle home
 借用合适的器材，加入运动计划，让每一次训练更有动力。|Find your gear, join an activity and bring fresh energy to every session.
 器材共享。|Share the gear.
 力量，不设限。|Own your strength.
+装备共享。|Share the gear.
+使用已验证的邮箱或手机号重置密码。|Reset your password with a verified email address or phone number.
+获取验证码|Get verification code
+验证并注册|Verify and sign up
+验证联系方式|Verify contact information
+6 位验证码|Six-digit verification code
+验证备用联系方式|Verify a backup contact
+关闭普通提醒|Mute routine reminders
+开启普通提醒|Enable routine reminders
+查看违规详情|View violation details
+违规详情|Violation details
+申请例外取消|Request cancellation exception
+补充证据|Add evidence
+报告损坏|Report damage
+待验收|Awaiting inspection
+已关闭|Closed
+已批准|Approved
+活动中止|Activity stopped
+登记实物交回|Record physical return
+更正交回时间|Correct return time
+标记交接异常|Flag handover issue
+编辑资料|Edit details
+编辑装备资料|Edit equipment details
+调整名额|Adjust capacity
+处理换装提议|Respond to replacement
+提议换装|Propose replacement
+执行换装|Apply replacement
+临时锁定装备|Temporarily lock equipment
+解除锁定|Unlock
+独立预约借期|Standalone booking duration
+确认接收清单|Confirm transfer list
+审批移交|Approve transfer
+审核须填写理由|Enter a reason for the review.
 不必拥有所有器材，也能开始认真训练。按时预约、线下取用，和伙伴一起把热爱练成日常。|You don’t need to own it all to give it your all. Reserve your gear, pick it up in person and build a stronger routine together.
 探索健身器材|Explore fitness gear
 选好器材，开始你的训练|Find your gear. Start your session.
@@ -352,7 +385,7 @@ TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature 
 报名截止|Registration deadline
 难度 / 名额 / 负责人|Difficulty / Capacity / Leader
 安全须知|Safety information
-普通取消须距开始至少24小时；不足24小时请联系活动领队办理例外。报名成功后仍须单独预约装备。|Cancel at least 24 hours before the start. For later cancellations, contact the activity leader. Equipment must be booked separately.
+距活动开始至少 24 小时可直接取消。开始前不足 24 小时可提交例外取消申请，由管理员裁定。报名成功后仍须单独预约装备。|Cancel directly at least 24 hours before the start. For a later cancellation, submit an exception request before the activity begins. An administrator will review it. Equipment must be booked separately.
 你已报名，前往“我的行程”预约关联装备。|You are registered. Go to My plans to book linked equipment.
 确认报名|Confirm registration
 复制为新活动草稿|Copy as new activity draft
@@ -663,15 +696,17 @@ TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature 
       'booking.cancelled':()=>`Booking #${p.id}: cancelled.`,
       'booking.borrowed':()=>`Booking #${p.id}: checked out.`,
       'booking.returned':()=>`Booking #${p.id}: return accepted.`,
+      'loan.overdue':()=>`Booking #${p.id}: return overdue.`,
       'booking.risk':()=>`Booking #${p.id}: ${t(p.detail)}`,
       'booking.link_cancelled':()=>`Linked registration cancelled: booking #${p.id} cancelled.`,
       'booking.link_return':()=>`Linked registration cancelled: booking #${p.id} remains on loan and must be returned.`,
-      'violation.created':()=>`Violation #${p.id}: ${state(p.kind)}, ${state(p.status)}. You may appeal within seven days.`,
+      'violation.created':()=>`Violation #${p.id}: ${state(p.kind)}, ${state(p.status)}. The appeal window starts when you first open the violation details.`,
       'violation.reviewed':()=>`Violation #${p.id}: ${state(p.status)}. ${p.reason}`,
       'activity.approved':()=>`Activity #${p.id}: approved.`,
       'activity.rejected':()=>`Activity #${p.id}: rejected. ${p.reason}`,
       'activity.cancelled':()=>`Activity #${p.id}: cancelled or stopped. ${p.reason}`,
       'registration.cancelled':()=>`Registration #${p.id}: cancelled. ${p.reason==='用户取消'?'Cancelled by user':p.reason}`,
+      'cancellation.reviewed':()=>`Cancellation exception #${p.id}: ${t(p.status)}. ${p.reason}`,
       'equipment.changed':()=>`Equipment #${p.id}: ${state(p.status)}. ${p.reason}`,
       'appeal.reviewed':()=>`Appeal #${p.id}: ${p.status==='已支持'?'supported':'rejected'}. ${p.reason}`,
       'responsibility.transferred':()=>`Responsibility transferred: ${t(p.type)} #${p.id}`,

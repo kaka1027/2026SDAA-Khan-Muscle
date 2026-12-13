@@ -35,7 +35,7 @@ def recommend(model, user, data):
     lang='en' if data.get('language')=='en' else 'zh'
     snapshot=model.snapshot(user)
     priorities={'strength':['dumbbell','band','mat'],'cardio':['poles','mat','band'],'mobility':['mat','band','dumbbell']}[goal]
-    inventory=[e for e in snapshot['equipment'] if e['status']=='active' and parse(e['available_from'])<=now()<parse(e['available_to'])]
+    inventory=[e for e in snapshot['equipment'] if e['status']=='active' and not e['locked'] and parse(e['available_from'])<=now()<parse(e['available_to'])]
     inventory.sort(key=lambda e:priorities.index(category(e)) if category(e) in priorities else 99)
     items=[]
     for e in inventory:

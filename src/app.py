@@ -1,15 +1,45 @@
 """Run from repository root: python src/app.py --demo."""
 import argparse
 import getpass
+import json
 import logging
+import os
+import smtplib
+import ssl
 import threading
 from datetime import timedelta
+from email.message import EmailMessage
 from pathlib import Path
+from urllib.request import Request, urlopen
 
 from controllers.http import Server
 from models.database import Database
 from models.platform import Platform, now, password_hash, stamp
 from models.demo import seed_walkthrough
+
+
+def send_verification_code(account, code):
+    if '@' not in account:
+        endpoint = os.environ.get('MUSCLE_SMS_URL','')
+        token = os.environ.get('MUSCLE_SMS_TOKEN')
+        if not endpoint.startswith('https://') or not token:
+            raise ValueError('SMS channel unavailable')
+        request = Request(endpoint,json.dumps({'phone':account,'code':code}).encode(),
+                          {'Authorization':'Bearer '+token,'Content-Type':'application/json'},method='POST')
+        with urlopen(request,timeout=10):
+            return
+    host = os.environ.get('MUSCLE_SMTP_HOST')
+    sender = os.environ.get('MUSCLE_SMTP_FROM')
+    if not host or not sender:
+        raise ValueError('Verification channel unavailable')
+    message = EmailMessage()
+    message['From'], message['To'] = sender, account
+    message['Subject'] = 'K’s Muscle 验证码'
+    message.set_content(f'您的验证码为 {code}，5 分钟内有效。')
+    with smtplib.SMTP_SSL(host,int(os.environ.get('MUSCLE_SMTP_PORT','465')),timeout=10,context=ssl.create_default_context()) as smtp:
+        if os.environ.get('MUSCLE_SMTP_USER'):
+            smtp.login(os.environ['MUSCLE_SMTP_USER'],os.environ['MUSCLE_SMTP_PASSWORD'])
+        smtp.send_message(message)
 
 
 def seed(database):
@@ -49,12 +79,12 @@ def main():
         seed(database)
         if not args.no_walkthrough:
             seed_walkthrough(database)
-    model=Platform(database)
+    model=Platform(database,send_verification_code if os.environ.get('MUSCLE_SMTP_HOST') or os.environ.get('MUSCLE_SMS_URL') else None)
     server=Server((args.host,args.port),model,args.demo)
     stopped=threading.Event()
     def scheduler():
         while not stopped.wait(15):
-            try: model.tick()
+            try: model.run_scheduler()
             except Exception: logging.exception('Scheduler failed')
     worker=threading.Thread(target=scheduler,daemon=True); worker.start()
     print(f'TrailTogether: http://{args.host}:{args.port}',flush=True)

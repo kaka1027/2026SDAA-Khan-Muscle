@@ -91,7 +91,9 @@ class IssueRegressions(unittest.TestCase):
         with self.assertRaises(DomainError):
             self.cmd('manage_user',{'id':2,'role':'user','password':'TrailDemo2026!'},self.admin)
         self.cmd('manage_user',{'id':4,'role':'leader','password':'TrailDemo2026!'},self.admin)
-        self.cmd('transfer',{'id':1,'type':'equipment','owner_id':4,'password':'TrailDemo2026!'},self.admin)
+        transfer=self.cmd('transfer',{'source_id':2,'owner_id':4,'reason':'轮换','password':'TrailDemo2026!'},self.admin)['id']
+        self.cmd('confirm_transfer',{'id':transfer},self.second)
+        self.cmd('approve_transfer',{'id':transfer,'password':'TrailDemo2026!'},self.admin)
         self.cmd('manage_user',{'id':2,'role':'user','password':'TrailDemo2026!'},self.admin)
         with self.database.transaction() as db:
             db.execute('UPDATE users SET active=0 WHERE id=3')

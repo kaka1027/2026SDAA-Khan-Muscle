@@ -4,8 +4,6 @@ import io
 import json
 import logging
 import secrets
-import threading
-import time
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -22,8 +20,6 @@ class Server(ThreadingHTTPServer):
         super().__init__(address, Controller)
         self.model = model
         self.demo = demo
-        self.attempts = {}
-        self.limit_lock = threading.Lock()
 
 
 class Controller(BaseHTTPRequestHandler):
@@ -53,16 +49,6 @@ class Controller(BaseHTTPRequestHandler):
     def do_POST(self):
         self.dispatch(True)
 
-    def rate_limit(self, category):
-        key=(self.client_address[0],category)
-        with self.server.limit_lock:
-            current=time.monotonic()
-            # Bounded retention; old IP entries are removed on every auth request.
-            self.server.attempts={k:[t for t in v if current-t<300] for k,v in self.server.attempts.items() if v and current-v[-1]<300}
-            entries=self.server.attempts.setdefault(key,[])
-            require(len(entries)<20,'请求过于频繁，请5分钟后重试','RATE_LIMITED',429)
-            entries.append(current)
-
     def dispatch(self, post):
         request=secrets.token_hex(8)
         user=None
@@ -77,18 +63,20 @@ class Controller(BaseHTTPRequestHandler):
                 # Custom JSON content type/header plus no CORS support blocks cross-site forms.
                 require(self.headers.get('Content-Type','').split(';')[0]=='application/json' and self.headers.get('X-Requested-With')=='TrailTogether','请求格式或CSRF检查失败','FORBIDDEN',403)
                 length=int(self.headers.get('Content-Length','0'))
-                require(0<length<=65536,'请求体须小于64KB','INVALID',413)
+                max_body = 22*1024*1024 if path.rsplit('/',1)[-1] in ('appeal','request_cancellation','report_damage','add_evidence','return') else 65536
+                require(0<length<=max_body,'请求体超过允许大小','INVALID',413)
                 data=json.loads(self.rfile.read(length))
                 require(isinstance(data,dict),'请求须为JSON对象')
             model=self.server.model
-            if post and path in ('/api/login','/api/signup','/api/reset-request','/api/reset'):
-                self.rate_limit('authentication')
+            if post and path in ('/api/login','/api/signup','/api/reset-request','/api/reset','/api/verify-contact'):
                 if path=='/api/login':
-                    result=model.login(data)
+                    result=model.login(data,self.client_address[0])
                     secure='; Secure' if not self.server.demo else ''
                     return self.reply({'data':{'name':result['name']},'request_id':request},cookie='session='+result['token']+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200'+secure)
                 if path=='/api/signup': result=model.signup(data)
-                elif path=='/api/reset-request': result=model.reset_request(data,self.server.demo)
+                elif path in ('/api/reset-request','/api/verify-contact'):
+                    purpose='reset' if path=='/api/reset-request' else 'signup'
+                    result=model.issue_code(data,self.client_address[0],self.server.demo,purpose)
                 else: result=model.reset(data)
                 return self.reply({'data':result,'request_id':request})
             cookies=SimpleCookie(self.headers.get('Cookie',''))
@@ -102,7 +90,13 @@ class Controller(BaseHTTPRequestHandler):
                 from models.coach import recommend
                 result=recommend(model,user,data)
             elif post and path=='/api/contact': result=model.contact(user,data.get('id'),data.get('reason'),request,data.get('reservation_id'))
+            elif post and path=='/api/contact-code': result=model.issue_code(data,self.client_address[0],self.server.demo,'contact',user)
+            elif post and path=='/api/update-contact': result=model.update_contact(user,data,request)
             elif not post and path=='/api/state': result=model.snapshot(user,query)
+            elif not post and path=='/api/operation': result=model.operation(user,query.get('id'))
+            elif not post and path=='/api/evidence':
+                content, mime = model.evidence_file(user,query.get('id'))
+                return self.reply(content,content_type=mime)
             elif not post and path=='/api/activity': result=model.activity_detail(user,query.get('id'))
             elif not post and path=='/api/availability': result=model.availability(user,query)
             elif not post and path=='/api/audit': result=model.audits(user,query)
