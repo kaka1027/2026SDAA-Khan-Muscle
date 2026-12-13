@@ -449,6 +449,22 @@ K's Muscle 首页|K's Muscle home
 领队工作台|Leader workspace
 管理控制台|Admin console
 审计与统计|Audit & statistics
+审计视图|Audit view
+正在加载…|Loading…
+本周统计|This week
+本月统计|This month
+操作审计|Audit log
+统计明细|Statistics breakdown
+（不含终点）|(end excluded)
+已取消的报名计入成功报名总数。|Cancellations are included in total successful registrations.
+变更前|Before
+变更后|After
+附加说明|Additional details
+成功|Success
+失败|Failed
+没有符合条件的审计记录|No audit entries match these filters
+操作人 ID|Actor ID
+清除筛选|Clear filters
 退出|Sign out
 关闭|Close
 下一段旅程，随时出发|Ready for your next adventure

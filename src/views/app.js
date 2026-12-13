@@ -125,6 +125,7 @@ document.querySelector('#modal-form').onsubmit=async event=>{
   try {
     const result=await modalSubmit(await formData(event.target));
     modal.close();
+    if(result?.afterClose){await result.afterClose();return;}
     await refresh();
     if(result?.afterRefresh) result.afterRefresh();
     else document.querySelector('.operations-detail-open #operations-detail-title, .operations-item[aria-current=true], #operations-queue-title')?.focus({preventScroll:true});
@@ -261,6 +262,8 @@ function setupEquipmentNav(topbar) {
 
 function render() {
   disposeTripMap();
+  auditChart?.destroy();
+  auditChart=null;
   const pages=[['activities','发现活动','活动'],['equipment','健身器材','器材'],['coach','Khan 运动助手','Khan'],['records','我的行程','行程'],['messages','消息与信用','消息']];
   if(state.user.active && state.user.role==='leader')pages.push(['leader','领队工作台','领队']);
   if(state.user.active && state.user.role==='admin')pages.push(['admin','管理控制台','管理'],['audit','审计与统计','审计']);
@@ -312,6 +315,7 @@ function render() {
   updateScrollProgress();
   setupCoachPickers();
   setupRecordLists(document.querySelector('#content'));
+  if(page==='audit') loadAuditReport();
   const searchInput=document.querySelector('#search');
   if(searchInput)searchInput.oninput=event=>{search=event.target.value;renderActivityResults();};
   if (page==='coach') {
@@ -320,6 +324,7 @@ function render() {
   }
 }
 function mountPagination(){
+  if(page==='audit')return;
   for(const [collection,paging] of Object.entries(state.pagination||{})){
     if(!paging.has_more)continue;
     if (page==='coach' || (page==='activities' && collection!=='activities')
@@ -1428,13 +1433,155 @@ function adminView(){
   ]);
 }
 
-let auditFilters={},auditOffset=0;
-async function showAudits(){
-  const rows=await api('audit?'+new URLSearchParams({...auditFilters,offset:auditOffset}));
-  const zh=I18n.language!=='en';
-  document.querySelector('#report').innerHTML=`<div class="actions">${button('audit_previous','',zh?'上一页':'Previous page')}${auditOffset+1} – ${auditOffset+rows.length}${rows.length===100?button('audit_next','',zh?'下一页':'Next page'):''}</div><div class="table-wrap"><table><thead><tr><th>${zh?'时间':'Time'}</th><th>${zh?'操作人':'Actor'}</th><th>${zh?'动作':'Action'}</th><th>${zh?'对象':'Object'}</th><th>${zh?'摘要':'Summary'}</th><th>${zh?'请求编号':'Request ID'}</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${date(r.created)}</td><td>#${r.actor_id} ${I18n.t(label(r.role))}</td><td><span data-i18n-key="${text(r.action)}">${text(r.action)}</span></td><td><span data-i18n-key="${text(r.object_type)}">${text(r.object_type)}</span> #${r.object_id}</td><td>${text(r.summary)}</td><td>${text(r.request_id)}</td></tr>`).join('')}</tbody></table></div>`;
+let auditFilters={},auditOffset=0,auditMode='weekly',auditRequest=0,auditChart,chartLibrary;
+
+function auditView(){
+  return `<section class="audit-workspace" aria-labelledby="audit-title">
+    <div class="page-title workspace-title"><h1 id="audit-title">审计与统计</h1>
+      ${button('audit_query','','查询操作审计','subtle')}</div>
+    <div class="view-tabs" role="group" aria-label="审计视图">
+      ${[['weekly','本周统计'],['monthly','本月统计'],['audit_log','操作审计']].map(([id,title])=>
+        `<button type="button" data-action="${id}" aria-pressed="${id===auditMode}">${title}</button>`).join('')}
+    </div>
+    <p id="audit-status" class="meta" role="status"></p>
+    <div id="report" aria-busy="true"></div>
+  </section>`;
 }
-function auditView(){return heading('TRACEABLE OPERATIONS','审计与业务统计','按事件发生时间核对业务；周为周一至周日，月为自然月。')+`<section class="panel"><div class="actions">${button('weekly','','查看本周统计','primary')}${button('monthly','','查看本月统计')}${button('audit_query','','查询操作审计')}</div><div id="report"><p class="muted">请选择统计周期，或按操作人、对象和时间查询审计。</p></div></section>`;}
+
+function statisticsRange(mode){
+  const start=new Date(Date.now()+8*3600000);
+  start.setUTCHours(0,0,0,0);
+  if(mode==='weekly')start.setUTCDate(start.getUTCDate()-(start.getUTCDay()+6)%7);
+  else start.setUTCDate(1);
+  const end=new Date(start);
+  if(mode==='weekly')end.setUTCDate(end.getUTCDate()+7);
+  else end.setUTCMonth(end.getUTCMonth()+1);
+  return [start,end].map(value=>new Date(value.getTime()-8*3600000).toISOString());
+}
+
+function statisticsReport(stats,from,to){
+  const metrics=['成功报名人次','其中已取消报名'];
+  return `<div class="audit-statistics">
+    <section class="audit-overview" aria-labelledby="audit-report-title">
+      <p class="meta"><span>北京时间</span> ${date(from)} → ${date(to)} <span>（不含终点）</span></p>
+      <h2 id="audit-report-title" tabindex="-1">活动报名</h2>
+      <div class="audit-comparison">
+        <dl class="audit-figures">${metrics.map(name=>`<div><dt>${name}</dt><dd>${stats[name]}</dd></div>`).join('')}</dl>
+        <div class="audit-plot" hidden aria-hidden="true"><canvas></canvas></div>
+      </div>
+      <p class="muted">已取消的报名计入成功报名总数。</p>
+    </section>
+    <section class="audit-metrics" aria-labelledby="audit-metrics-title">
+      <h2 id="audit-metrics-title">统计明细</h2>
+      <table aria-labelledby="audit-metrics-title"><tbody>
+        ${Object.entries(stats).map(([name,count])=>`<tr><th scope="row">${text(name)}</th><td>${count}</td></tr>`).join('')}
+      </tbody></table>
+      <p class="small muted">发布按首次发布时间；报名按成功记录（含后来取消）；借还按完成时间；违规按发生时间且当前生效。</p>
+    </section>
+  </div>`;
+}
+
+async function mountAuditChart(report,stats,current){
+  chartLibrary ||= new Promise((resolve,reject)=>{
+    const script=document.createElement('script');
+    script.src='/vendor/chart.umd.min.js';
+    script.onload=()=>resolve(window.Chart);
+    script.onerror=()=>{script.remove();reject(new Error('Chart.js'));};
+    document.head.append(script);
+  });
+  try{
+    const Chart=await chartLibrary;
+    const plot=report.querySelector('.audit-plot');
+    if(!current() || !plot)return;
+    plot.hidden=false;
+    const totals=[stats['成功报名人次'],stats['其中已取消报名']];
+    auditChart=new Chart(plot.querySelector('canvas'),{
+      type:'bar',
+      data:{labels:['registered','cancelled'],datasets:[{data:totals,backgroundColor:['#77a74b','#c78845'],borderRadius:4,barThickness:14}]},
+      options:{indexAxis:'y',maintainAspectRatio:false,events:[],
+        animation:reducedMotion.matches?false:{duration:280},
+        plugins:{legend:{display:false},tooltip:{enabled:false}},
+        scales:{x:{min:0,max:Math.max(1,totals[0]),display:false},y:{display:false,offset:true}}}
+    });
+  }catch{
+    chartLibrary=null;
+    const plot=current() && report.querySelector('.audit-plot');
+    if(plot)plot.hidden=true;
+  }
+}
+
+function auditSummary(summary){
+  let changes;
+  try{changes=JSON.parse(summary);}catch{}
+  if(!changes || !Object.hasOwn(changes,'before') || !Object.hasOwn(changes,'after')){
+    return `<p class="audit-summary">${text(summary||'—')}</p>`;
+  }
+  const extra=Object.fromEntries(Object.entries(changes).filter(([key,value])=>
+    !['before','after'].includes(key) && value!=null && value!==''));
+  return `<dl class="audit-change">${[['before','变更前'],['after','变更后']].map(([key,title])=>
+    `<div><dt>${title}</dt><dd><pre>${text(JSON.stringify(changes[key],null,2))}</pre></dd></div>`).join('')}</dl>
+    ${Object.keys(extra).length?`<h3>附加说明</h3><pre class="audit-summary">${text(JSON.stringify(extra,null,2))}</pre>`:''}`;
+}
+
+function auditLogReport(rows){
+  const filters=[['actor_id','操作人 ID'],['type','对象类型'],['id','对象 ID'],['start','起始时间'],['end','结束时间']];
+  return `<h2 id="audit-report-title" tabindex="-1">操作审计</h2>
+    ${filters.some(([key])=>auditFilters[key])?`<div class="audit-filter-summary">
+      <dl>${filters.filter(([key])=>auditFilters[key]).map(([key,title])=>`<div><dt>${title}</dt><dd>
+        ${key==='start'||key==='end'?date(auditFilters[key]):`<span data-i18n-key="${text(auditFilters[key])}">${text(auditFilters[key])}</span>`}
+      </dd></div>`).join('')}</dl>${button('audit_clear','','清除筛选','subtle')}</div>`:''}
+    ${rows.length?`<table class="audit-log" aria-labelledby="audit-report-title"><tbody>${rows.map(r=>`<tr><td>
+      <details class="audit-event"><summary><span class="audit-action">
+        <strong data-i18n-key="${text(r.action)}">${text(r.action)}</strong>
+        <span><span data-i18n-key="${text(r.object_type)}">${text(r.object_type)}</span>${r.object_id==null?'':` #${r.object_id}`}</span>
+      </span><span class="audit-event-meta">${date(r.created)} ${badge(({success:'成功',failure:'失败'})[r.result]||r.result)}</span></summary>
+        <dl class="audit-event-fields"><div><dt>操作人</dt><dd>${r.actor_id==null?'—':`#${r.actor_id}`} · <span>${text(label(r.role))}</span></dd></div>
+        <div><dt>请求编号</dt><dd><code>${text(r.request_id)}</code></dd></div></dl>
+        ${auditSummary(r.summary)}
+      </details></td></tr>`).join('')}</tbody></table>`:empty('没有符合条件的审计记录')}
+    <div class="actions audit-paging">
+      ${auditOffset?button('audit_previous','','上一页'):''}
+      ${rows.length?`<span>${auditOffset+1}–${auditOffset+rows.length}</span>`:''}
+      ${rows.length===100?button('audit_next','','下一页'):''}
+    </div>`;
+}
+
+async function loadAuditReport(moveFocus=false){
+  const report=document.querySelector('#report'), status=document.querySelector('#audit-status');
+  if(!report || page!=='audit')return;
+  const request=++auditRequest, mode=auditMode;
+  const current=()=>report.isConnected && request===auditRequest;
+  auditChart?.destroy();
+  auditChart=null;
+  report.replaceChildren();
+  report.setAttribute('aria-busy','true');
+  status.textContent='正在加载…';
+  for(const tab of document.querySelectorAll('.audit-workspace [aria-pressed]')){
+    tab.setAttribute('aria-pressed',String(tab.dataset.action===mode));
+  }
+  try{
+    if(mode==='audit_log'){
+      const rows=await api('audit?'+new URLSearchParams({...auditFilters,offset:auditOffset}));
+      if(!current())return;
+      report.innerHTML=auditLogReport(rows);
+    }else{
+      const [from,to]=statisticsRange(mode);
+      const stats=await api('statistics?'+new URLSearchParams({start:from,end:to}));
+      if(!current())return;
+      report.innerHTML=statisticsReport(stats,from,to);
+      mountAuditChart(report,stats,current);
+    }
+    status.textContent='';
+    if(moveFocus)report.querySelector('#audit-report-title')?.focus({preventScroll:true});
+  }catch(error){
+    if(!current())return;
+    status.textContent=error.message;
+    report.innerHTML=button('audit_retry','','重试');
+    if(moveFocus)report.querySelector('button')?.focus({preventScroll:true});
+  }finally{
+    if(current())report.setAttribute('aria-busy','false');
+  }
+}
 
 function showActivity(id){
   const a=state.activities.find(a=>a.id===id);
@@ -1572,6 +1719,8 @@ async function handle(action,id){
     Object.assign(workspaces.leader,{section:'handover',selected:null,detail:false});
     Object.assign(workspaces.admin,{section:'reviews',selected:null,detail:false});
     handoverFilter='all';
+    auditChart?.destroy();auditChart=null;auditRequest++;
+    auditMode='weekly';auditFilters={};auditOffset=0;
     history.replaceState(null,'','/');
     renderAuth();return;
   }
@@ -1692,19 +1841,27 @@ async function handle(action,id){
     return {afterRefresh:()=>dialog('验证联系方式',(result.demo_code?`<p class="notice">教学验证码：${text(result.demo_code)}</p>`:'')+field('code','6 位验证码')+
       select('primary','联系方式用途',[['no','作为备用联系方式'],['yes','更换主联系方式']]),form=>api('update-contact',{...data,...form,primary:form.primary==='yes',challenge:result.challenge}))};
   });
-  if(action==='weekly'||action==='monthly'){
-    const beijing=new Date(Date.now()+8*3600000);let start=new Date(beijing),end;
-    start.setUTCHours(0,0,0,0);
-    if(action==='weekly'){start.setUTCDate(start.getUTCDate()-(start.getUTCDay()+6)%7);end=new Date(start.getTime()+7*86400000);}
-    else{start.setUTCDate(1);end=new Date(start);end.setUTCMonth(end.getUTCMonth()+1);}
-    const from=new Date(start.getTime()-8*3600000).toISOString(),to=new Date(end.getTime()-8*3600000).toISOString();
-    const stats=await api('statistics?'+new URLSearchParams({start:from,end:to}));
-    document.querySelector('#report').innerHTML=`<p class="meta">北京时间 ${date(from)} 至 ${date(to)}（不含终点）</p><div class="stats">${Object.entries(stats).map(([name,count])=>`<div class="stat"><small>${name}</small><b>${count}</b></div>`).join('')}</div><p class="small muted">发布按首次发布时间；报名按成功记录（含后来取消）；借还按完成时间；违规按发生时间且当前生效。</p>`;return;
+  if(['weekly','monthly','audit_log'].includes(action)){
+    if(action!==auditMode){auditMode=action;await loadAuditReport();}
+    return;
   }
-  if(action==='audit_previous'||action==='audit_next'){auditOffset=Math.max(0,auditOffset+(action==='audit_next'?100:-100));await showAudits();return;}
-  if(action==='audit_query')return dialog('查询审计',field('actor_id','操作人 ID（可选）','number','',false)+select('type','对象类型',[['','全部'],['activities','活动'],['equipment','装备'],['reservations','预约'],['registrations','报名'],['review_violation','违规核定'],['review_appeal','申诉裁定']])+field('id','对象 ID（可选）','number','',false)+field('start','起始时间（可选，北京时间）','datetime-local','',false)+field('end','结束时间（可选，北京时间）','datetime-local','',false),async data=>{
-    auditFilters={...data,start:zoned(data.start),end:zoned(data.end)};auditOffset=0;return {afterRefresh:showAudits};
-  });
+  if(action==='audit_retry')return loadAuditReport(true);
+  if(action==='audit_previous'||action==='audit_next'){
+    auditOffset=Math.max(0,auditOffset+(action==='audit_next'?100:-100));return loadAuditReport(true);
+  }
+  if(action==='audit_clear'){auditFilters={};auditOffset=0;return loadAuditReport(true);}
+  if(action==='audit_query'){
+    const {actor_id,type,id,start,end}=auditFilters;
+    return dialog('查询审计',field('actor_id','操作人 ID（可选）','number',actor_id,false)
+      +select('type','对象类型',[['','全部'],['activities','活动'],['equipment','装备'],['reservations','预约'],['registrations','报名'],['review_violation','违规核定'],['review_appeal','申诉裁定']],type)
+      +field('id','对象 ID（可选）','number',id,false)
+      +field('start','起始时间（可选，北京时间）','datetime-local',start?local(start):'',false)
+      +field('end','结束时间（可选，北京时间）','datetime-local',end?local(end):'',false),data=>{
+      auditFilters={...data,start:zoned(data.start),end:zoned(data.end)};
+      auditOffset=0;auditMode='audit_log';
+      return {afterClose:()=>loadAuditReport(true)};
+    },'查询操作审计');
+  }
   await command(action,{id});await refresh();toast('操作成功');
 }
 function revealSection(id, behavior){
