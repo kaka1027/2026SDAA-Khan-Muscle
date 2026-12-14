@@ -14,6 +14,7 @@ function gearArt(type) {
 
 const app = document.querySelector('#app');
 const modal = document.querySelector('#modal');
+const runFrameWidth=512,runFrameHeight=640;
 let state, page = 'activities', filter = '全部', search = '', authMode = 'login', modalSubmit;
 const labels = {user:'普通用户',leader:'活动领队',admin:'公司管理员',draft:'草稿',pending:'待审核',published:'已发布',running:'进行中',ended:'已结束',cancelled:'已取消',registered:'已报名',checked_in:'已签到',completed:'已完成',active:'在役',maintenance:'维修中',retired:'已停用',reserved:'待取用',borrowed:'借用中',overdue:'逾期未还',effective:'已生效',revoked:'已撤销',supported:'已支持',rejected:'已驳回',absence:'缺席',damage:'损坏',good:'完好',damaged:'损坏',interrupted:'活动中止',pending_inspection:'待验收',closed:'已关闭',approved:'已批准'};
 const text = value => String(value ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -60,21 +61,22 @@ async function api(path,data) {
 }
 function toast(message) { const el=document.querySelector('#toast');el.textContent=message;el.classList.add('visible');setTimeout(()=>el.classList.remove('visible'),4500); }
 async function refresh() {
+  try { showSession(await api('state')); }
+  catch(error) {if(error.status===401){state=null;renderAuth();}else toast(error.message);}
+}
+function showSession(snapshot) {
   const firstRender = !state;
   const previousLoanRoot = document.querySelector('#my-equipment');
   const loanScroll = previousLoanRoot ? scrollY : null;
-  try {
-    state=await api('state');
-    const section = location.hash.slice(1);
-    if (firstRender && Object.hasOwn(sections,section)) {
-      page = sections[section];
-      if (page==='records') recordsSection = section;
-    }
-    render();
-    if (loanScroll!==null && equipmentLoans) equipmentLoans.restoreScroll = loanScroll;
-    if (firstRender && Object.hasOwn(sections,section)) revealSection(section,'instant');
+  state=snapshot;
+  const section = location.hash.slice(1);
+  if (firstRender && Object.hasOwn(sections,section)) {
+    page = sections[section];
+    if (page==='records') recordsSection = section;
   }
-  catch(error) {if(error.status===401){state=null;renderAuth();}else toast(error.message);}
+  render();
+  if (loanScroll!==null && equipmentLoans) equipmentLoans.restoreScroll = loanScroll;
+  if (firstRender && Object.hasOwn(sections,section)) revealSection(section,'instant');
 }
 function field(name,title,type='text',value='',required=true) {return `<label>${title}<input name="${name}" type="${type}" value="${text(value)}" ${required?'required':''}></label>`;}
 function area(name,title,value='') {return `<label>${title}<textarea name="${name}" required>${text(value)}</textarea></label>`;}
@@ -157,6 +159,99 @@ const command=async (action,data)=>{
   }
 };
 
+// Keep the entry on the same document so the next view can be rendered behind it.
+async function playLoginEntrance(button, sprite, enter){
+  const {gsap}=window;
+  if(!sprite || !gsap || reducedMotion.matches || document.hidden){
+    enter();
+    return;
+  }
+  const bounds=button.getBoundingClientRect();
+  const x=Math.max(0,Math.min(innerWidth,bounds.left+bounds.width/2));
+  const y=Math.max(0,Math.min(innerHeight,bounds.top+bounds.height/2));
+  const radius=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y))+2;
+  const overlay=document.createElement('div');
+  overlay.className='login-entrance';
+  overlay.dataset.stage='cover';
+  overlay.setAttribute('aria-hidden','true');
+  overlay.innerHTML=`<div class="login-entrance-cover"><div class="login-entrance-rush"></div></div><canvas class="login-entrance-runner" width="${runFrameWidth}" height="${runFrameHeight}" hidden></canvas>`;
+  const cover=overlay.querySelector('.login-entrance-cover');
+  const rush=overlay.querySelector('.login-entrance-rush');
+  const runner=overlay.querySelector('canvas');
+  const circle=size=>`circle(${size}px at ${x}px ${y}px)`;
+  const boundary=progress=>`polygon(${progress-9}% 0, 100% 0, 100% 100%, ${progress}% 100%)`;
+  cover.style.clipPath=circle(0);
+  document.body.append(overlay);
+  app.inert=true;
+  const events=new AbortController();
+  let timeline;
+  let completePhase;
+  let cancelled=false;
+  const skip=()=>{
+    cancelled=true;
+    timeline?.kill();
+    completePhase?.();
+  };
+  const options={signal:events.signal};
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')skip();},options);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)skip();},options);
+  reducedMotion.addEventListener('change',()=>{if(reducedMotion.matches)skip();},options);
+  const play=build=>new Promise(resolve=>{
+    completePhase=resolve;
+    timeline=gsap.timeline({onComplete:resolve,onInterrupt:resolve});
+    build(timeline);
+  });
+  let paint;
+  let near;
+  try{
+    await play(tl=>tl.to(cover,{clipPath:circle(radius),duration:.43,ease:'power3.inOut'}));
+    if(!cancelled){
+      cover.style.clipPath='none';
+      const ctx=runner.getContext('2d');
+      if(sprite.complete && sprite.naturalWidth===runFrameWidth*4 && sprite.naturalHeight===runFrameHeight*4 && ctx){
+        overlay.dataset.stage='run';
+        runner.hidden=false;
+        gsap.set(runner,{xPercent:-46,yPercent:-44,scale:.15,y:32,transformOrigin:'46% 44%'});
+        const size=runner.offsetWidth;
+        near=Math.max(innerWidth/(size*.42),innerHeight/(size*.55))*1.06;
+        const stride={frame:0};
+        let last=-1;
+        paint=()=>{
+          const frame=Math.floor(stride.frame)%16;
+          if(frame===last)return;
+          last=frame;
+          ctx.clearRect(0,0,runFrameWidth,runFrameHeight);
+          ctx.drawImage(sprite,(frame%4)*runFrameWidth,Math.floor(frame/4)*runFrameHeight,runFrameWidth,runFrameHeight,0,0,runFrameWidth,runFrameHeight);
+        };
+        paint();
+        await play(tl=>tl
+          .to(runner,{scale:near,y:0,duration:.96,ease:'power3.in'},0)
+          .to(stride,{frame:32,duration:.96,ease:'none',onUpdate:paint},0)
+          .to(rush,{opacity:.33,scale:1.22,duration:.65,ease:'power2.in'},.31));
+      }
+    }
+  }catch{
+    skip();
+  }
+  try{
+    enter();
+    if(!cancelled){
+      overlay.dataset.stage='reveal';
+      const wipe={progress:0};
+      await play(tl=>{
+        tl.to(wipe,{progress:110,duration:.37,ease:'power2.inOut',onUpdate:()=>{
+          cover.style.clipPath=boundary(wipe.progress);
+        }},0);
+        if(paint)tl.to(runner,{x:innerWidth*1.45,scale:near*1.12,duration:.37,ease:'power2.inOut'},0);
+      });
+    }
+  }finally{
+    events.abort();
+    overlay.remove();
+    app.inert=false;
+  }
+}
+
 function renderAuth() {
   window.KhanAvatar?.mount(null);
   disposeTripMap();
@@ -166,15 +261,35 @@ function renderAuth() {
   closeEquipmentMenu?.();
   app.innerHTML=`<div class="auth"><section class="auth-story">${brand()}<h1>借到好器材，<br>练出你的<br>下一步。</h1><p>共享健身器材 · 预约运动活动 · 一起变强</p><p class="small">户外健身活动与共享装备协同调度平台</p></section><section class="auth-content"><div class="eyebrow">YOUR NEXT REP STARTS HERE</div><h2>${authMode==='signup'?'加入 K’s Muscle':authMode==='reset'?'找回密码':'欢迎回来'}</h2><p class="muted">${authMode==='reset'?'使用已验证的邮箱或手机号重置密码。':'登录后即可报名活动、预约装备，管理你的户外计划。'}</p><div class="auth-tabs"><button data-auth="login">登录</button><button data-auth="signup">注册</button></div><form id="auth-form">${authMode==='signup'?field('name','你的姓名'):''}${field('account','邮箱 / 手机号')}${authMode!=='reset'?field('password','密码（10–128位）','password'):''}<p id="auth-error" class="form-error" role="alert"></p><button class="primary">${authMode==='signup'?'验证并注册':authMode==='reset'?'获取验证码':'登录并探索'}</button></form><button class="subtle" data-auth="reset">忘记密码</button><div class="demo">本机教学账号（须以 --demo 启动）<br>统一密码：TrailDemo2026!<br><button data-demo="user">普通用户</button><button data-demo="leader">活动领队</button><button data-demo="admin">管理员</button></div></section></div>`;
   document.querySelector('#auth-form').onsubmit=async event=>{
-    event.preventDefault(); const b=event.target.querySelector('button');b.disabled=true;
+    event.preventDefault();
+    const form=event.currentTarget;
+    const b=form.querySelector('button');
+    if(b.disabled)return;
+    b.disabled=true;
+    const errorMessage=form.querySelector('#auth-error');
+    errorMessage.textContent='';
     try {
-      const data=Object.fromEntries(new FormData(event.target));
+      const data=Object.fromEntries(new FormData(form));
       if(authMode==='signup' || authMode==='reset'){
         const mode=authMode;
         const challenge=await api(mode==='signup'?'verify-contact':'reset-request',{account:data.account});
         showVerification(mode,data,challenge);
-      } else { await api('login',data); await refresh(); }
-    } catch(error){document.querySelector('#auth-error').textContent=error.message;}
+      } else {
+        let sprite;
+        if(!reducedMotion.matches && window.gsap){
+          sprite=new Image();
+          sprite.src='/media/khan-run-sheet.webp';
+        }
+        await api('login',data);
+        const snapshot=await api('state');
+        await playLoginEntrance(b,sprite,()=>{
+          window.scrollTo({top:0,behavior:'instant'});
+          showSession(snapshot);
+        });
+        const section=document.getElementById(location.hash.slice(1));
+        (section?.querySelector('h2[tabindex]')||section||document.querySelector('#app-main'))?.focus({preventScroll:true});
+      }
+    } catch(error){errorMessage.textContent=error.message;}
     finally{b.disabled=false;}
   };
 }
@@ -2191,7 +2306,10 @@ document.addEventListener('click',async event=>{
     });
     return;
   }
-  if(target.dataset.auth){authMode=target.dataset.auth;renderAuth();return;}
+  if(target.dataset.auth){
+    if(document.querySelector('#auth-form button:disabled'))return;
+    authMode=target.dataset.auth;renderAuth();return;
+  }
   if(target.dataset.demo){document.querySelector('[name=account]').value=target.dataset.demo+'@example.test';const password=document.querySelector('[name=password]');if(password)password.value='TrailDemo2026!';return;}
   if(target.dataset.page){
     const next = target.dataset.page;

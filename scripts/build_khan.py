@@ -2,16 +2,21 @@
 
 Run with blender --background --python scripts/build_khan.py
 or with Python 3.13 and bpy 5.3 installed.
+Pass --entrance-only (after Blender's -- separator) to rebuild just the run cycle.
 """
 
-from math import radians
+from math import cos, pi, radians, sin
 from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
 
 import bpy
 from mathutils import Vector
+import numpy as np
 
 
 MEDIA = Path(__file__).resolve().parents[1] / "src" / "views" / "media"
+ENTRANCE_ONLY = "--entrance-only" in sys.argv
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 scene.render.fps = 30
@@ -87,15 +92,17 @@ def capsule(name, start, end, radius, surface, parent=None):
 
 body = pivot("Khan", (0, 0, 0))
 oval("Trousers waist", (0, 0.025, 1.02), (.31, .226, .22), pants, body)
+standing_legs = []
 for side in (-1, 1):
     x = side * .172
-    capsule("Trouser leg", (x, .035, 1.02), (x * 1.20, .04, .37), .146, pants, body)
+    standing_legs.append(capsule("Trouser leg", (x, .035, 1.02), (x * 1.20, .04, .37), .146, pants, body))
     sneaker = soft_box("Sneaker", (x * 1.27, -.072, .199), (.30, .48, .20), .095, shoe, body)
     sneaker.rotation_euler.z = side * .13
     sole = soft_box("Rubber sole", (x * 1.27, -.072, .125), (.31, .49, .080), .037, shirt, body)
     sole.rotation_euler.z = sneaker.rotation_euler.z
+    standing_legs.extend((sneaker, sole))
     for z in (0, .059):
-        soft_box("Laces", (x * 1.26, -.201 + z, .271 + z * .18), (.103, .024, .013), .005, shirt, body)
+        standing_legs.append(soft_box("Laces", (x * 1.26, -.201 + z, .271 + z * .18), (.103, .024, .013), .005, shirt, body))
 
 oval("Bomber body", (0, .028, 1.47), (.415, .249, .50), jacket, body)
 oval("T-shirt", (0, -.175, 1.49), (.195, .097, .408), shirt, body)
@@ -186,23 +193,24 @@ def bind_clip(name):
             strip.action_slot = slot
 
 
-pose(1)
-pose(31, nod=-1.5)
-pose(61)
-bind_clip("Stand")
-pose(1)
-pose(14, 79, 87, -5, -3)
-pose(21, 80, 88, -23, -4)
-pose(28, 79, 86, 20, -3)
-pose(35, 80, 88, -23, -4)
-pose(42, 79, 86, 18, -2)
-pose(56)
-pose(62)
-bind_clip("Wave")
+if not ENTRANCE_ONLY:
+    pose(1)
+    pose(31, nod=-1.5)
+    pose(61)
+    bind_clip("Stand")
+    pose(1)
+    pose(14, 79, 87, -5, -3)
+    pose(21, 80, 88, -23, -4)
+    pose(28, 79, 86, 20, -3)
+    pose(35, 80, 88, -23, -4)
+    pose(42, 79, 86, 18, -2)
+    pose(56)
+    pose(62)
+    bind_clip("Wave")
 
-scene.frame_set(1)
-bpy.ops.export_scene.gltf(filepath=str(MEDIA / "khan.glb"), export_format="GLB",
-                         export_animation_mode="NLA_TRACKS", export_yup=True)
+    scene.frame_set(1)
+    bpy.ops.export_scene.gltf(filepath=str(MEDIA / "khan.glb"), export_format="GLB",
+                             export_animation_mode="NLA_TRACKS", export_yup=True)
 
 
 def aim(obj, point):
@@ -239,4 +247,71 @@ scene.render.image_settings.file_format = "WEBP"
 scene.render.image_settings.color_mode = "RGBA"
 scene.render.image_settings.quality = 88
 scene.render.filepath = str(MEDIA / "khan-poster.webp")
-bpy.ops.render.render(write_still=True)
+if not ENTRANCE_ONLY:
+    bpy.ops.render.render(write_still=True)
+
+
+def render_entrance():
+    """Render a transparent 4 × 4 sprite sheet of one original running cycle."""
+    for obj in (right_upper, right_lower, right_hand, right_biceps, left_upper, left_lower, head):
+        obj.animation_data_clear()
+    for obj in standing_legs:
+        obj.hide_render = True
+
+    legs = []
+    for side in (-1, 1):
+        hip = pivot("Running hip", (side * .172, .03, 1.02), body)
+        knee = pivot("Running knee", (0, 0, -.37), hip)
+        ankle = pivot("Running ankle", (0, 0, -.40), knee)
+        capsule("Running thigh", (0, 0, -.04), (0, 0, -.32), .148, pants, hip)
+        capsule("Running shin", (0, 0, -.03), (0, 0, -.34), .121, pants, knee)
+        soft_box("Running sneaker", (0, -.11, -.045), (.29, .47, .20), .086, shoe, ankle)
+        soft_box("Running sole", (0, -.11, -.129), (.30, .48, .068), .03, shirt, ankle)
+        for z in (0, .058):
+            soft_box("Running laces", (0, -.236 + z, .022 + z * .20), (.10, .024, .013), .005, shirt, ankle)
+        legs.append((hip, knee, ankle))
+
+    camera.location = (-2.45, -7, 2.02)
+    aim(camera, (0, 0, 1.41))
+    camera.data.ortho_scale = 3.18
+    scene.cycles.samples = 8
+    width, height = 512, 640
+    scene.render.resolution_x = width
+    scene.render.resolution_y = height
+    scene.render.image_settings.file_format = "PNG"
+    pixels = np.empty(width * height * 4, dtype=np.float32)
+    atlas = np.zeros((4 * height, 4 * width, 4), dtype=np.float32)
+
+    with TemporaryDirectory() as directory:
+        scene.render.filepath = str(Path(directory) / "frame.png")
+        for frame in range(16):
+            phase = 2 * pi * frame / 16
+            body.location.z = .06 + .07 * abs(sin(phase))
+            body.rotation_euler = (radians(12), 0, radians(5) * sin(phase))
+            head.rotation_euler = (radians(-8), 0, -radians(3) * sin(phase))
+            for index, (hip, knee, ankle) in enumerate(legs):
+                swing = sin(phase + index * pi)
+                recovery = max(0, cos(phase + index * pi))
+                hip.rotation_euler.x = radians(-17 - 43 * swing)
+                knee.rotation_euler.x = radians(17 + 77 * recovery)
+                ankle.rotation_euler.x = radians(-9 - 24 * recovery)
+                upper, elbow = ((right_upper, right_lower), (left_upper, left_lower))[index]
+                upper.rotation_euler = (radians(7 + 36 * swing), radians((-1, 1)[index] * -12), 0)
+                elbow.rotation_euler = (radians(-78 - 13 * swing), 0, 0)
+            right_hand.rotation_euler = (0, 0, 0)
+            right_biceps.scale = (.117, .115, .143)
+            bpy.ops.render.render(write_still=True)
+            image = bpy.data.images.load(scene.render.filepath, check_existing=False)
+            image.pixels.foreach_get(pixels)
+            row, column = 3 - frame // 4, frame % 4
+            atlas[row * height:(row + 1) * height, column * width:(column + 1) * width] = pixels.reshape(height, width, 4)
+            bpy.data.images.remove(image)
+
+    sheet = bpy.data.images.new("Khan run cycle", 4 * width, 4 * height, alpha=True)
+    sheet.pixels.foreach_set(atlas.ravel())
+    sheet.filepath_raw = str(MEDIA / "khan-run-sheet.webp")
+    sheet.file_format = "WEBP"
+    sheet.save()
+
+
+render_entrance()

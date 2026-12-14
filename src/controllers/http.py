@@ -58,6 +58,7 @@ class Controller(BaseHTTPRequestHandler):
             path=urlparse(self.path).path
             if not post and path in ('/','/app.js','/i18n.js','/theme.js','/style.css','/trip-map.js','/khan-avatar.js','/vendor/gsap.min.js',
                     '/vendor/model-viewer.min.js','/vendor/model-viewer.LICENSE.txt','/media/khan.glb','/media/khan-poster.webp',
+                    '/media/khan-run-sheet.webp',
                     '/vendor/maplibre-gl-csp.js','/vendor/maplibre-gl-csp-worker.js','/vendor/maplibre-gl.css',
                     '/vendor/maplibre-gl.LICENSE.txt','/media/guangzhou-map.geojson',
                     '/vendor/ScrollTrigger.min.js','/vendor/Flip.min.js','/vendor/chart.umd.min.js',

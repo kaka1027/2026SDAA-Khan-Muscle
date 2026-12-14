@@ -256,6 +256,20 @@ th,td{border-color:#344031}
 .auth-story p{color:#bfccb4}
 .auth-story .brand-mark{background:#d9fa55;color:#101512}
 .auth-content{box-shadow:none;background:transparent}
+.login-entrance { position: fixed; inset: 0; z-index: 10000; overflow: hidden; touch-action: none; }
+.login-entrance-cover {
+  position: absolute; inset: 0; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 54%, #e5ff97, #d9fa55 44%, #a7d643);
+}
+.login-entrance-rush {
+  position: absolute; inset: -10%; opacity: 0;
+  background: repeating-conic-gradient(from 7deg at 50% 54%, transparent 0deg 9deg, #507c29 9.4deg 9.8deg, transparent 10.1deg 20deg);
+  mask-image: radial-gradient(ellipse at 50% 54%, transparent 0 28%, #000 74%);
+}
+.login-entrance-runner {
+  position: absolute; left: 50%; top: 54%; width: min(64vw,62vh,440px); height: auto;
+  filter: drop-shadow(0 8px 10px #263c2645);
+}
 .session-overview .stat{box-shadow:none;color:#f0f6e8}
 .gear-card .equipment-symbol{border-bottom:1px solid #d9fa5523}
 .record-controls,.record-controls button{color:#eaf2df}

@@ -36,6 +36,7 @@ const assert = require('node:assert/strict');
     await page.locator('[name=password]').fill('IncorrectPassword!');
     await page.locator('#auth-form button').click();
     await page.getByText('Incorrect account or password.',{exact:false}).waitFor();
+    assert.equal(await page.locator('.login-entrance').count(),0);
     await page.locator('[data-language]:visible').click();
     const login = async role => {
       await page.locator(`[data-demo="${role}"]`).click();
@@ -46,7 +47,33 @@ const assert = require('node:assert/strict');
     page.on('request',request=>{
       if (request.url().endsWith('/media/khan.glb')) modelRequests.push(request);
     });
+    await page.evaluate(()=>{
+      window.entryStages=[];
+      const record=overlay=>window.entryStages.push({
+        stage:overlay.dataset.stage,home:!!document.querySelector('.flow-hero'),
+        blocked:document.querySelector('#app').inert
+      });
+      const watcher=new MutationObserver(records=>{
+        for(const change of records){
+          if(change.type==='attributes')record(change.target);
+          for(const node of change.addedNodes){
+            if(node.matches?.('.login-entrance')){
+              record(node);
+              watcher.observe(node,{attributes:true,attributeFilter:['data-stage']});
+            }
+          }
+        }
+      });
+      watcher.observe(document.body,{childList:true});
+    });
     await login('user');
+    await page.locator('.login-entrance').waitFor({state:'detached'});
+    assert.deepEqual(await page.evaluate(()=>window.entryStages),[
+      {stage:'cover',home:false,blocked:true},
+      {stage:'run',home:false,blocked:true},
+      {stage:'reveal',home:true,blocked:true}
+    ]);
+    assert.equal(await page.locator('#app-main').evaluate(main=>main===document.activeElement),true);
     assert.equal(modelRequests.length,0);
     const homeKhan = page.locator('.home-shortcuts [data-page="coach"]');
     await homeKhan.evaluate(card=>card.scrollIntoView({block:'center',behavior:'instant'}));
@@ -261,6 +288,17 @@ const assert = require('node:assert/strict');
     assert.equal(await page.locator('.hero-muscle').evaluate(el=>getComputedStyle(el).animationName),'none');
     await page.locator('.khan-shortcut model-viewer').waitFor({state:'detached'});
     assert.equal(await page.locator('.khan-shortcut .khan-avatar img').isVisible(),true);
+    const reduced = await browser.newPage({viewport:{width:360,height:820},reducedMotion:'reduce'});
+    const runRequests=[];
+    reduced.on('request',request=>{if(request.url().endsWith('/media/khan-run-sheet.webp'))runRequests.push(request);});
+    try{
+      await reduced.goto(`http://127.0.0.1:${port}`);
+      await reduced.locator('[data-demo=user]').click();
+      await reduced.locator('#auth-form button').press('Enter');
+      await reduced.locator('.flow-hero').waitFor();
+      assert.equal(await reduced.locator('.login-entrance').count(),0);
+      assert.equal(runRequests.length,0);
+    }finally{await reduced.close();}
     assert.deepEqual(errors, []);
     console.log('PASS: registration, linked reservation, cancellation cascade, activity draft/review, statistics, audit, mobile layout; no browser errors.');
     console.log('Screenshots:', resolve('.tmp/desktop.png'), resolve('.tmp/mobile.png'));
