@@ -137,21 +137,24 @@ capsule("Sunglass bridge", (-.045, -.273, .361), (.045, -.273, .361), .018, hair
 def arm(side):
     upper = pivot("Right shoulder" if side == -1 else "Left shoulder",
                   (side * .331, .014, 1.733), body)
-    capsule("Upper sleeve", (0, 0, -.013), (0, 0, -.31), .111, jacket, upper)
+    capsule("Short sleeve", (0, 0, -.013), (0, 0, -.062), .119, jacket, upper)
+    oval("Sleeve hem", (0, 0, -.143), (.115, .114, .033), trim, upper)
+    capsule("Upper arm", (0, .009, -.179), (0, .002, -.357), .083, skin, upper)
+    biceps = oval("Biceps", (0, -.062, -.247), (.117, .115, .143), skin, upper)
     lower = pivot("Elbow", (0, 0, -.38), upper)
-    capsule("Lower sleeve", (0, 0, .014), (0, -.006, -.216), .092, jacket, lower)
-    oval("Knit cuff", (0, -.004, -.263), (.094, .094, .063), trim, lower)
-    oval("Cuff stripe", (0, -.004, -.288), (.095, .095, .020), accent, lower)
+    oval("Forearm", (0, -.008, -.117), (.081, .084, .208), skin, lower)
+    oval("Wrist wrap", (0, -.004, -.273), (.064, .064, .057), trim, lower)
+    oval("Wrist wrap stripe", (0, -.004, -.289), (.065, .065, .017), accent, lower)
     hand = pivot("Wrist", (0, -.005, -.333), lower)
     oval("Palm", (0, -.014, -.051), (.071, .042, .082), skin, hand)
     for finger, length in zip((-.043, -.014, .015, .044), (.067, .09, .083, .062)):
         capsule("Finger", (finger, -.013, -.088), (finger, -.014, -.088 - length), .015, skin, hand)
     capsule("Thumb", (-side * .048, -.019, -.044), (-side * .086, -.026, -.080), .022, skin, hand)
-    return upper, lower, hand
+    return upper, lower, hand, biceps
 
 
-right_upper, right_lower, right_hand = arm(-1)
-left_upper, left_lower, _ = arm(1)
+right_upper, right_lower, right_hand, right_biceps = arm(-1)
+left_upper, left_lower, _, _ = arm(1)
 
 
 def pose(frame, shoulder=15, elbow=-6, wrist=0, nod=0):
@@ -166,6 +169,9 @@ def pose(frame, shoulder=15, elbow=-6, wrist=0, nod=0):
     for obj, angles in rotations:
         obj.rotation_euler = tuple(radians(angle) for angle in angles)
         obj.keyframe_insert(data_path="rotation_euler", frame=frame)
+    flex = max(0, elbow) / 90
+    right_biceps.scale = (.117 + .025 * flex, .115 + .032 * flex, .143 - .011 * flex)
+    right_biceps.keyframe_insert(data_path="scale", frame=frame)
 
 
 def bind_clip(name):

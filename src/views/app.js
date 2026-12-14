@@ -401,7 +401,8 @@ const khanAvatar = `<span class="khan-avatar" aria-hidden="true" inert>
     <svg viewBox="0 0 96 128" width="96" height="128">
       <path d="M31 89h34l-3 22H51l-3-14-3 14H34z" fill="#353b48"/>
       <path d="M34 110h11v5H30zm17 0h11l4 5H51z" fill="#d8dbc5"/>
-      <path d="M39 56h18c12 0 18 10 20 28l-9 4-5-14v17H33V74l-5 14-9-4c2-18 8-28 20-28z" fill="#345446"/>
+      <path d="M30 66q-9 5-10 21l-1 9 8 2 6-23m33-9q9 5 10 21l1 9-8 2-6-23" fill="#b87e51"/>
+      <path d="M39 56h18c9 0 15 5 18 15l-12 5v15H33V76l-12-5c3-10 9-15 18-15z" fill="#345446"/>
       <path d="M42 58h12l2 31H40z" fill="#eee9d5"/>
       <circle cx="38" cy="72" r="2.4" fill="#c4e653"/>
       <rect x="29" y="22" width="38" height="36" rx="17" fill="#b87e51"/>
