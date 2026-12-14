@@ -2,7 +2,7 @@
 
 **Gear up. Get strong.** 借用合适的器材，找到运动伙伴，让每一次训练更有动力。K's Muscle 提供器材预约借还、活动组织与报名，以及双语运动入门向导。
 
-依据课程要求构建的 **MVC Web 系统**，当前业务规则以 `SRS_draft_v1` 详细稿为准。后端采用 Python 标准库和 SQLite，前端采用 HTML / CSS / JavaScript，运行无需安装第三方依赖。
+依据课程要求构建的 **MVC Web 系统**，业务规则见 Lab 8 软件需求规格说明书。后端采用 Python 标准库和 SQLite，前端采用 HTML / CSS / JavaScript，运行无需安装第三方依赖。 [英文 SRS 与完整附录](output/lab8/Lab8_Software_Requirements.pdf)
 
 ## 启动
 
@@ -111,7 +111,7 @@ node --check src/views/i18n.js
 
 本版本面向本机课程演示。公网部署需要正式 HTTP 容器 / 反向代理、HTTPS 和真实验证通道；不要直接向公网暴露标准库开发服务器。
 
-最终课程验收待办见 [总验收 Issue #13](https://github.com/kaka1027/2026SDAA-Khan-Muscle/issues/13)，涵盖业务修复、MVC 边界、测试与报告。品牌更新为 K's Muscle；`paper/` 中保留原题目与 SRS，便于追踪课程需求。
+最终课程验收待办见 [总验收 Issue #13](https://github.com/kaka1027/2026SDAA-Khan-Muscle/issues/13)，涵盖业务修复、MVC 边界、测试与报告。课程需求见下方 Lab 8 交付文档。
 
 
 ## 本轮验收与运维补充
@@ -135,18 +135,14 @@ python scripts/backup.py src/data/platform.sqlite3 backups/2026-12-12.sqlite3
 
 ## 软件架构与设计课程作业
 
-本项目围绕“户外健身活动与共享装备协同调度平台”展开。Lab 6 至 Lab 9 的最终提交版统一以《软件需求规格说明书》A v1.3 为准。
+本项目围绕“户外健身活动与共享装备协同调度平台”展开。当前 Lab 6、7、8、9、11 报告为英文。Lab 8 正文采用课程手册的五章结构，详细规则见附录。Lab 11 使用当前代码重新运行并采集界面证据。
 
 | 实验 | 当前提交文件 | 主要内容 |
 | --- | --- | --- |
-| Lab 6 | [PDF](output/lab6/Lab6_Project_Statement.pdf) · [Word](output/lab6/Lab6_Project_Statement.docx) · [Markdown](output/lab6/Lab6_Project_Statement.md) | 选题说明与问题陈述，包含项目背景、目标、范围边界与阶段交付 |
-| Lab 7 | [PDF](output/lab7/Lab7_4plus1_Architecture.pdf) · [Word](output/lab7/Lab7_4plus1_Architecture.docx) · [Markdown](output/lab7/Lab7_4plus1_Architecture.md) | 4+1 架构设计，包含场景、逻辑、进程、开发与物理视图，附需求追踪 |
-| Lab 8 | [PDF](output/lab8/Lab8_Software_Requirements.pdf) · [Word](output/lab8/Lab8_Software_Requirements.docx) · [Markdown](output/lab8/Lab8_Software_Requirements.md) | 软件需求规格说明书，包含手册规定的五章、项目参数、状态规则与 95 项编号需求 |
-| Lab 9 | [PDF](output/lab9/Lab9_Database_Design.pdf) · [Word](output/lab9/Lab9_Database_Design.docx) · [Markdown](output/lab9/Lab9_Database_Design.md) | 集中式数据库设计，包含完整数据字典、总图与分域 ER 图 |
-| Lab 11 | [PDF](output/lab11/Lab11_GUI_MVC_Implementation.pdf) · [Word](output/lab11/Lab11_GUI_MVC_Implementation.docx) · [Markdown](output/lab11/Lab11_GUI_MVC_Implementation.md) · [可运行系统 ZIP](output/lab11/Lab11_KsMuscle_Runnable.zip) | 图形界面与 MVC 实现报告，包含三类角色界面、SQLite 持久化、实跑复验及需求差异对照 |
+| Lab 6 | [PDF](output/lab6/Lab6_Project_Statement.pdf) · [Word](output/lab6/Lab6_Project_Statement.docx) | 选题说明与问题陈述，包含项目背景、目标、范围边界与阶段交付 |
+| Lab 7 | [PDF](output/lab7/Lab7_4plus1_Architecture.pdf) · [Word](output/lab7/Lab7_4plus1_Architecture.docx) | 4+1 架构设计，包含场景、逻辑、进程、开发与物理视图，附需求追踪 |
+| Lab 8 | [PDF](output/lab8/Lab8_Software_Requirements.pdf) · [Word](output/lab8/Lab8_Software_Requirements.docx) | 团队与分工封面、手册规定的五章、项目参数、状态规则与 95 项编号需求 |
+| Lab 9 | [PDF](output/lab9/Lab9_Database_Design.pdf) · [Word](output/lab9/Lab9_Database_Design.docx) | 集中式数据库设计，包含完整数据字典、总图与分域 ER 图 |
+| Lab 11 | [PDF](output/lab11/Lab11_GUI_MVC_Implementation.pdf) · [Word](output/lab11/Lab11_GUI_MVC_Implementation.docx) | 图形界面与 MVC 实现报告，包含活动与器材列表、角色审核界面、SQLite 持久化、运行验证及需求追踪 |
 
-Word 版可直接编辑正文与表格，报告中的图以图片呈现。Markdown 版在对应位置嵌入 PlantUML 代码，Lab 11 的实跑界面截图使用相对路径引用。
-
-各 `output/labN/` 目录顶层只放当前要交的最终文件；可编辑源文件、历史备份、构建和校验脚本都收在对应实验的 `archive/` 里。课程手册、课件和组员原始交付件分别保存在本机的 `Labs/`、`slides/` 和 `materials/`。
-
-相关入口：[Lab 8 编号需求源](output/lab8/archive/submission_20261212/submission_source.md) · [整合前的 SRS 说明](output/lab8/archive/submission_20261212/README_before_submission.md)
+Git 跟踪各 `output/labN/` 顶层的 Word 和 PDF。Markdown、图源、运行打包副本和验证材料保存在本机。课程手册、课件和组员原始交付件分别保存在本机的 `Labs/`、`slides/` 和 `materials/`。可直接从仓库根目录按上方启动步骤运行 Lab 11 对应的应用。

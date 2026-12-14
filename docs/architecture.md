@@ -1,6 +1,6 @@
 # 系统设计：MVC 与 4+1 视图
 
-依据：`paper/户外健身活动与共享装备协同调度平台 — SRS（框架与流程修订版）.docx` V1.1、`paper/作业内容中文翻译.md`，以及本项目必须采用 MVC 的明确要求。
+课程需求见 [Lab 8 软件需求规格说明书](../output/lab8/Lab8_Software_Requirements.pdf)，4+1 视图见 [Lab 7 架构设计](../output/lab7/Lab7_4plus1_Architecture.pdf)。下文记录应用使用的 MVC 结构。
 
 本期使用 SRS 建议基线：逐件装备、半开区间预约、24小时取消界限、未取用最多保留2小时、30天内3次有效违规触发30天限制、7天申诉。所有业务时间存为规范化 UTC 字符串；浏览器按 Asia/Shanghai 展示和输入。
 

@@ -1,8 +1,0 @@
-Parent review of S only. Fix before final rendering:
-1. FR-04 second paragraph says changes after publication require cancel/rebuild without restricting to before start. Explicitly restrict to published and not started, consistent with stop-as-ended rule.
-2. FR-30 needs explicit prohibition of lending existing reservations while locked. FR-09 mentions locked exceptions but should clearly state actual handover is forbidden until unlocked and all normal checks pass.
-3. FR-08 says overdue holds occupancy and existing future reservations remain, but whether NEW future reservations are accepted is not explicit. Select a clear policy and record its tradeoff.
-4. FR-17 60-second availability conflicts with failed attempts at 1/5/15 minutes unless its normal-operation scope is explicit; distinguish normal target and failure recovery, never label an unmet target as passed.
-5. Define case closure for evidence retention: no cleanup while appeal submission period remains open, while cancellation or related adjudication is pending, or while gear remains unreturned. Do not equate no filed appeal with case closed.
-6. First-visible appeal clock must refer to displaying the complete violation notice including basis, appeal entry and deadline, not just generic unread badge or truncated notification. Specify auditable acknowledgment, preserve timestamp on repeat display.
-7. Add only concise clarification to SRS, keep detailed rationale in decisions_resolved.

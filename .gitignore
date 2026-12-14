@@ -3,7 +3,6 @@
 !/.gitignore
 !/README.md
 !/docs/
-!/paper/
 !/scripts/
 !/src/
 !/tests/
@@ -17,6 +16,10 @@ src/data/
 backups/
 node_modules/
 
-# 本机文档验证工具和交付包的解压测试目录
-/output/lab11/archive/docx_qa_tools/
-/output/lab11/Lab11_KsMuscle_Runnable/
+# 每个 Lab 仅跟踪顶层 Word 和 PDF 交付物
+/output/*
+!/output/lab[0-9]*/
+/output/lab[0-9]*/*
+!/output/lab[0-9]*/*.docx
+!/output/lab[0-9]*/*.pdf
+/output/lab[0-9]*/*/
