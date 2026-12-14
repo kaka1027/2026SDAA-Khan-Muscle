@@ -1,6 +1,40 @@
 """Fictional, opt-in walkthrough records; never overwrite existing business data."""
 from datetime import timedelta
-from models.platform import now, stamp
+import json
+from models.messages import payload
+from models.platform import BEIJING, now, stamp
+
+
+def seed_trip_map(database):
+    with database.transaction() as db:
+        db.execute('CREATE TABLE IF NOT EXISTS demo_versions(version TEXT PRIMARY KEY)')
+        version = 'muscle-trip-map-v1'
+        if db.execute('SELECT 1 FROM demo_versions WHERE version=?', (version,)).fetchone():
+            return
+        user = db.execute("SELECT id FROM users WHERE account='user@example.test'").fetchone()
+        leader = db.execute("SELECT id FROM users WHERE account='leader@example.test'").fetchone()
+        if not user or not leader:
+            return
+        current = now()
+        outings = [
+            ('白云山 · 山脚热身徒步', '白云山风景区公交站', '白云山风景区公交站 → 南门', 'hiking', 2),
+            ('大学城中心湖 · 湖畔健走', '广州自行车轮滑极限运动中心', '广州自行车轮滑极限运动中心 → 中心湖环湖步道', 'walking', 4),
+            ('火炉山 · 南门森林徒步', '火炉山森林公园南门停车场', '火炉山森林公园南门停车场 → 南坡步道', 'hiking', 6),
+        ]
+        for title, place, route, sport_type, days in outings:
+            start = (current.astimezone(BEIJING) + timedelta(days=days)).replace(hour=9, minute=0, second=0, microsecond=0)
+            end = start + timedelta(hours=2)
+            activity = db.execute(
+                '''INSERT INTO activities
+                   (owner_id,title,description,route,place,start,end,deadline,difficulty,capacity,safety,status,created,first_published,sport_type)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+                (leader['id'], title, '教学演示：用于体验行程地图。', route, place, stamp(start), stamp(end),
+                 stamp(start-timedelta(hours=2)), '入门', 12, '请穿防滑鞋、自备饮水；雨天留意领队通知。',
+                 'published', stamp(current), stamp(current), sport_type),
+            ).lastrowid
+            db.execute('INSERT INTO registrations(user_id,activity_id,status,created) VALUES(?,?,?,?)',
+                       (user['id'], activity, 'registered', stamp(current)))
+        db.execute('INSERT INTO demo_versions VALUES(?)', (version,))
 
 
 def seed_walkthrough(database):
@@ -14,10 +48,10 @@ def seed_walkthrough(database):
             return
         uid, lid = user['id'], leader['id']
         t = now().replace(microsecond=0)
-        def activity(title, days, status):
+        def activity(title, days, status, sport_type):
             start = t + timedelta(days=days)
-            return db.execute('INSERT INTO activities(owner_id,title,description,route,place,start,end,deadline,difficulty,capacity,safety,status,created,first_published) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-                (lid,title,'教学演示：领队指导热身、分组训练与拉伸放松。','热身区 → 力量训练区 → 拉伸区','校园运动中心 · 综合训练区',stamp(start),stamp(start+timedelta(hours=2)),stamp(start-timedelta(hours=2)),'入门',12,'请按自身能力选择重量，先热身；不适时立即停止并联系领队。',status,stamp(start-timedelta(days=3)),stamp(start-timedelta(days=2)))).lastrowid
+            return db.execute('INSERT INTO activities(owner_id,title,description,route,place,start,end,deadline,difficulty,capacity,safety,status,created,first_published,sport_type) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                (lid,title,'教学演示：领队指导热身、分组训练与拉伸放松。','热身区 → 力量训练区 → 拉伸区','校园运动中心 · 综合训练区',stamp(start),stamp(start+timedelta(hours=2)),stamp(start-timedelta(hours=2)),'入门',12,'请按自身能力选择重量，先热身；不适时立即停止并联系领队。',status,stamp(start-timedelta(days=3)),stamp(start-timedelta(days=2)),sport_type)).lastrowid
         def equipment(asset,name,kind):
             existing=db.execute('SELECT id FROM equipment WHERE asset=?',(asset,)).fetchone()
             if existing:return existing['id']
@@ -26,9 +60,9 @@ def seed_walkthrough(database):
         dumbbell=equipment('DEMO-DB-01','可调节哑铃 · 2–10 kg','哑铃')
         mat=equipment('DEMO-MAT-01','防滑训练垫','训练垫')
         band=equipment('DEMO-BAND-01','力量训练弹力带','弹力带')
-        upcoming=activity('力量入门 · 全身基础训练',3,'published')
-        finished=activity('核心稳定 · 周中训练课',-4,'ended')
-        cancelled=activity('周末循环训练 · 已取消示例',5,'cancelled')
+        upcoming=activity('力量入门 · 全身基础训练',3,'published','strength')
+        finished=activity('核心稳定 · 周中训练课',-4,'ended','core')
+        cancelled=activity('周末循环训练 · 已取消示例',5,'cancelled','strength')
         def registration(aid,status,days):
             return db.execute('INSERT INTO registrations(user_id,activity_id,status,created,checkin) VALUES(?,?,?,?,?)',
                 (uid,aid,status,stamp(t+timedelta(days=days-2)),stamp(t+timedelta(days=days)) if status=='completed' else None)).lastrowid
@@ -58,11 +92,13 @@ def seed_walkthrough(database):
             (f'预约 #{pending} 已确认：可调节哑铃。请按预约时间到器材借还处取用。',False),
             ('教学演示：核心稳定课程已完成，弹力带已验收归还。',True),
             ('教学演示：周末循环训练已取消，未借出的关联器材预约同步取消。',True),
-            (f'违规记录 #{violations[0]}：overdue，状态 effective，可在7天内申诉',False),
+            (f'违规记录 #{violations[0]}：overdue，状态 effective，首次查看详情后开始计算申诉期',False),
             ('教学演示：申诉已支持。核实按时归还，相关违规已撤销，不计入有效违规。',True),
         ]
         for index,(message,read) in enumerate(messages):
-            db.execute('INSERT INTO notifications(user_id,message,created,read) VALUES(?,?,?,?)',(uid,message,stamp(t-timedelta(hours=index*3)),int(read)))
+            key,params=payload(message)
+            db.execute('INSERT INTO notifications(user_id,message,created,read,message_key,message_params) VALUES(?,?,?,?,?,?)',
+                (uid,message,stamp(t-timedelta(hours=index*3)),int(read),key,json.dumps(params,ensure_ascii=False)))
         db.execute('INSERT INTO audit(actor_id,role,created,action,object_type,object_id,request_id,summary,result) VALUES(?,?,?,?,?,?,?,?,?)',
             (lid,'leader',stamp(t),'demo_seed','activities',upcoming,'demo-walkthrough-v1','初始化虚构教学示例，不代表真实业务操作','success'))
         db.execute("INSERT INTO demo_versions VALUES('muscle-walkthrough-v1')")

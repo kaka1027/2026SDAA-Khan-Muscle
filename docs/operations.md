@@ -9,7 +9,9 @@ python src/app.py --demo --port 8080 --database src/data/class-demo.sqlite3
 
 Python 3.11+、本机磁盘、浏览器即可。默认端口8000；数据库 `src/data/platform.sqlite3`，SQLite 自动建表并开启外键和 WAL。启动幂等，已有数据库不会再次填充样例。`--demo` 不接受公网监听地址。
 
-没有 `--demo` 时不创建教学账号，不开放测试重置通道，会话 Cookie 启用 Secure。首位管理员通过 `python src/app.py --database src/data/platform.sqlite3 --init-admin` 交互创建，密码隐藏输入且不写命令行/日志；已有管理员时拒绝重复初始化。非教学浏览器服务需 HTTPS 反向代理以使用 Secure Cookie。邮件验证及生产 HTTP 容器仍属于后续正式部署工作。
+没有 `--demo` 时，浏览器通过 HTTPS 反向代理使用 Secure Cookie。首位管理员通过 `python src/app.py --database src/data/platform.sqlite3 --init-admin` 交互创建，密码由终端隐藏输入。已有管理员时，后续账号可从管理控制台创建，并在账号内验证备用或主联系方式。
+
+教学模式仅为本机 `@example.test` 虚构账号显示验证码。正式邮件验证使用 SMTP over TLS，通过服务端环境变量 `MUSCLE_SMTP_HOST`、`MUSCLE_SMTP_FROM`、`MUSCLE_SMTP_PORT`（默认 465）和可选的 `MUSCLE_SMTP_USER`、`MUSCLE_SMTP_PASSWORD` 配置。短信可由 `MUSCLE_SMS_URL` 和 `MUSCLE_SMS_TOKEN` 接到 HTTPS 网关，发送 JSON `phone` 和 `code` 字段。只可用该用户已验证的其他渠道重试密码重置。
 
 ## 建议演示顺序
 
@@ -26,7 +28,7 @@ Python 3.11+、本机磁盘、浏览器即可。默认端口8000；数据库 `sr
 
 ## 业务操作提示
 
-- 取消限制：不足24小时联系本活动领队，由其在名单中填写理由执行例外取消。
+- 距活动开始不足 24 小时，在个人行程提交例外取消申请，由管理员裁定。
 - 发布后修改：无报名历史可下架修改；有报名先取消原活动，再“复制为新草稿”，重审并重新报名。
 - 装备维修：既有未借出预约会显示风险；管理员可取消，用户自行重新预约其他实例，系统不静默换装。
 - 逾期：后续预约保留风险提示，原件归还前不能再次借出。归还不因借用人信用限制或停用而受阻。
@@ -68,13 +70,15 @@ python src/app.py --demo --database src/data/restored.sqlite3 --port 8001
 
 ## 每日受控备份与恢复验收
 
+部署环境每日定时执行 SQLite 在线备份。附件与业务数据库一同备份，服务配置和恢复所需的密钥材料由运维单独保存在受控备份位置。使用较早备份恢复时，可将最新幸存数据库作为 `--cleanup-journal` 来源，在重新开放前重放清理记录。
+
 ```powershell
 python scripts/backup.py src/data/platform.sqlite3 backups/2026-12-12.sqlite3
 ```
 
 必须每天由负责运行环境的成员执行一次，或在 Windows 任务计划程序中配置每天固定时间运行同一命令，使用每天不同的日期文件名；目标文件已存在时脚本拒绝覆盖。计划任务工作目录设为项目根目录，备份目录仅授权运行账号与负责恢复的成员访问。每天检查退出码及 `.report.json` 的 `pass`。连续两次备份相隔不得超过24小时，才满足建议RPO；本仓库不声称未配置的计划任务已在运行。
 
-脚本使用SQLite Backup API，对活动数据库取得一致快照，再恢复到 `.recovered.sqlite3` 新路径；逐表核对计数和内容SHA-256摘要，检查完整性与外键，并记录恢复耗时。恢复启动前清理恢复副本的会话及重置令牌，要求重新登录；先保留原始恢复证据再清理。禁止覆盖运行中的主数据库或仅复制主文件漏掉WAL。
+脚本使用 SQLite Backup API 创建一致快照，再恢复到 `.recovered.sqlite3`，逐表核对计数和内容摘要，检查完整性与外键并记录耗时。恢复上线前使恢复副本的会话失效，要求重新登录，并重放可获得的最新证据清理记录。在线数据库以 SQLite 备份接口为准。
 
 ## 审计保留与验收后数据处理
 

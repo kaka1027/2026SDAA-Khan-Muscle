@@ -4,13 +4,12 @@ import io
 import json
 import logging
 import secrets
-import threading
-import time
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from models.coach import read_guide
 from models.platform import DomainError, require
 
 
@@ -22,8 +21,6 @@ class Server(ThreadingHTTPServer):
         super().__init__(address, Controller)
         self.model = model
         self.demo = demo
-        self.attempts = {}
-        self.limit_lock = threading.Lock()
 
 
 class Controller(BaseHTTPRequestHandler):
@@ -41,7 +38,8 @@ class Controller(BaseHTTPRequestHandler):
         self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('X-Frame-Options', 'DENY')
-        self.send_header('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+        # model-viewer's shadow DOM template contains a fixed stylesheet.
+        self.send_header('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
         if cookie:
             self.send_header('Set-Cookie', cookie)
         self.end_headers()
@@ -53,42 +51,46 @@ class Controller(BaseHTTPRequestHandler):
     def do_POST(self):
         self.dispatch(True)
 
-    def rate_limit(self, category):
-        key=(self.client_address[0],category)
-        with self.server.limit_lock:
-            current=time.monotonic()
-            # Bounded retention; old IP entries are removed on every auth request.
-            self.server.attempts={k:[t for t in v if current-t<300] for k,v in self.server.attempts.items() if v and current-v[-1]<300}
-            entries=self.server.attempts.setdefault(key,[])
-            require(len(entries)<20,'请求过于频繁，请5分钟后重试','RATE_LIMITED',429)
-            entries.append(current)
-
     def dispatch(self, post):
         request=secrets.token_hex(8)
         user=None
+        data={}
         try:
             path=urlparse(self.path).path
-            if not post and path in ('/','/app.js','/i18n.js','/theme.js','/style.css'):
-                name={'/':'index.html','/app.js':'app.js','/i18n.js':'i18n.js','/theme.js':'theme.js','/style.css':'style.css'}[path]
-                content_type={'/':'text/html; charset=utf-8','/app.js':'text/javascript; charset=utf-8','/i18n.js':'text/javascript; charset=utf-8','/theme.js':'text/javascript; charset=utf-8','/style.css':'text/css; charset=utf-8'}[path]
+            if not post and path in ('/','/app.js','/i18n.js','/theme.js','/style.css','/trip-map.js','/khan-avatar.js','/vendor/gsap.min.js',
+                    '/vendor/model-viewer.min.js','/vendor/model-viewer.LICENSE.txt','/media/khan.glb','/media/khan-poster.webp',
+                    '/media/khan-run-sheet.webp',
+                    '/vendor/maplibre-gl-csp.js','/vendor/maplibre-gl-csp-worker.js','/vendor/maplibre-gl.css',
+                    '/vendor/maplibre-gl.LICENSE.txt','/media/guangzhou-map.geojson',
+                    '/vendor/ScrollTrigger.min.js','/vendor/Flip.min.js','/vendor/chart.umd.min.js',
+                    '/vendor/chart.LICENSE.txt','/media/guide-hiking.webp',
+                    '/media/guide-walking.webp','/media/guide-strength.webp','/media/guide-core.webp',
+                    '/media/activity-baiyun.webp','/media/activity-central-lake.webp','/media/activity-huolu.webp',
+                    '/media/equipment-poles-light.webp','/media/equipment-poles-carbon.webp','/media/equipment-backpack.webp',
+                    '/media/equipment-headlamp.webp','/media/equipment-dumbbell.webp','/media/equipment-mat.webp','/media/equipment-band.webp'):
+                name='index.html' if path=='/' else path[1:]
+                content_type={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8',
+                              '.js':'text/javascript; charset=utf-8','.webp':'image/webp','.glb':'model/gltf-binary',
+                              '.geojson':'application/geo+json','.txt':'text/plain; charset=utf-8'}[Path(name).suffix]
                 return self.reply((Path(__file__).resolve().parents[1]/'views'/name).read_bytes(),content_type=content_type)
-            data={}
             if post:
                 # Custom JSON content type/header plus no CORS support blocks cross-site forms.
                 require(self.headers.get('Content-Type','').split(';')[0]=='application/json' and self.headers.get('X-Requested-With')=='TrailTogether','请求格式或CSRF检查失败','FORBIDDEN',403)
                 length=int(self.headers.get('Content-Length','0'))
-                require(0<length<=65536,'请求体须小于64KB','INVALID',413)
+                max_body = 22*1024*1024 if path.rsplit('/',1)[-1] in ('appeal','request_cancellation','report_damage','add_evidence','return') else 65536
+                require(0<length<=max_body,'请求体超过允许大小','INVALID',413)
                 data=json.loads(self.rfile.read(length))
                 require(isinstance(data,dict),'请求须为JSON对象')
             model=self.server.model
-            if post and path in ('/api/login','/api/signup','/api/reset-request','/api/reset'):
-                self.rate_limit('authentication')
+            if post and path in ('/api/login','/api/signup','/api/reset-request','/api/reset','/api/verify-contact'):
                 if path=='/api/login':
-                    result=model.login(data)
+                    result=model.login(data,self.client_address[0])
                     secure='; Secure' if not self.server.demo else ''
                     return self.reply({'data':{'name':result['name']},'request_id':request},cookie='session='+result['token']+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200'+secure)
                 if path=='/api/signup': result=model.signup(data)
-                elif path=='/api/reset-request': result=model.reset_request(data,self.server.demo)
+                elif path in ('/api/reset-request','/api/verify-contact'):
+                    purpose='reset' if path=='/api/reset-request' else 'signup'
+                    result=model.issue_code(data,self.client_address[0],self.server.demo,purpose)
                 else: result=model.reset(data)
                 return self.reply({'data':result,'request_id':request})
             cookies=SimpleCookie(self.headers.get('Cookie',''))
@@ -98,11 +100,16 @@ class Controller(BaseHTTPRequestHandler):
                 model.logout(token)
                 return self.reply({'data':{'message':'已退出'},'request_id':request},cookie='session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0')
             query={k:v[0] for k,v in parse_qs(urlparse(self.path).query).items()}
-            if post and path=='/api/coach':
-                from models.coach import recommend
-                result=recommend(model,user,data)
+            if not post and path=='/api/guide': result=read_guide(model,user,query)
             elif post and path=='/api/contact': result=model.contact(user,data.get('id'),data.get('reason'),request,data.get('reservation_id'))
+            elif post and path=='/api/contact-code': result=model.issue_code(data,self.client_address[0],self.server.demo,'contact',user)
+            elif post and path=='/api/update-contact': result=model.update_contact(user,data,request)
             elif not post and path=='/api/state': result=model.snapshot(user,query)
+            elif not post and path=='/api/my-equipment': result=model.my_equipment(user,query)
+            elif not post and path=='/api/operation': result=model.operation(user,query.get('id'))
+            elif not post and path=='/api/evidence':
+                content, mime = model.evidence_file(user,query.get('id'),request)
+                return self.reply(content,content_type=mime)
             elif not post and path=='/api/activity': result=model.activity_detail(user,query.get('id'))
             elif not post and path=='/api/availability': result=model.availability(user,query)
             elif not post and path=='/api/audit': result=model.audits(user,query)
@@ -122,7 +129,7 @@ class Controller(BaseHTTPRequestHandler):
             self.reply({'data':result,'request_id':request})
         except DomainError as error:
             if post or urlparse(self.path).path in ('/api/roster','/api/audit','/api/statistics'):
-                try: self.server.model.failed_operation(user,urlparse(self.path).path,error.code,request)
+                try: self.server.model.failed_operation(user,urlparse(self.path).path,error.code,request,data if isinstance(data,dict) else None)
                 except Exception: logging.exception('Failure audit could not be persisted: %s',request)
             self.reply({'error':{'code':error.code,'message':error.message},'request_id':request},error.status)
         except (ValueError, TypeError, KeyError, OverflowError):
