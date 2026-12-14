@@ -122,7 +122,220 @@ K教练，友好的虚构健身助手|Coach K, a friendly fictional fitness assi
 选一件器材，加入一次活动，把想法变成行动。|Pick your gear, join a session and put your plans in motion.
 先问问运动助手|Ask your fitness coach
 
-运动助手|Fitness coach
+运动助手|Sports guide
+Khan 运动助手|Khan Sports Guide
+健身器材子菜单|Fitness equipment submenu
+查看器材目录|Browse equipment
+找 Khan|Ask Khan
+找 Khan 带我入门|Get started with Khan
+返回健身器材|Back to fitness equipment
+出发前请提前备好所需器材。我们提供共享器材借用服务，您可先查询可借用器材清单、熟悉使用规范，再预约合适的取件与归还时间。|Please make sure you have the equipment you need before heading out. Our equipment loan service lets you check what’s available, review the usage guidelines, and book pickup and return times that work for you.
+嗨，我是 Khan！第一次参加，或者想省点准备功夫？告诉我你想玩哪项运动，我来帮你理清要带什么、哪些器材可以借，以及到了现场先做哪一步。|Hi, I’m Khan! Trying a sport for the first time, or just want to make prep easier? Tell me what you’d like to try, and I’ll help you figure out what to bring, what you can borrow, and what to do first when you arrive.
+白云山|Baiyun Mountain
+大学城中心湖|University Town Central Lake
+火炉山|Mount Huolu
+场景参考图|Illustrative photo
+器材参考图|Equipment reference photo
+看准备清单和四步运动流程|See what to bring and the four steps
+找可借器材、看用法、选时段|Find gear, see how to use it and choose a time
+本场须知|Activity notes
+待处理|To do
+历史记录|History
+待交接|Handover queue
+交回录入时间|Time entered for receipt
+事项详情|Task details
+返回队列|Back to queue
+当前队列没有记录|No records in this queue
+暂无待处理事项|Nothing to process
+交接筛选|Handover filters
+尚未到约定取用时间|The pickup window has not started
+未完成|Open
+未来 24 小时应还|Due in the next 24 hours
+等待管理员批准|Awaiting administrator approval
+等待你确认清单|Awaiting your confirmation
+处理意见|Review notes
+字段|Field
+当前生效资料|Current approved details
+待审核版本|Version under review
+活动审核|Activity review
+器材审核|Equipment review
+调整活动名额|Activity capacity change
+申请人数|Requested capacity
+预约交付异常|Handover issue
+用户已同意换装|Replacement accepted by borrower
+通知投递失败|Notification delivery failed
+已尝试次数|Attempts
+状态更新失败|Status update failed
+等待接收人确认|Awaiting recipient confirmation
+业务异常|Operational issues
+调度与移交|Dispatch and transfers
+活动与移交记录|Activities and transfer records
+更换负责领队|Change the responsible leader
+领队交接时，将活动、器材及未完结借还一并交给接任领队。接收方确认清单后，由管理员批准。|Transfer activities, equipment and open loans to an incoming leader. The leader confirms the list before an administrator approves it.
+发起移交|Start transfer
+设置独立预约借期|Set the standalone borrowing limit
+规定单独借器材最多能借多久，仅影响设置后新建的独立预约。|Set the maximum duration for new equipment bookings made separately from activities.
+设置借期|Set duration
+暂停器材预约和借出|Pause equipment bookings and pickups
+器材需要检查时，可临时锁定。锁定期间暂停新预约和借出，已预约未借出的用户会收到提醒。|Lock equipment while it needs inspection. New bookings and pickups pause, and users still waiting to collect it are notified.
+管理锁定|Manage locks
+管理证据保留|Manage evidence retention
+记录课程复查结束时间，并在保留期届满后清理到期的证据附件。|Record when the course review ended and remove evidence attachments once their retention period expires.
+管理证据|Manage evidence
+查看未来 24 小时应还|See returns due within 24 hours
+其他借还|Other loans
+下一步|Next step
+借出|Pickup
+交回|Return
+验收|Inspection
+批量预约|Batch reservation
+重试|Retry
+交接进度|Handover progress
+交接详情|Handover details
+查看交接信息|View handover
+查看这件|View item
+查看这一批|View batch
+件器材|items
+请按约到场取用|Pick up at the scheduled time
+现在可以到场取用|Pickup is open
+已过取用截止|Pickup window closed
+取用窗口已结束，系统将更新预约状态。|The pickup window has closed. The system will update this reservation.
+请按时归还器材|Return the equipment on time
+请尽快归还器材|Return the equipment as soon as possible
+等待领队验收|Waiting for inspection
+此件已验收|Item inspected
+此件已取消|Item cancelled
+到现场出示预约，由负责器材的领队核验并确认借出。|Show your reservation in person. The equipment leader checks it and confirms pickup.
+把实物交给领队，由领队登记交回与验收。|Hand the equipment to the leader, who will record its return and inspection.
+实物已交回，领队完成验收后会更新结果。|The equipment has been handed back. The leader will update the record after inspection.
+可查看交回时间和验收结果。|View the return time and inspection result.
+可查看原约定和取消原因。|View the original arrangement and cancellation reason.
+已交回待验收|Returned, inspection pending
+已验收|Inspected
+超时未取 · 已取消|Pickup expired · Cancelled
+已逾期|Overdue by
+迟还|Returned late by
+按时归还|Returned on time
+验收发现损坏|Damage found during inspection
+损坏责任待核定|Damage responsibility awaiting review
+损坏责任已核定|Damage responsibility confirmed
+损坏违规已撤销|Damage violation revoked
+违规已撤销|Violation revoked
+核实按时交回|On-time return verified
+名额调整结果|Capacity change result
+不能审核本人提交的名额申请|You cannot review your own capacity request.
+不能审批本人提交的例外取消|You cannot decide your own cancellation request.
+不能裁定本人提交的申诉|You cannot decide your own appeal.
+不能核定涉及本人的违规|You cannot decide a violation involving yourself.
+已报告损坏，待核查|Damage reported, awaiting review
+逾期记录已撤销|Overdue violation revoked
+历史记录未注明交回时间|Verified return time unavailable
+历史记录未注明取消原因|Cancellation reason unavailable
+原约定取用|Original pickup time
+约定取用|Scheduled pickup
+实际借出|Actual pickup
+交回录入时间|Return logged at
+取消时间|Cancelled at
+交接地点待确认|Handover location to be confirmed
+超时未取，预约已取消，时段已释放。|Pickup expired. The reservation was cancelled and the time slot released.
+用户主动取消预约。|The borrower cancelled the reservation.
+关联活动或报名取消，未借出的器材预约已取消。|The linked activity or registration was cancelled, so the uncollected reservation was cancelled.
+交付异常，预约已取消。|The reservation was cancelled due to a handover issue.
+正在加载借还记录…|Loading equipment loans…
+暂时无法加载借还记录|Equipment loans could not be loaded
+还没有借还历史|No loan history yet
+当前没有待取用或归还的器材|No equipment to pick up or return
+去看可借器材|Browse available equipment
+待登记|Not recorded yet
+未办理|Did not occur
+下一场|Upcoming
+报名管理|Manage registration
+切换即将开始的活动|Switch upcoming activity
+集合点地图|Meeting point map
+放大地图|Zoom in
+缩小地图|Zoom out
+地图位置待确认|Map location to be confirmed
+区域参考 · 集合点待确认|Area reference · exact meeting point unverified
+广州|Guangzhou
+正在加载集合点地图…|Loading the meeting point map…
+地图暂不可用，请按文字地址集合。|Map unavailable. Use the meeting address shown.
+器材借还|Equipment loans
+报名时间|Registered on
+活动结束|Activity ends
+取用截止|Pickup deadline
+应还时间|Return due
+实际交回|Returned in person
+验收完成|Inspection completed
+展开|Expand
+收起|Collapse
+消息筛选|Filter messages
+消息详情|Message details
+当前已加载的消息中没有未读消息。|No unread messages in the records loaded so far.
+返回消息列表|Back to notifications
+标记已读|Mark as read
+选择一条消息查看详情。|Choose a notification to read it.
+设置与查询|Settings and lookup
+预约取用超时|Pickup expired
+预约已取消|Booking cancelled
+器材已借出|Equipment checked out
+器材已归还|Equipment returned
+器材逾期未还|Equipment overdue
+器材预约提醒|Equipment booking reminder
+关联预约已取消|Linked booking cancelled
+关联器材归还提醒|Linked equipment return reminder
+违规记录|Violation record
+信用限制|Standing restriction
+活动审核通过|Activity approved
+活动审核驳回|Activity rejected
+活动取消或中止|Activity cancelled or stopped
+报名已取消|Registration cancelled
+例外取消处理结果|Cancellation exception decision
+器材状态更新|Equipment status changed
+申诉处理结果|Appeal decision
+账号状态更新|Account updated
+运动入门向导|Getting started with sports
+看清要准备什么，以及到了现场怎么开始。|Find out what to bring and what to do when you arrive.
+选择运动|Choose a sport
+查看全部运动|View all sports
+上一项运动|Previous sport
+下一项运动|Next sport
+山径行进与下坡准备|Trail walking and descents
+从热身到稳定步频|Warm-up to a steady pace
+热身、基础动作与器材|Warm-up, basic movements and gear
+呼吸控制与稳定动作|Breathing and controlled movement
+选择一项运动，查看准备清单和流程。|Choose a sport to see what to bring and what to do.
+轻徒步|Easy hiking
+健走|Fitness walking
+核心训练|Core training
+运动类型（选填）|Sport type (optional)
+未指定|Unspecified
+请选择有效运动类型|Choose a valid sport.
+请选择一种指南|Choose one type of guide.
+活动编号无效|Invalid activity ID.
+此活动暂无准备指南|This activity has no preparation guide.
+第一次参加？看准备指南|First time? See the preparation guide
+← 返回活动详情|← Back to activity details
+领队安全提示|Leader’s safety notes
+本场活动的实际要求以领队说明为准。|Follow the leader’s instructions for this activity.
+准备清单|What to bring
+必备|Essential
+可选|Optional
+自备|Bring your own
+可查看平台器材|Browse shared equipment
+查看器材|View equipment
+运动流程|What to do
+准备|Get ready
+热身|Warm up
+正式进行|Get moving
+收尾|Finish up
+使用说明|How to use it
+使用前检查|Before use
+怎么用|How to use it
+使用注意事项|Safety notes
+正在加载指南…|Loading the guide…
+重新加载指南|Reload guide
+当前已加载的器材没有匹配项。可以继续加载。|No matches in the equipment loaded so far. Load more to keep looking.
+当前没有匹配的器材。|No matching equipment at the moment.
 训练时间须为15–120分钟|Session duration must be 15–120 minutes.
 请选择有效训练目标和经验|Choose a valid training goal and experience level.
 今天，怎么练？|What shall we train today?
@@ -159,9 +372,52 @@ K's Muscle · 让每一份力量被共享|K's Muscle · Strength is better share
 下一步。|next chapter.
 共享健身器材 · 预约运动活动 · 一起变强|Share equipment · Join activities · Get stronger together
 你的力量，从这里开始|Your strength starts here
+浏览活动|Browse activities
+跳到主要内容|Skip to main content
+K's Muscle 首页|K's Muscle home
+器材|Gear
+助手|Coach
+行程|Plans
+消息|Inbox
+领队|Leader
+管理|Admin
+审计|Audit
 借用合适的器材，加入运动计划，让每一次训练更有动力。|Find your gear, join an activity and bring fresh energy to every session.
 器材共享。|Share the gear.
 力量，不设限。|Own your strength.
+装备共享。|Share the gear.
+使用已验证的邮箱或手机号重置密码。|Reset your password with a verified email address or phone number.
+获取验证码|Get verification code
+验证并注册|Verify and sign up
+验证联系方式|Verify contact information
+6 位验证码|Six-digit verification code
+验证备用联系方式|Verify a backup contact
+关闭普通提醒|Mute routine reminders
+开启普通提醒|Enable routine reminders
+查看违规详情|View violation details
+违规详情|Violation details
+申请例外取消|Request cancellation exception
+补充证据|Add evidence
+报告损坏|Report damage
+待验收|Awaiting inspection
+已关闭|Closed
+已批准|Approved
+活动中止|Activity stopped
+登记实物交回|Record physical return
+更正交回时间|Correct return time
+标记交接异常|Flag handover issue
+编辑资料|Edit details
+编辑装备资料|Edit equipment details
+调整名额|Adjust capacity
+处理换装提议|Respond to replacement
+提议换装|Propose replacement
+执行换装|Apply replacement
+临时锁定装备|Temporarily lock equipment
+解除锁定|Unlock
+独立预约借期|Standalone booking duration
+确认接收清单|Confirm transfer list
+审批移交|Approve transfer
+审核须填写理由|Enter a reason for the review.
 不必拥有所有器材，也能开始认真训练。按时预约、线下取用，和伙伴一起把热爱练成日常。|You don’t need to own it all to give it your all. Reserve your gear, pick it up in person and build a stronger routine together.
 探索健身器材|Explore fitness gear
 选好器材，开始你的训练|Find your gear. Start your session.
@@ -169,6 +425,9 @@ K's Muscle · 让每一份力量被共享|K's Muscle · Strength is better share
 找到你的节奏，也找到你的伙伴|Find your rhythm. Find your people.
 今天，也要比昨天更强一点|A little stronger, every day
 健身器材|Fitness equipment
+共享器材|Shared equipment
+活动与预约概览|Activities & bookings
+正在招募|Open for registration
 好器材，值得一起用。|Good gear is meant to be shared.
 每一份努力，都在积累力量。|Every effort builds strength.
 器材就位，你来开练|The gear is ready. Are you?
@@ -211,6 +470,22 @@ K's Muscle · 让每一份力量被共享|K's Muscle · Strength is better share
 领队工作台|Leader workspace
 管理控制台|Admin console
 审计与统计|Audit & statistics
+审计视图|Audit view
+正在加载…|Loading…
+本周统计|This week
+本月统计|This month
+操作审计|Audit log
+统计明细|Statistics breakdown
+（不含终点）|(end excluded)
+已取消的报名计入成功报名总数。|Cancellations are included in total successful registrations.
+变更前|Before
+变更后|After
+附加说明|Additional details
+成功|Success
+失败|Failed
+没有符合条件的审计记录|No audit entries match these filters
+操作人 ID|Actor ID
+清除筛选|Clear filters
 退出|Sign out
 关闭|Close
 下一段旅程，随时出发|Ready for your next adventure
@@ -240,6 +515,7 @@ TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature 
 轻松|Easy
 进阶|Intermediate
 搜索活动|Search activities
+搜索活动名称…|Search by activity name…
 搜索感兴趣的活动…|Search for an activity…
 人已报名|registered
 查看活动 →|View activity →
@@ -273,6 +549,23 @@ TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature 
 新增报名与预约受限：|New registrations and bookings restricted:
 。归还、查询和申诉不受影响。|. Returns, record access and appeals remain available.
 站内通知|Notifications
+重要未读|Important unread
+其他消息|Other messages
+一键已读|Mark all as read
+其他消息已标记为已读|Other messages marked as read
+信用状态正常|Good standing
+申诉结果|Appeal outcome
+重要|Important
+查看信用状态|Review credit standing
+定位信用记录|Find related credit record
+新增报名与预约受限|New registrations and bookings are restricted
+当前信用状态|Current credit standing
+归还、查询和申诉仍可办理。|Returns, inquiries and appeals remain available.
+当前没有生效的信用限制。|There are no active credit restrictions.
+违规记录与申诉|Violations and appeals
+首次查看完整详情后开始计算 7 天申诉期。|The seven-day appeal period starts when you first open the full details.
+申诉截止|Appeal deadline
+限制期间|Restriction period
 已读|Read
 未读|Unread
 暂时没有新消息|No messages yet
@@ -338,7 +631,7 @@ TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature 
 报名截止|Registration deadline
 难度 / 名额 / 负责人|Difficulty / Capacity / Leader
 安全须知|Safety information
-普通取消须距开始至少24小时；不足24小时请联系活动领队办理例外。报名成功后仍须单独预约装备。|Cancel at least 24 hours before the start. For later cancellations, contact the activity leader. Equipment must be booked separately.
+距活动开始至少 24 小时可直接取消。开始前不足 24 小时可提交例外取消申请，由管理员裁定。报名成功后仍须单独预约装备。|Cancel directly at least 24 hours before the start. For a later cancellation, submit an exception request before the activity begins. An administrator will review it. Equipment must be booked separately.
 你已报名，前往“我的行程”预约关联装备。|You are registered. Go to My plans to book linked equipment.
 确认报名|Confirm registration
 复制为新活动草稿|Copy as new activity draft
@@ -566,6 +859,20 @@ TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature 
   // Curated translations for bundled demo content. Never rewrite database values.
   const contentCatalog = new Map([
     ['力量入门 · 全身基础训练','Strength basics · Full-body session'],
+    ['白云山 · 山脚热身徒步','Baiyun Mountain · Foothill hike'],
+    ['大学城中心湖 · 湖畔健走','University Town Central Lake · Lakeside walk'],
+    ['火炉山 · 南门森林徒步','Huolu Mountain · South Gate forest hike'],
+    ['白云山风景区公交站','Baiyun Mountain Scenic Area bus stop'],
+    ['白云山南门周边','Baiyun Mountain South Gate area'],
+    ['大学城中心湖','University Town Central Lake'],
+    ['火炉山南门周边','Huolu Mountain South Gate area'],
+    ['广州自行车轮滑极限运动中心','Guangzhou Cycling and Roller Sports Centre'],
+    ['火炉山森林公园南门停车场','Huolu Mountain Forest Park South Gate car park'],
+    ['白云山风景区公交站 → 南门','Baiyun Mountain Scenic Area bus stop → South Gate'],
+    ['广州自行车轮滑极限运动中心 → 中心湖环湖步道','Guangzhou Cycling and Roller Sports Centre → Central Lake loop'],
+    ['火炉山森林公园南门停车场 → 南坡步道','Huolu Mountain Forest Park South Gate car park → South Slope trail'],
+    ['教学演示：用于体验行程地图。','Demo activity for trying the itinerary map.'],
+    ['请穿防滑鞋、自备饮水；雨天留意领队通知。','Wear shoes with good grip and bring drinking water. Check the leader’s updates if it rains.'],
     ['核心稳定 · 周中训练课','Core stability · Midweek session'],
     ['周末循环训练 · 已取消示例','Weekend circuit · Cancellation example'],
     ['教学演示：领队指导热身、分组训练与拉伸放松。','Demo: leader-guided warm-up, group training and cool-down stretches.'],
@@ -642,22 +949,30 @@ TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature 
       .replace(/^统一密码：/, 'Shared password: ');
   }
   function notification(key,p,fallback=''){
-    if(language!=='en')return fallback;
     const state=value=>t({effective:'已生效',revoked:'已撤销',pending:'待审核',active:'在役',maintenance:'维修中',retired:'已停用',overdue:'逾期未还',absence:'缺席',damage:'损坏'}[value]||value);
+    if(language!=='en'){
+      if(key==='violation.created')return `违规 #${p.id} · ${state(p.kind)} · ${state(p.status)}${p.status==='effective'?'。首次查看完整违规详情后开始计算 7 天申诉期。':''}`;
+      if(key==='violation.reviewed')return `违规 #${p.id} · ${state(p.status)}。${p.reason}`;
+      return fallback;
+    }
     const templates={
       'booking.timeout':()=>`Booking #${p.id}: pickup expired and the booking was cancelled.`,
       'booking.cancelled':()=>`Booking #${p.id}: cancelled.`,
       'booking.borrowed':()=>`Booking #${p.id}: checked out.`,
       'booking.returned':()=>`Booking #${p.id}: return accepted.`,
+      'loan.overdue':()=>`Booking #${p.id}: return overdue.`,
       'booking.risk':()=>`Booking #${p.id}: ${t(p.detail)}`,
       'booking.link_cancelled':()=>`Linked registration cancelled: booking #${p.id} cancelled.`,
       'booking.link_return':()=>`Linked registration cancelled: booking #${p.id} remains on loan and must be returned.`,
-      'violation.created':()=>`Violation #${p.id}: ${state(p.kind)}, ${state(p.status)}. You may appeal within seven days.`,
+      'violation.created':()=>`Violation #${p.id}: ${state(p.kind)}, ${state(p.status)}.${p.status==='effective'?' The seven-day appeal period starts when you first open the full violation details.':''}`,
       'violation.reviewed':()=>`Violation #${p.id}: ${state(p.status)}. ${p.reason}`,
+      'violation.revoked':()=>`Violation #${p.id}: revoked. ${t(p.reason)}`,
       'activity.approved':()=>`Activity #${p.id}: approved.`,
       'activity.rejected':()=>`Activity #${p.id}: rejected. ${p.reason}`,
       'activity.cancelled':()=>`Activity #${p.id}: cancelled or stopped. ${p.reason}`,
       'registration.cancelled':()=>`Registration #${p.id}: cancelled. ${p.reason==='用户取消'?'Cancelled by user':p.reason}`,
+      'cancellation.reviewed':()=>`Cancellation exception #${p.id}: ${t(p.status)}. ${p.reason}`,
+      'capacity.reviewed':()=>`Activity #${p.id}: capacity change reviewed. ${p.reason}`,
       'equipment.changed':()=>`Equipment #${p.id}: ${state(p.status)}. ${p.reason}`,
       'appeal.reviewed':()=>`Appeal #${p.id}: ${p.status==='已支持'?'supported':'rejected'}. ${p.reason}`,
       'responsibility.transferred':()=>`Responsibility transferred: ${t(p.type)} #${p.id}`,
@@ -666,12 +981,15 @@ TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature 
     };
     return templates[key]?templates[key]():t(fallback);
   }
+  function content(value, locale=language) {
+    return locale==='en' ? contentCatalog.get(value) || value : value;
+  }
   function translateNode(node) {
     if (!originals.has(node)) originals.set(node, node.nodeValue);
     const original = originals.get(node);
     const trimmed = original.trim();
     const translated = node.parentElement?.closest('[data-user-content]')
-      ? (language === 'en' ? contentCatalog.get(trimmed) || trimmed : trimmed)
+      ? content(trimmed)
       : t(trimmed);
     if (node.nodeValue !== original.replace(trimmed, translated)) node.nodeValue = original.replace(trimmed, translated);
   }
@@ -721,5 +1039,5 @@ TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature 
     apply();
   });
   apply();
-  return {t, notification, get language(){return language;}};
+  return {t, content, notification, get language(){return language;}};
 })();

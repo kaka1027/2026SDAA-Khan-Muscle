@@ -44,7 +44,7 @@ def main():
         for i in range(100):
             uid=db.execute("INSERT INTO users(account,name,password,created) VALUES(?,?,?,?)",(f'load{i}@example.test',f'Load {i}',hashed,stamp())).lastrowid
             token=f'acceptance-session-{i}'
-            db.execute('INSERT INTO sessions VALUES(?,?,?)',(token,uid,stamp(now()+timedelta(days=1))))
+            db.execute('INSERT INTO sessions(token,user_id,expires,last_seen) VALUES(?,?,?,?)',(token,uid,stamp(now()+timedelta(hours=12)),stamp()))
             users.append((uid,token))
         for i in range(10000):
             db.execute("INSERT INTO reservations(user_id,equipment_id,start,end,status,created,returned,condition) VALUES(?,?,?,?, 'completed',?,?, 'good')",(users[i%100][0],i%200+1,stamp(now()-timedelta(days=10,hours=1)),stamp(now()-timedelta(days=10)),stamp(now()-timedelta(days=11)),stamp(now()-timedelta(days=10))))

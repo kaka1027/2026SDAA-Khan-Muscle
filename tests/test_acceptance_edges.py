@@ -79,9 +79,13 @@ class AcceptanceEdges(unittest.TestCase):
             with self.database.transaction() as db:
                 first=self.model.violation(db,3,'overdue',901,stamp(),'proof','effective')
                 second=self.model.violation(db,3,'overdue',902,stamp(),'proof','effective')
-        with patch('models.platform.now',return_value=t+timedelta(days=7)):
+        with patch('models.platform.now',return_value=t+timedelta(days=8)):
+            with self.assertRaises(DomainError):self.cmd('appeal',{'id':first,'reason':'unread'})
+            self.cmd('violation_detail',{'id':first})
+            self.cmd('violation_detail',{'id':second})
+        with patch('models.platform.now',return_value=t+timedelta(days=15)):
             self.cmd('appeal',{'id':first,'reason':'on boundary'})
-        with patch('models.platform.now',return_value=t+timedelta(days=7,seconds=1)):
+        with patch('models.platform.now',return_value=t+timedelta(days=15,seconds=1)):
             with self.assertRaises(DomainError):self.cmd('appeal',{'id':second,'reason':'too late'})
 
     def test_statistics_all_event_boundaries_and_revocation(self):

@@ -1,8 +1,8 @@
 # K's Muscle · 健身器材借用与运动活动平台
 
-**Gear up. Get strong.** 借用合适的器材，找到运动伙伴，让每一次训练更有动力。K's Muscle 提供器材预约借还、活动组织与报名，以及带有侧边虚构教练 **K 教练** 的本地运动推荐助手。
+**Gear up. Get strong.** 借用合适的器材，找到运动伙伴，让每一次训练更有动力。K's Muscle 提供器材预约借还、活动组织与报名，以及双语运动入门向导。
 
-依据 `paper/` 中 SRS V1.1 与课程要求构建的 **MVC Web 系统**。后端采用 Python 标准库和 SQLite，前端采用 HTML / CSS / JavaScript；运行无需安装第三方依赖。
+依据课程要求构建的 **MVC Web 系统**，当前业务规则以 `SRS_draft_v1` 详细稿为准。后端采用 Python 标准库和 SQLite，前端采用 HTML / CSS / JavaScript，运行无需安装第三方依赖。
 
 ## 启动
 
@@ -22,7 +22,7 @@ python src/app.py --demo
 | 活动领队 | leader@example.test | TrailDemo2026! |
 | 公司管理员 | admin@example.test | TrailDemo2026! |
 
-`--demo` 只允许监听本机，并启用教学密码重置通道。它不发送真实邮件或短信。首次建库后可在界面注册更多普通用户，由管理员授予领队身份。
+`--demo` 只允许监听本机。虚构的 `@example.test` 账号可以直接在验证弹窗读取教学验证码，用于注册、重置密码或绑定联系方式。普通用户可由管理员授予领队身份。
 
 使用普通用户账号查看“我的行程”和“消息与信用”，可体验待参加、已完成、已取消活动，以及待取用、归还、逾期和申诉撤销示例。它们均为虚构教学数据。自动化浏览器测试使用 `--no-walkthrough` 隔离这些示例。
 
@@ -59,10 +59,38 @@ docs/
 
 ## 当前可用功能
 
-- **动线式首页**：顶部固定导航、滚动渐入、横向流动字带及“选目标 → 选器材 → 学用法”体验区，连接运动助手、器材预约与活动详情；支持中英、手机布局和减少动态效果设置。
+- **发现活动**：首页保留插画与滚动字带，直接连接活动搜索和难度筛选。运动助手和健身器材提供独立入口。
 
-- **运动助手与 K 教练**：本地规则与精选指南，根据目标、经验、时间推荐系统中的开放活动和在役器材，提供准备、使用步骤与注意事项。侧边虚构教练通过讲解气泡展示训练安排；支持中英切换，无需 API 密钥。推荐不会自动报名或占用器材，提交预约时仍检查实际时段。它不提供自由对话或医疗诊断，也不代表真人教练或专业认证。
+- **运动入门向导**：从四张运动卡进入准备清单和运动流程，选中的卡会移到指南封面。手机可横划或使用箭头切换，支持键盘和减少动态效果。活动详情可带入集合信息与领队提示。器材目录提供使用说明，实际可借时段由预约流程校验。
+
+运动卡封面采用 Unsplash 摄影，图片随项目本地加载。 [轻徒步](https://images.unsplash.com/photo-1501555088652-021faa106b9b) · [健走](https://images.unsplash.com/photo-1476480862126-209bfaa8edc8) · [基础力量](https://images.unsplash.com/photo-1517836357463-d25dfeac3438) · [核心训练](https://images.unsplash.com/photo-1544367567-0f2fcb009e0b) · [图片许可](https://unsplash.com/license)
+
+活动地点照片来自 Wikimedia Commons。项目缩放并转换为 WebP，卡片显示时裁切并应用透明渐变。
+
+- 白云山，Popolon，CC BY-SA 3.0。 [原图](https://commons.wikimedia.org/wiki/File:Guangzhou_BaiyunShan.jpg) · [许可](https://creativecommons.org/licenses/by-sa/3.0/)
+- 大学城中心湖，Jasonjiang.1998，CC BY-SA 4.0。 [原图](https://commons.wikimedia.org/wiki/File:Lake_View,_Guangzhou_Higher_Education_Mega_Center_Central_Lake_Park_20251025-B.jpg) · [许可](https://creativecommons.org/licenses/by-sa/4.0/)
+- 火炉山凤凰亭眺望，Jasonjiang.1998，CC BY-SA 4.0。 [原图](https://commons.wikimedia.org/wiki/File:View_from_Fenghuang_Pavilion,_Mount_Huolu_20251209-A.jpg) · [许可](https://creativecommons.org/licenses/by-sa/4.0/)
+
+器材目录实拍参考图来自 Wikimedia Commons。项目对照片进行了裁切、缩放和 WebP 转换，登山杖照片也调整了角度。各图沿用原许可。
+
+| 卡片图片 | 摄影或来源 | 许可 |
+| --- | --- | --- |
+| [轻量登山杖](https://commons.wikimedia.org/wiki/File:Retracted_trekking_poles.jpg) | Sarang | 公有领域 |
+| [碳纤维登山杖](https://commons.wikimedia.org/wiki/File:TrekkingPolesCarbonWoman.jpg) | Cactus26，Komperdell | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| [徒步背包](https://commons.wikimedia.org/wiki/File:Backpacking_gear_backcountry_hiking_camping_visitor_hoh_rainforest_d_archuleta_march_05_2015_(22453621023).jpg) | Olympic National Park | 公有领域 |
+| [户外头灯](https://commons.wikimedia.org/wiki/File:Zebralight_H600Fc_Mk_IV_headlamp_with_its_headband.jpg) | Siarhei Besarab | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| [可调节哑铃](https://commons.wikimedia.org/wiki/File:TwoDumbbells.JPG) | GeorgeStepanek | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| [训练垫](https://commons.wikimedia.org/wiki/File:Yoga_mat.jpg) | Gausanchennai | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| [训练弹力带](https://commons.wikimedia.org/wiki/File:Resistance_Band_(cropped).jpg) | Corn cheese | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+
 - **柔和交互**：按钮按压回弹、运动助手圆角浮层选择、页面定向轻滑与淡入；支持键盘操作和减少动态效果。
+
+- **我的行程地图**：教学模式预填白云山、大学城中心湖和火炉山三项报名。切换活动时，MapLibre GL JS 将视角移到对应位置。已核对的集合点用实心标记，景区周边参考位置用空心标记，集合地址以活动文字为准。
+- 广州底图取自 OpenFreeMap 的 OpenMapTiles 矢量数据，裁切、简化并转换为同源 GeoJSON。数据来自 OpenStreetMap 贡献者，沿用 ODbL 1.0。 [底图数据](src/views/media/guangzhou-map.geojson) · [OpenFreeMap](https://openfreemap.org/) · [OpenStreetMap 许可](https://www.openstreetmap.org/copyright) · [MapLibre GL JS 许可](src/views/vendor/maplibre-gl.LICENSE.txt)
+- 审计与统计页按需从本站加载 Chart.js 4.6.3（MIT），用同一刻度呈现成功报名总数和其中已取消的人次。所有统计项也可直接从明细表读取。 [Chart.js 源码](https://github.com/chartjs/Chart.js) · [固定版本](https://www.npmjs.com/package/chart.js/v/4.6.3) · [许可](src/views/vendor/chart.LICENSE.txt)
+- Khan 的 GLB 和静态图由 Blender 生成。运行 `blender --background --python scripts/build_khan.py` 可重新导出。网页按需加载同源的 model-viewer 4.4.0，项目内的版本将 Meshopt 解码器推迟到需要时初始化。 [模型生成脚本](scripts/build_khan.py) · [model-viewer 许可](src/views/vendor/model-viewer.LICENSE.txt)
+- 登录入场沿用 GSAP，播放由 Khan 原模型渲染的本地透明跑步图集。只重建入场素材可运行 `blender --background --python scripts/build_khan.py -- --entrance-only`。圆形扩散参考 Apache-2.0 示例。 [圆形转场源码](https://github.com/bramus/view-transitions-demos/blob/main/src/circle/spa/scripts.js) · [许可](https://github.com/bramus/view-transitions-demos/blob/main/LICENSE)
+- 教学集合点。 [白云山风景区公交站](https://www.openstreetmap.org/node/8576765161) · [大学城中心湖](https://www.openstreetmap.org/relation/19254791) · [湖边的广州自行车轮滑极限运动中心](https://www.openstreetmap.org/way/240895592) · [火炉山森林公园南门停车场](https://www.openstreetmap.org/way/520072476)
 
 - 账号注册、登录、退出、教学密码重置，角色授权及责任移交。
 - 活动草稿、提交、审核、报名、24小时取消限制、名单导出、签到与完成确认。
