@@ -143,6 +143,6 @@ python scripts/backup.py src/data/platform.sqlite3 backups/2026-12-12.sqlite3
 | Lab 7 | [PDF](output/lab7/Lab7_4plus1_Architecture.pdf) · [Word](output/lab7/Lab7_4plus1_Architecture.docx) | 4+1 架构设计，包含场景、逻辑、进程、开发与物理视图，附需求追踪 |
 | Lab 8 | [PDF](output/lab8/Lab8_Software_Requirements.pdf) · [Word](output/lab8/Lab8_Software_Requirements.docx) | 团队与分工封面、手册规定的五章、项目参数、状态规则与 95 项编号需求 |
 | Lab 9 | [PDF](output/lab9/Lab9_Database_Design.pdf) · [Word](output/lab9/Lab9_Database_Design.docx) | 集中式数据库设计，包含完整数据字典、总图与分域 ER 图 |
-| Lab 11 | [PDF](output/lab11/Lab11_GUI_MVC_Implementation.pdf) · [Word](output/lab11/Lab11_GUI_MVC_Implementation.docx) | 图形界面与 MVC 实现报告，包含活动与器材列表、角色审核界面、SQLite 持久化、运行验证及需求追踪 |
+| Lab 11 | [PDF](output/lab11/Lab11_GUI_MVC_Implementation.pdf) · [Word](output/lab11/Lab11_GUI_MVC_Implementation.docx) · [可运行 ZIP](output/lab11/Lab11_KsMuscle_Runnable.zip) | 图形界面与 MVC 实现报告，包含活动与器材列表、角色审核界面、SQLite 持久化、运行验证及需求追踪 |
 
-Git 跟踪各 `output/labN/` 顶层的 Word 和 PDF。Markdown、图源、运行打包副本和验证材料保存在本机。课程手册、课件和组员原始交付件分别保存在本机的 `Labs/`、`slides/` 和 `materials/`。可直接从仓库根目录按上方启动步骤运行 Lab 11 对应的应用。
+Git 跟踪各 `output/labN/` 顶层的 Word、PDF 和 Lab 11 的运行 ZIP。Markdown、图源、其他打包副本和验证材料保存在本机。课程手册、课件和组员原始交付件分别保存在本机的 `Labs/`、`slides/` 和 `materials/`。可直接从仓库根目录按上方启动步骤运行 Lab 11 对应的应用。

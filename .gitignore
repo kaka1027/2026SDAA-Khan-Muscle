@@ -16,10 +16,11 @@ src/data/
 backups/
 node_modules/
 
-# 每个 Lab 仅跟踪顶层 Word 和 PDF 交付物
+# 跟踪顶层 Word、PDF 和 Lab 11 的运行包
 /output/*
 !/output/lab[0-9]*/
 /output/lab[0-9]*/*
 !/output/lab[0-9]*/*.docx
 !/output/lab[0-9]*/*.pdf
+!/output/lab11/Lab11_KsMuscle_Runnable.zip
 /output/lab[0-9]*/*/
