@@ -1,5 +1,26 @@
+# 根目录仅跟踪原项目与课程产物
+/*
+!/.gitignore
+!/README.md
+!/docs/
+!/scripts/
+!/src/
+!/tests/
+!/output/
+
+# 运行数据、依赖缓存和备份
 __pycache__/
 *.py[cod]
 src/data/
 .tmp/
 backups/
+node_modules/
+
+# 跟踪顶层 Word、PDF 和 Lab 11 的运行包
+/output/*
+!/output/lab[0-9]*/
+/output/lab[0-9]*/*
+!/output/lab[0-9]*/*.docx
+!/output/lab[0-9]*/*.pdf
+!/output/lab11/Lab11_KsMuscle_Runnable.zip
+/output/lab[0-9]*/*/

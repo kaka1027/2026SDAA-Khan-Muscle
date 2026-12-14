@@ -4,7 +4,7 @@
 
 ## 项目与依据
 
-选题为户外健身活动与共享装备协同调度平台，展示名称 K's Muscle。问题、目标和范围见 [问题陈述](problem-statement.md)。业务基线为 paper/ 下 SRS V1.1（2026-11-10）；课程中文整理见 paper/作业内容中文翻译.md。原课程 PDF 存在封面与正文周次不一致，保留文件名和原文记录，不擅自修正版本事实。
+选题为户外健身活动与共享装备协同调度平台，展示名称 K's Muscle。问题、目标和范围见 [问题陈述](problem-statement.md)。课程需求见 [Lab 8 软件需求规格说明书](../output/lab8/Lab8_Software_Requirements.pdf)，其封面列出成员与分工。
 
 ## 需求与实现
 
