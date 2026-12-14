@@ -154,14 +154,15 @@ def arm(side):
     oval("Wrist wrap stripe", (0, -.004, -.289), (.065, .065, .017), accent, lower)
     hand = pivot("Wrist", (0, -.005, -.333), lower)
     oval("Palm", (0, -.014, -.051), (.071, .042, .082), skin, hand)
-    for finger, length in zip((-.043, -.014, .015, .044), (.067, .09, .083, .062)):
+    for offset, length in ((.043, .083), (.014, .09), (-.015, .078), (-.044, .062)):
+        finger = side * offset
         capsule("Finger", (finger, -.013, -.088), (finger, -.014, -.088 - length), .015, skin, hand)
-    capsule("Thumb", (-side * .048, -.019, -.044), (-side * .086, -.026, -.080), .022, skin, hand)
+    capsule("Thumb", (side * .048, -.019, -.044), (side * .086, -.026, -.080), .022, skin, hand)
     return upper, lower, hand, biceps
 
 
 right_upper, right_lower, right_hand, right_biceps = arm(-1)
-left_upper, left_lower, _, _ = arm(1)
+left_upper, left_lower, left_hand, _ = arm(1)
 
 
 def pose(frame, shoulder=15, elbow=-6, wrist=0, nod=0):
@@ -258,6 +259,18 @@ def render_entrance():
     for obj in standing_legs:
         obj.hide_render = True
 
+    # Swap the open hands only in the entrance render, after exporting the wave.
+    for side, hand in ((-1, right_hand), (1, left_hand)):
+        for mesh in hand.children:
+            mesh.hide_render = True
+        # Roll around each forearm so the palm faces inward and the thumb stays on top.
+        hand.rotation_euler = (radians(-8), 0, radians(-side * 90))
+        oval("Closed palm", (0, -.009, -.064), (.067, .050, .077), skin, hand)
+        for x, z in ((-.042, -.104), (-.015, -.114), (.013, -.113), (.040, -.101)):
+            oval("Curled knuckle", (x, -.028, z), (.023, .039, .031), skin, hand)
+        capsule("Tucked thumb", (side * .053, -.021, -.048),
+                (side * .023, -.057, -.087), .025, skin, hand)
+
     legs = []
     for side in (-1, 1):
         hip = pivot("Running hip", (side * .172, .03, 1.02), body)
@@ -298,7 +311,6 @@ def render_entrance():
                 upper, elbow = ((right_upper, right_lower), (left_upper, left_lower))[index]
                 upper.rotation_euler = (radians(7 + 36 * swing), radians((-1, 1)[index] * -12), 0)
                 elbow.rotation_euler = (radians(-78 - 13 * swing), 0, 0)
-            right_hand.rotation_euler = (0, 0, 0)
             right_biceps.scale = (.117, .115, .143)
             bpy.ops.render.render(write_still=True)
             image = bpy.data.images.load(scene.render.filepath, check_existing=False)
