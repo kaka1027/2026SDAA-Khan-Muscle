@@ -54,6 +54,7 @@ class Controller(BaseHTTPRequestHandler):
     def dispatch(self, post):
         request=secrets.token_hex(8)
         user=None
+        data={}
         try:
             path=urlparse(self.path).path
             if not post and path in ('/','/app.js','/i18n.js','/theme.js','/style.css','/trip-map.js','/khan-avatar.js','/vendor/gsap.min.js',
@@ -72,7 +73,6 @@ class Controller(BaseHTTPRequestHandler):
                               '.js':'text/javascript; charset=utf-8','.webp':'image/webp','.glb':'model/gltf-binary',
                               '.geojson':'application/geo+json','.txt':'text/plain; charset=utf-8'}[Path(name).suffix]
                 return self.reply((Path(__file__).resolve().parents[1]/'views'/name).read_bytes(),content_type=content_type)
-            data={}
             if post:
                 # Custom JSON content type/header plus no CORS support blocks cross-site forms.
                 require(self.headers.get('Content-Type','').split(';')[0]=='application/json' and self.headers.get('X-Requested-With')=='TrailTogether','请求格式或CSRF检查失败','FORBIDDEN',403)
@@ -108,7 +108,7 @@ class Controller(BaseHTTPRequestHandler):
             elif not post and path=='/api/my-equipment': result=model.my_equipment(user,query)
             elif not post and path=='/api/operation': result=model.operation(user,query.get('id'))
             elif not post and path=='/api/evidence':
-                content, mime = model.evidence_file(user,query.get('id'))
+                content, mime = model.evidence_file(user,query.get('id'),request)
                 return self.reply(content,content_type=mime)
             elif not post and path=='/api/activity': result=model.activity_detail(user,query.get('id'))
             elif not post and path=='/api/availability': result=model.availability(user,query)
@@ -129,7 +129,7 @@ class Controller(BaseHTTPRequestHandler):
             self.reply({'data':result,'request_id':request})
         except DomainError as error:
             if post or urlparse(self.path).path in ('/api/roster','/api/audit','/api/statistics'):
-                try: self.server.model.failed_operation(user,urlparse(self.path).path,error.code,request)
+                try: self.server.model.failed_operation(user,urlparse(self.path).path,error.code,request,data if isinstance(data,dict) else None)
                 except Exception: logging.exception('Failure audit could not be persisted: %s',request)
             self.reply({'error':{'code':error.code,'message':error.message},'request_id':request},error.status)
         except (ValueError, TypeError, KeyError, OverflowError):

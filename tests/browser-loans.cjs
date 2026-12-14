@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 (async()=>{
   const directory = mkdtempSync(join('.tmp','loan-acceptance-'));
   const clock = join(directory,'clock');
-  const output = join('docs','evidence','equipment-loans');
+  const output = process.argv[2] || join('docs','evidence','equipment-loans');
   mkdirSync(output,{recursive:true});
   const at = (hours,day=14)=>`2026-12-${day}T${hours}:00+08:00`;
   function setTime(hours,day){

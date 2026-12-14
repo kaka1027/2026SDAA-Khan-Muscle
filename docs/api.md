@@ -53,7 +53,7 @@
 
 | 命令 | 主要参数 | 权限 / 结果 |
 | --- | --- | --- |
-| save_activity | 可选 id、sport_type；title, description, route, place, start, end, deadline, difficulty, capacity, safety | 领队；仅新建或本人草稿 |
+| save_activity | 可选 id、sport_type、deadline；title, description, route, place, start, end, difficulty, capacity, safety | 领队新建或修改本人草稿。省略截止时间时使用开始时间 |
 | submit_activity | id | 本人草稿 → 待审核 |
 | review_activity | id, approve:boolean, reason | 管理员，禁止自审，须填写理由 |
 | change_capacity、review_capacity | id, capacity；审批提交申请 ID、approve、reason | 领队可增额。减额由管理员审批并复查有效报名数 |
@@ -111,7 +111,9 @@
 
 snapshot中非管辖活动领队收到的关联预约只有id、registration_id、equipment_id、equipment_name、status、risk、start、end；无借用人ID、交接备注、完好状况或实际交接时间。完整记录仅对本人、现管辖领队、有效管理员可见。停用账号保留本人查询/申诉，不保留管理查询。
 
-失败管理HTTP请求用相同request_id写入failure审计，只保存路径及固定错误码，不保存请求体、密码、Cookie或令牌。系统任务使用system角色、任务请求号和具体对象审计。查询不再触发tick，独立线程每15秒推进；预约和借出基于实际时间校验。
+失败的管理请求在审计中保留相同的请求编号、路径、业务对象编号和固定错误码。管理员查看证据附件时记录关联的业务对象。调度失败进入管理员待办，恢复后可按原失败请求编号追溯。独立调度每 15 秒推进，预约、借出和签到按实际时刻校验。
+
+`/api/state` 的活动记录包含 `can_unpublish`，表示当前领队是否可将该活动撤回草稿。判断依据为当前负责人、活动是否已发布且未开始，以及是否曾产生报名。提交撤回时服务端在事务内重新检查。
 
 GET /api/activity?id=：按对象授权加载活动详情，支持记录跨分页打开活动；草稿/待审仍仅本人领队和有效管理员可见。
 

@@ -4,6 +4,7 @@ import hashlib
 import json
 import sqlite3
 import time
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -21,14 +22,14 @@ def backup(source, destination, cleanup_journal=None):
     if source==destination or destination.exists():raise ValueError('Destination must be a new file')
     if not source.is_file():raise ValueError('Source database does not exist')
     destination.parent.mkdir(parents=True,exist_ok=True)
-    with sqlite3.connect(source.as_uri()+'?mode=ro',uri=True) as live, sqlite3.connect(destination) as copy:
+    with closing(sqlite3.connect(source.as_uri()+'?mode=ro',uri=True)) as live, closing(sqlite3.connect(destination)) as copy:
         live.backup(copy)
         evidence=inspect(copy)
     recovery_point=datetime.now(timezone.utc)
     begin=time.monotonic()
     restored=destination.with_suffix('.recovered.sqlite3')
     if restored.exists():raise ValueError('Recovery target already exists')
-    with sqlite3.connect(destination) as copy,sqlite3.connect(restored) as recovery:
+    with closing(sqlite3.connect(destination)) as copy, closing(sqlite3.connect(restored)) as recovery:
         copy.backup(recovery)
         recovered=inspect(recovery)
     verified_copy=evidence==recovered
@@ -44,9 +45,9 @@ def backup(source, destination, cleanup_journal=None):
 
 def replay_cleanup(restored, journal_source):
     """Apply cleanup entries retained outside the backup before reopening service."""
-    with sqlite3.connect(Path(journal_source).resolve().as_uri()+'?mode=ro',uri=True) as journal:
+    with closing(sqlite3.connect(Path(journal_source).resolve().as_uri()+'?mode=ro',uri=True)) as journal:
         entries = journal.execute("SELECT kind,object_id,created,actor_id FROM cleanup_entries WHERE kind='evidence_files'").fetchall()
-    with sqlite3.connect(restored) as destination:
+    with closing(sqlite3.connect(restored)) as destination, destination:
         destination.executemany('DELETE FROM evidence_files WHERE id=?',[(entry[1],) for entry in entries])
         destination.executemany('INSERT OR IGNORE INTO cleanup_entries(kind,object_id,created,actor_id) VALUES(?,?,?,?)',entries)
         return inspect(destination)

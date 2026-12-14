@@ -220,6 +220,13 @@ Khan 运动助手|Khan Sports Guide
 损坏责任待核定|Damage responsibility awaiting review
 损坏责任已核定|Damage responsibility confirmed
 损坏违规已撤销|Damage violation revoked
+违规已撤销|Violation revoked
+核实按时交回|On-time return verified
+名额调整结果|Capacity change result
+不能审核本人提交的名额申请|You cannot review your own capacity request.
+不能审批本人提交的例外取消|You cannot decide your own cancellation request.
+不能裁定本人提交的申诉|You cannot decide your own appeal.
+不能核定涉及本人的违规|You cannot decide a violation involving yourself.
 已报告损坏，待核查|Damage reported, awaiting review
 逾期记录已撤销|Overdue violation revoked
 历史记录未注明交回时间|Verified return time unavailable
@@ -959,11 +966,13 @@ TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature 
       'booking.link_return':()=>`Linked registration cancelled: booking #${p.id} remains on loan and must be returned.`,
       'violation.created':()=>`Violation #${p.id}: ${state(p.kind)}, ${state(p.status)}.${p.status==='effective'?' The seven-day appeal period starts when you first open the full violation details.':''}`,
       'violation.reviewed':()=>`Violation #${p.id}: ${state(p.status)}. ${p.reason}`,
+      'violation.revoked':()=>`Violation #${p.id}: revoked. ${t(p.reason)}`,
       'activity.approved':()=>`Activity #${p.id}: approved.`,
       'activity.rejected':()=>`Activity #${p.id}: rejected. ${p.reason}`,
       'activity.cancelled':()=>`Activity #${p.id}: cancelled or stopped. ${p.reason}`,
       'registration.cancelled':()=>`Registration #${p.id}: cancelled. ${p.reason==='用户取消'?'Cancelled by user':p.reason}`,
       'cancellation.reviewed':()=>`Cancellation exception #${p.id}: ${t(p.status)}. ${p.reason}`,
+      'capacity.reviewed':()=>`Activity #${p.id}: capacity change reviewed. ${p.reason}`,
       'equipment.changed':()=>`Equipment #${p.id}: ${state(p.status)}. ${p.reason}`,
       'appeal.reviewed':()=>`Appeal #${p.id}: ${p.status==='已支持'?'supported':'rejected'}. ${p.reason}`,
       'responsibility.transferred':()=>`Responsibility transferred: ${t(p.type)} #${p.id}`,

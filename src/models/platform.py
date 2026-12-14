@@ -17,9 +17,12 @@ from models.coach import SPORT_TYPES
 from models.messages import payload
 
 ACTIVE_REGISTRATIONS = "('registered','checked_in','completed')"
+CAN_UNPUBLISH = """a.owner_id=? AND a.status='published' AND a.start>?
+                   AND NOT EXISTS (SELECT 1 FROM registrations WHERE activity_id=a.id)"""
+ACTIVITY_FIELDS = ('title','description','route','place','start','end','deadline','difficulty','capacity','safety')
 IMPORTANT_NOTIFICATIONS = ('loan.overdue','violation.created','violation.reviewed','appeal.reviewed',
                            'activity.approved','activity.rejected','activity.cancelled','equipment.changed',
-                           'cancellation.reviewed','credit.restricted')
+                           'cancellation.reviewed','capacity.reviewed','violation.revoked','credit.restricted')
 BEIJING = timezone(timedelta(hours=8))
 EQUIPMENT_FIELDS = ('asset','name','type','description','place','available_from','available_to','opens','closes')
 
@@ -118,10 +121,15 @@ class Platform:
         self.code_key = secrets.token_bytes(32)
         # Bound Python/SQLite row conversion contention under many reader threads.
         self.snapshot_lock=threading.Lock()
+        self.scheduler_lock=threading.Lock()
 
-    def audit(self, db, user, action, kind, key, summary, request):
+    def audit(self, db, user, action, kind, key, summary, request, result='success'):
         db.execute('INSERT INTO audit(actor_id,role,created,action,object_type,object_id,request_id,summary,result) VALUES(?,?,?,?,?,?,?,?,?)',
-                   (user['id'], user['role'], stamp(), action, kind, key, request, summary, 'success'))
+                   (user['id'], user['role'], stamp(), action, kind, key, request, summary, result))
+
+    def audit_change(self, db, user, action, kind, key, before, after, request, **details):
+        summary = json.dumps({'before':before,'after':after,**details},ensure_ascii=False)
+        self.audit(db,user,action,kind,key,summary,request)
 
     def notify(self, db, user_id, message):
         # Queue transactionally; delivery failures must never undo business state.
@@ -292,7 +300,6 @@ class Platform:
             require(current['active'] and password_ok(data.get('password'),current['password']), '请重新验证账号密码','FORBIDDEN',403)
             bound = db.execute('SELECT user_id FROM verified_contacts WHERE account=? UNION SELECT id FROM users WHERE account=?',(account,account)).fetchall()
             require(all(record[0]==current['id'] for record in bound),'账号已存在','CONFLICT',409)
-            db.execute('INSERT OR IGNORE INTO verified_contacts VALUES(?,?,?)',(current['account'],current['id'],stamp()))
             db.execute('INSERT OR IGNORE INTO verified_contacts VALUES(?,?,?)',(account,current['id'],stamp()))
             if data.get('primary') is True:
                 db.execute('UPDATE users SET account=? WHERE id=?',(account,current['id']))
@@ -300,7 +307,10 @@ class Platform:
         self.verify_code(data,account,f'contact:{user["id"]}',bind)
         return {'message':'联系方式已验证'}
 
-    def tick(self):
+    def tick(self, context=None):
+        if context is None:
+            context = {'request_id':'scheduler-'+secrets.token_hex(8)}
+        request = context['request_id']
         with self.database.transaction() as db:
             current = now()
             t = stamp(current)
@@ -309,19 +319,20 @@ class Platform:
             db.execute('DELETE FROM sessions WHERE expires<=?',(t,))
             before=db.total_changes
             system={'id':0,'role':'system'}
-            request='scheduler-'+secrets.token_hex(8)
-            for a in db.execute("SELECT id,status FROM activities WHERE (status='published' AND start<=?) OR (status='running' AND end<=?)",(t,t)).fetchall():
-                final='ended' if db.execute('SELECT end FROM activities WHERE id=?',(a['id'],)).fetchone()[0]<=t else 'running'
+            for a in db.execute("SELECT id,status,end FROM activities WHERE (status='published' AND start<=?) OR (status='running' AND end<=?)",(t,t)).fetchall():
+                context.update(object_type='activities',object_id=a['id'])
+                final='ended' if a['end']<=t else 'running'
+                db.execute('UPDATE activities SET status=? WHERE id=?',(final,a['id']))
                 self.audit(db,system,'activity_clock','activities',a['id'],json.dumps({'before':a['status'],'after':final}),request)
-            db.execute("UPDATE activities SET status='running' WHERE status='published' AND start<=?", (t,))
-            db.execute("UPDATE activities SET status='ended' WHERE status='running' AND end<=?", (t,))
             for r in db.execute("SELECT * FROM reservations WHERE status='reserved' AND start<=?",(t,)).fetchall():
+                context.update(object_type='reservations',object_id=r['id'])
                 if current >= pickup_deadline(r):
                     db.execute("UPDATE reservations SET status='cancelled',note='取用超时自动取消' WHERE id=?", (r['id'],))
                     self.reservation_event(db,system,'cancel',request,r['id'],'取用超时')
                     self.notify(db, r['user_id'], f"预约 #{r['id']} 取用超时已取消")
                     self.audit(db,system,'pickup_timeout','reservations',r['id'],'reserved → cancelled',request)
             for r in db.execute("SELECT * FROM reservations WHERE status IN ('borrowed','overdue') AND received IS NULL AND end<?", (t,)).fetchall():
+                context.update(object_type='reservations',object_id=r['id'])
                 if r['status']!='overdue':
                     db.execute("UPDATE reservations SET status='overdue' WHERE id=?", (r['id'],))
                     self.audit(db,system,'loan_overdue','reservations',r['id'],'borrowed → overdue',request)
@@ -329,27 +340,38 @@ class Platform:
                 self.violation(db, r['user_id'], 'overdue', r['id'], r['end'], '超过应还时间仍未归还', 'effective')
                 self.risk(db, r['equipment_id'], '前序借用逾期，存在交付风险')
             for expired in db.execute("SELECT DISTINCT user_id FROM restrictions WHERE revoked=0 AND settled=0 AND end<=?",(t,)).fetchall():
+                context.update(object_type='users',object_id=expired['user_id'])
                 self.roll_restrictions(db,expired['user_id'])
             if db.total_changes>before:
-                self.audit(db,{'id':0,'role':'system'},'scheduler_tick','system',0,'时钟推进、超时取消与逾期核定','scheduler-'+secrets.token_hex(8))
+                self.audit(db,system,'scheduler_tick','system',0,'时钟推进、超时取消与逾期核定',request)
         try:
             self.deliver_notifications()
         except Exception:
             logging.exception('Notification delivery failed; queued messages will retry')
 
     def run_scheduler(self):
+        with self.scheduler_lock:
+            return self._run_scheduler()
+
+    def _run_scheduler(self):
+        context = {'request_id':'scheduler-'+secrets.token_hex(8),'object_type':'system','object_id':0}
         try:
-            self.tick()
+            self.tick(context)
         except Exception as error:
-            request = 'scheduler-'+secrets.token_hex(8)
+            request = context['request_id']
+            kind,key,reason = context['object_type'],context['object_id'],type(error).__name__
             logging.exception('Scheduler failed: %s',request)
             with self.database.transaction() as db:
-                db.execute("INSERT OR REPLACE INTO scheduled_failures VALUES('state',?,?,?)",(request,stamp(),type(error).__name__))
+                db.execute("""INSERT OR REPLACE INTO scheduled_failures(task,request_id,created,reason,object_type,object_id)
+                              VALUES('state',?,?,?,?,?)""",(request,stamp(),reason,kind,key))
+                self.audit(db,{'id':0,'role':'system'},'scheduler_tick',kind,key,reason,request,result='failure')
             return False
         with self.database.read() as db:
-            failed = db.execute("SELECT 1 FROM scheduled_failures WHERE task='state'").fetchone()
+            failed = db.execute("SELECT * FROM scheduled_failures WHERE task='state'").fetchone()
         if failed:
             with self.database.transaction() as db:
+                self.audit(db,{'id':0,'role':'system'},'scheduler_tick',failed['object_type'] or 'system',
+                           failed['object_id'] or 0,'恢复状态更新：'+failed['request_id'],context['request_id'])
                 db.execute("DELETE FROM scheduled_failures WHERE task='state'")
         return True
 
@@ -369,11 +391,31 @@ class Platform:
                 if not r['term_issue']:
                     self.notify(db,r['user_id'],f"预约 #{r['id']}：交付风险已解除")
 
-    def failed_operation(self, user, action, code, request):
-        # Only fixed error codes and route names are retained, never submitted secrets.
+    def failed_operation(self, user, action, code, request, data=None):
+        # Keep route names, fixed error codes and numeric object identifiers.
+        kind = 'request'
+        key = None
+        if data and action.startswith('/api/commands/'):
+            command = action.rsplit('/',1)[-1]
+            kinds = {
+                'submit_activity':'activities','review_activity':'activities','unpublish_activity':'activities',
+                'cancel_activity':'activities','register':'activities','change_capacity':'activities',
+                'review_capacity':'capacity_requests','cancel_registration':'registrations',
+                'request_cancellation':'registrations','review_cancellation':'cancellation_requests',
+                'checkin':'registrations','complete_registration':'registrations','report_absence':'registrations',
+                'review_equipment':'equipment','submit_equipment':'equipment','equipment_state':'equipment',
+                'lock_equipment':'equipment','borrow':'reservations','receive_return':'reservations',
+                'return':'reservations','cancel_reservation':'reservations','report_damage':'reservations',
+                'review_violation':'violations','classify_violation':'violations','appeal':'violations',
+                'review_appeal':'appeals','manage_user':'users','confirm_transfer':'transfers',
+                'approve_transfer':'transfers',
+            }
+            candidate = data.get('id')
+            if command in kinds and type(candidate) is int and 0<candidate<2**63:
+                kind,key = kinds[command],candidate
         with self.database.transaction() as db:
-            db.execute('INSERT INTO audit(actor_id,role,created,action,object_type,request_id,summary,result) VALUES(?,?,?,?,?,?,?,?)',
-                       (user['id'] if user else None,user['role'] if user else 'anonymous',stamp(),action[:100],'request',request,code,'failure'))
+            db.execute('INSERT INTO audit(actor_id,role,created,action,object_type,object_id,request_id,summary,result) VALUES(?,?,?,?,?,?,?,?,?)',
+                       (user['id'] if user else None,user['role'] if user else 'anonymous',stamp(),action[:100],kind,key,request,code,'failure'))
 
     def violation(self, db, user_id, kind, object_id, event, evidence, status):
         exists = db.execute('SELECT id FROM violations WHERE kind=? AND object_id=?', (kind, object_id)).fetchone()
@@ -462,13 +504,17 @@ class Platform:
         booking = row(db,'reservations',key)
         return booking['user_id'],row(db,'equipment',booking['equipment_id'])['owner_id']
 
-    def evidence_file(self, user, key):
-        with self.database.read() as db:
+    def evidence_file(self, user, key, request=None):
+        with self.database.transaction() as db:
             current = row(db,'users',user['id'])
             attachment = row(db,'evidence_files',key)
             owner,leader = self.evidence_permissions(db,attachment['kind'],attachment['object_id'])
-            require(current['id']==owner or (current['active'] and (current['role']=='admin' or current['id']==leader)),
+            require(current['id']==owner or (current['active'] and
+                    (current['role']=='admin' or (current['role']=='leader' and current['id']==leader))),
                     '无权查看该证据','FORBIDDEN',403)
+            if current['role']=='admin':
+                self.audit(db,current,'view_evidence',attachment['kind'],attachment['object_id'],
+                           '查看证据附件',request or secrets.token_hex(8))
             return attachment['content'],attachment['media_type']
 
     def note_review_close(self, db, kind, key):
@@ -715,7 +761,11 @@ class Platform:
             activity_clause="(a.status NOT IN ('draft','pending') OR a.owner_id=? OR ?) AND (? OR EXISTS (SELECT 1 FROM registrations g WHERE g.activity_id=a.id AND g.user_id=?))"
             activity_params=(manager,admin,user['active'],uid)
             activity_total=db.execute('SELECT COUNT(*) FROM activities a WHERE '+activity_clause,activity_params).fetchone()[0]
-            activities = [dict(x) for x in db.execute(f"SELECT a.*,u.name AS owner_name,(SELECT COUNT(*) FROM registrations r WHERE r.activity_id=a.id AND r.status IN {ACTIVE_REGISTRATIONS}) AS enrolled FROM activities a JOIN users u ON u.id=a.owner_id WHERE "+activity_clause+' ORDER BY a.id LIMIT ? OFFSET ?',(*activity_params,page_limit,offsets['activities']))]
+            activities = [dict(x) for x in db.execute(f"""SELECT a.*,u.name AS owner_name,
+                (SELECT COUNT(*) FROM registrations r WHERE r.activity_id=a.id AND r.status IN {ACTIVE_REGISTRATIONS}) AS enrolled,
+                ({CAN_UNPUBLISH}) AS can_unpublish
+                FROM activities a JOIN users u ON u.id=a.owner_id WHERE {activity_clause}
+                ORDER BY a.id LIMIT ? OFFSET ?""",(manager,stamp(),*activity_params,page_limit,offsets['activities']))]
             equipment_clause="? AND (e.status NOT IN ('draft','pending') OR e.owner_id=? OR ?)";equipment_params=(user['active'],manager,admin)
             equipment_total=db.execute('SELECT COUNT(*) FROM equipment e WHERE '+equipment_clause,equipment_params).fetchone()[0]
             equipment = [dict(x) for x in db.execute('SELECT e.*,u.name AS owner_name FROM equipment e JOIN users u ON u.id=e.owner_id WHERE '+equipment_clause+' ORDER BY e.id LIMIT ? OFFSET ?',(*equipment_params,page_limit,offsets['equipment']))]
@@ -806,6 +856,9 @@ class Platform:
                 require(activity['status'] not in ('draft','pending') or user['role']=='admin' or activity['owner_id']==user['id'],'无权限','FORBIDDEN',403)
             activity['owner_name']=row(db,'users',activity['owner_id'])['name']
             activity['enrolled']=self.enrolled(db,activity_id)
+            activity['can_unpublish'] = user['active'] and user['role']=='leader' and bool(
+                db.execute(f'SELECT 1 FROM activities a WHERE a.id=? AND {CAN_UNPUBLISH}',
+                           (activity['id'],user['id'],stamp())).fetchone())
             return activity
 
     def initialize_admin(self, account, name, password):
@@ -834,7 +887,8 @@ class Platform:
                 record=row(db,'registrations',registration_id)
                 activity=row(db,'activities',record['activity_id'])
                 self.admin(user) if user['role']=='admin' else self.owner(user,activity)
-                require(record['status']!='cancelled' and activity['status'] in ('published','running'),'仅可联系当前负责活动的有效报名者')
+                require(record['status'] in ('registered','checked_in','completed') and activity['status'] in ('published','running'),
+                        '仅可联系当前负责活动的有效报名者')
                 kind,key='registrations',registration_id
             account=row(db,'users',record['user_id'])['account']
             self.audit(db,user,'view_contact',kind,key,'业务联系：'+reason.strip(),request)
@@ -883,25 +937,32 @@ class Platform:
         proposal = row(db,'capacity_requests',key) if action=='review_capacity' else None
         activity = row(db,'activities',proposal['activity_id'] if proposal else key)
         require(activity['status']=='published' and now()<parse(activity['start']),'仅能调整未开始的已发布活动名额')
+        next_capacity = activity['capacity']
         if proposal:
             self.admin(user)
+            require(user['id']!=proposal['submitted_by'],'不能审核本人提交的名额申请','FORBIDDEN',403)
             require(proposal['status']=='pending' and str(data.get('reason','')).strip(),'须填写待审批申请的处理理由')
             approved = data.get('approve') is True
             if approved:
                 require(proposal['capacity']<activity['capacity'] and proposal['capacity']>=self.enrolled(db,activity['id']),'调整后名额不得低于有效报名人数','CONFLICT',409)
-                db.execute('UPDATE activities SET capacity=? WHERE id=?',(proposal['capacity'],activity['id']))
+                next_capacity = proposal['capacity']
+                db.execute('UPDATE activities SET capacity=? WHERE id=?',(next_capacity,activity['id']))
             db.execute('UPDATE capacity_requests SET status=?,reason=? WHERE id=?',('approved' if approved else 'rejected',data['reason'],key))
             self.notify(db,activity['owner_id'],f"活动 #{activity['id']} 名额调整已处理：{data['reason']}")
+            capacity = proposal['capacity']
         else:
             self.owner(user,activity)
             capacity = data.get('capacity')
             require(type(capacity) is int and 0<capacity<=2**63-1 and capacity!=activity['capacity'],'请输入不同的正整数人数上限')
             if capacity>activity['capacity']:
                 db.execute('UPDATE activities SET capacity=? WHERE id=?',(capacity,key))
+                next_capacity = capacity
             else:
                 require(not db.execute("SELECT 1 FROM capacity_requests WHERE activity_id=? AND status='pending'",(key,)).fetchone(),'已有待审名额申请','CONFLICT',409)
-                key = db.execute('INSERT INTO capacity_requests(activity_id,capacity,created) VALUES(?,?,?)',(key,capacity,stamp())).lastrowid
-        self.audit(db,user,action,'activities',activity['id'],json.dumps({'before':activity['capacity'],'requested':proposal['capacity'] if proposal else capacity}),request)
+                key = db.execute('INSERT INTO capacity_requests(activity_id,capacity,created,submitted_by) VALUES(?,?,?,?)',
+                                 (key,capacity,stamp(),user['id'])).lastrowid
+        self.audit_change(db,user,action,'activities',activity['id'],{'capacity':activity['capacity']},
+                          {'capacity':next_capacity},request,requested=capacity,reason=data.get('reason'))
         return {'id':key,'message':'名额调整已处理'}
 
     def cancellation_command(self, db, user, action, data, request):
@@ -920,6 +981,7 @@ class Platform:
         else:
             self.admin(user)
             proposal = row(db,'cancellation_requests',key)
+            require(user['id']!=proposal['user_id'],'不能审批本人提交的例外取消','FORBIDDEN',403)
             require(proposal['status']=='pending','仅可处理待办申请')
             r = row(db,'registrations',proposal['registration_id'])
             a = row(db,'activities',r['activity_id'])
@@ -933,6 +995,9 @@ class Platform:
                     self.cancel_registration(db,r,user,request,reason)
                     db.execute("UPDATE violations SET status='revoked' WHERE kind='absence' AND object_id=? AND status='pending'",(r['id'],))
                 self.notify(db,r['user_id'],f'例外取消申请 #{key} '+('已批准：' if approved else '已驳回：')+reason)
+            self.audit_change(db,user,action,'cancellation_requests',key,{'status':proposal['status']},
+                              {'status':row(db,'cancellation_requests',key)['status']},request,reason=reason)
+            return {'id':key,'message':'例外取消申请已处理'}
         self.audit(db,user,action,'cancellation_requests',key,reason,request)
         return {'id':key,'message':'例外取消申请已处理'}
 
@@ -1070,7 +1135,12 @@ class Platform:
                 require(booking['equipment_id']==key and booking['status']=='reserved' and reason,'仅能标记本装备尚未借出的预约')
                 db.execute('UPDATE reservations SET term_issue=?,risk=? WHERE id=?',(reason,reason,booking['id']))
                 self.notify(db,booking['user_id'],f"预约 #{booking['id']}：原交接条件无法兑现，{reason}")
-        self.audit(db,user,action,'equipment',key,reason or action,request)
+        updated = row(db,'equipment',key)
+        fields = (*EQUIPMENT_FIELDS,'status','locked','revision_id')
+        before = {field:equipment[field] for field in fields} if equipment else None
+        after = {field:updated[field] for field in fields}
+        self.audit_change(db,user,action,'equipment',key,before,after,request,
+                          reason=reason,revision_id=data.get('revision_id'))
         return {'id':key,'message':'装备操作成功'}
 
     def unique_asset(self, db, asset, key):
@@ -1097,6 +1167,7 @@ class Platform:
                 db.execute("UPDATE replacements SET status='applied' WHERE id=?",(key,))
                 db.execute("UPDATE replacements SET status='closed' WHERE id!=? AND reservation_id=? AND status IN ('pending','accepted')",(key,booking['id']))
                 self.notify(db,booking['user_id'],f"预约 #{booking['id']} 已完成换装")
+                self.notify(db,row(db,'equipment',proposal['original_id'])['owner_id'],f"预约 #{booking['id']}：已改用其他装备")
                 self.notify(db,equipment['owner_id'],f"预约 #{booking['id']} 已更换为你负责的装备")
             else:
                 require(booking['risk'],'仅可为有交付风险的预约提议换装')
@@ -1151,10 +1222,10 @@ class Platform:
                     self.risk(db,equipment['id'],'前序装备已交回待验收，存在交付风险')
                 if action=='return':
                     self.finish_inspection(db,user,booking,equipment,data,request)
-        summary = json.dumps({'before':{'status':booking['status'],'received':booking['received']},
-                              'after':{k:row(db,'reservations',key)[k] for k in ('status','received','received_logged','returned')},
-                              'reason':data.get('reason'),'evidence':data.get('evidence')},ensure_ascii=False)
-        self.audit(db,user,action,'reservations',key,summary,request)
+        fields = ('status','borrowed','received','received_logged','returned','condition','note')
+        updated = row(db,'reservations',key)
+        self.audit_change(db,user,action,'reservations',key,{field:booking[field] for field in fields},
+                          {field:updated[field] for field in fields},request,reason=data.get('reason'),evidence=data.get('evidence'))
         return {'id':key,'message':'交接操作成功'}
 
     def record_receipt(self, db, booking, received, current):
@@ -1192,20 +1263,13 @@ class Platform:
                 self.admin(row(db,'users',user['id']))
             success = self.run_scheduler()
             with self.database.transaction() as db:
-                self.audit(db,user,action,'system',0,'时钟任务重试',request)
+                self.audit(db,user,action,'system',0,'时钟任务重试',request,result='success' if success else 'failure')
             return {'success':success}
         operation = data.get('operation_id')
         if operation is not None:
             require(isinstance(operation,str) and 1<=len(operation)<=100,'重试标识格式无效')
         signature_data = {key:value for key,value in data.items() if key not in ('operation_id','password','new_password')}
         signature = hashlib.sha256(json.dumps([action,signature_data],sort_keys=True).encode()).hexdigest()
-        if action in ('register','reserve'):
-            # A newly opened restriction must survive rejection of the user's request.
-            with self.database.read() as db:
-                expired = db.execute('SELECT 1 FROM restrictions WHERE user_id=? AND revoked=0 AND settled=0 AND end<=?',(user['id'],stamp())).fetchone()
-            if expired:
-                with self.database.transaction() as db:
-                    self.roll_restrictions(db,user['id'])
         failure = None
         with self.database.transaction() as db:
             user = row(db,'users',user['id'])
@@ -1217,21 +1281,25 @@ class Platform:
                 if 'error' in result:
                     raise DomainError(*result['error'])
                 return result
-            require(user['active'] or action in ('cancel_registration','request_cancellation','cancel_reservation','appeal','violation_detail','add_evidence','read_notification','read_other_notifications'), '账号已停用', 'FORBIDDEN', 403)
+            operation_key = operation or request
+            if action in ('register','reserve') and user['active']:
+                # Recheck under the same write lock. The new restriction survives a rejected command.
+                self.roll_restrictions(db,user['id'])
             if action=='reserve':
-                self.reservation_event(db,user,'submit',operation or request,0)
+                self.reservation_event(db,user,'submit',request,0)
             db.execute('SAVEPOINT business')
             try:
+                require(user['active'] or action in ('cancel_registration','request_cancellation','cancel_reservation','appeal','violation_detail','add_evidence','read_notification','read_other_notifications'), '账号已停用', 'FORBIDDEN', 403)
                 result = self.execute_command(db,user,action,data,request)
             except DomainError as error:
                 db.execute('ROLLBACK TO business')
                 failure = error
                 result = {'error':[error.code,error.message,error.status]}
                 if action=='reserve' and error.status==409:
-                    self.reservation_event(db,user,'conflict',operation or request,0,error.code)
+                    self.reservation_event(db,user,'conflict',request,0,error.code)
             db.execute('RELEASE business')
             db.execute('INSERT INTO operations(user_id,token,signature,result,request_id) VALUES(?,?,?,?,?)',
-                       (user['id'],operation or request,signature,json.dumps(result,ensure_ascii=False),request))
+                       (user['id'],operation_key,signature,json.dumps(result,ensure_ascii=False),request))
         if failure:
             raise failure
         return result
@@ -1242,7 +1310,7 @@ class Platform:
         summary = action
         if action == 'save_activity':
             require(user['role']=='leader', '需要领队权限', 'FORBIDDEN', 403)
-            fields = ['title','description','route','place','start','end','deadline','difficulty','capacity','safety']
+            fields = list(ACTIVITY_FIELDS)
             data = {**data,'deadline':data.get('deadline') or data.get('start')}
             for field in fields:
                 require(data.get(field) is not None and str(data[field]).strip(),f'缺少活动字段：{field}')
@@ -1260,8 +1328,12 @@ class Platform:
                 require(a['status']=='draft', '仅草稿可编辑；发布后请先下架或取消重建')
                 db.execute('UPDATE activities SET '+','.join(f+'=?' for f in fields)+' WHERE id=?', (*values,key))
             else:
+                a = None
                 fields.extend(('owner_id','created'))
                 key = db.execute('INSERT INTO activities('+','.join(fields)+') VALUES('+','.join('?' for _ in fields)+')', (*values,user['id'],stamp())).lastrowid
+            self.audit_change(db,user,action,'activities',key,{field:a[field] for field in fields} if a else None,
+                              dict(zip(fields,values)),request)
+            return {'id':key,'message':'操作成功'}
         elif action in ('submit_activity','review_activity','cancel_activity','unpublish_activity','change_capacity','review_capacity'):
             if action in ('change_capacity','review_capacity'):
                 return self.capacity_command(db,user,action,data,request)
@@ -1279,10 +1351,15 @@ class Platform:
                 if action=='submit_activity':
                     self.owner(user,a)
                     require(a['status']=='draft' and parse(a['start'])>now(), '仅未来活动草稿可提交')
+                    for field in ('route','difficulty','safety'):
+                        require(isinstance(a[field],str) and a[field].strip(),f'缺少活动字段：{field}')
                     db.execute("UPDATE activities SET status='pending',submitted_by=? WHERE id=?",(user['id'],key))
                 elif action=='unpublish_activity':
                     self.owner(user,a)
-                    require(a['status']=='published' and now()<parse(a['start']) and not db.execute('SELECT 1 FROM registrations WHERE activity_id=?',(key,)).fetchone(), '仅未开始且无报名历史的已发布活动可下架修改')
+                    allowed = db.execute(f'SELECT 1 FROM activities a WHERE a.id=? AND {CAN_UNPUBLISH}',
+                                         (key,user['id'],stamp())).fetchone()
+                    require(allowed,'仅未开始且无报名历史的已发布活动可下架修改')
+                    db.execute("UPDATE capacity_requests SET status='closed' WHERE activity_id=? AND status='pending'",(key,))
                     db.execute("UPDATE activities SET status='draft' WHERE id=?",(key,))
                 else:
                     require(str(data.get('reason','')).strip(), '取消或中止须填写原因')
@@ -1299,11 +1376,16 @@ class Platform:
                         self.close_cancellations(db,r['id'],'活动已中止' if aborted else '活动已取消')
                         self.cancel_linked(db,r['id'],user,request)
                         self.notify(db,r['user_id'],f'活动 #{key} 已取消/中止：'+data['reason'])
+            updated = row(db,'activities',key)
+            values = ('status','aborted','first_published')
+            self.audit_change(db,user,action,kind,key,{field:a[field] for field in values},
+                              {field:updated[field] for field in values},request,reason=data.get('reason'))
+            return {'id':key,'message':'操作成功'}
         elif action=='register':
             self.eligible(db,user); a=row(db,'activities',key); kind='registrations'
             existing=db.execute(f"SELECT id FROM registrations WHERE activity_id=? AND user_id=? AND status IN {ACTIVE_REGISTRATIONS}",(key,user['id'])).fetchone()
             if existing: return {'id':existing['id'],'message':'已报名'}
-            require(a['status']=='published' and now()<parse(a['start']) and now()<parse(a['deadline']), '活动尚未发布或报名已截止')
+            require(a['status']=='published' and now()<parse(a['start']) and now()<parse(a['deadline'] or a['start']), '活动尚未发布或报名已截止')
             require(self.enrolled(db,key)<a['capacity'], '活动已满员', 'CONFLICT',409)
             for old in db.execute("SELECT id FROM registrations WHERE activity_id=? AND user_id=? AND status='cancelled'",(key,user['id'])).fetchall():
                 self.close_cancellations(db,old['id'],'用户已重新报名')
@@ -1323,23 +1405,33 @@ class Platform:
                 self.owner(user,a)
                 require(r['status'] not in ('cancelled','interrupted') and not a['aborted'], '已取消或中止的报名不可操作')
                 if action=='checkin':
-                    require(parse(a['start'])<=now(), '活动开始后才可签到')
-                    require(data.get('reason'), '签到或更正须填写说明')
-                    require(a['status'] in ('running','ended'), '活动当前不可签到')
+                    current = now()
+                    require(parse(a['start'])<=current, '活动开始后才可签到')
+                    reason = str(data.get('reason','')).strip()
+                    require(reason,'签到或更正须填写说明')
+                    require(a['status'] in ('published','running','ended'), '活动当前不可签到')
                     require(r['status'] in ('registered','checked_in'), '当前状态不可签到')
                     require(not db.execute("SELECT 1 FROM violations WHERE kind='absence' AND object_id=? AND status!='revoked'",(key,)).fetchone(), '请先处理缺席核定记录再更正签到')
                     target=data.get('status','checked_in')
                     require(target in ('registered','checked_in'),'签到目标状态无效')
-                    checkin=stamp(parse(data['checkin'])) if data.get('checkin') else r['checkin'] or stamp()
+                    checkin=stamp(parse(data['checkin'])) if data.get('checkin') else r['checkin'] or stamp(current)
                     if target=='checked_in':
-                        require(parse(a['start'])<=parse(checkin)<parse(a['end']) and parse(checkin)<=now(),'签到时间须在活动进行期间')
-                    summary=json.dumps({'before':{'status':r['status'],'checkin':r['checkin']},'after':{'status':target,'checkin':checkin if target=='checked_in' else None}},ensure_ascii=False)
-                    db.execute('UPDATE registrations SET status=?,checkin=? WHERE id=?',(target,checkin if target=='checked_in' else None,key))
+                        require(parse(a['start'])<=parse(checkin)<parse(a['end']) and parse(checkin)<=current,'签到时间须在活动进行期间')
+                    correcting = r['status']=='checked_in' or current>=parse(a['end']) or target=='registered'
+                    # Existing clients supply the evidence in the operation explanation.
+                    evidence = str(data.get('evidence') or reason).strip() if correcting else None
+                    recorded = checkin if target=='checked_in' else None
+                    db.execute('UPDATE registrations SET status=?,checkin=? WHERE id=?',(target,recorded,key))
+                    self.audit_change(db,user,action,kind,key,{'status':r['status'],'checkin':r['checkin']},
+                                      {'status':target,'checkin':recorded},request,reason=reason,evidence=evidence)
+                    return {'id':key,'message':'操作成功'}
                 else:
                     require(a['status'] in ('published','running','ended') and now()>=parse(a['end']), '活动结束后才可确认结果')
                     if action=='complete_registration':
                         require(r['status'] in ('checked_in','completed'), '仅签到者可确认完成')
                         db.execute("UPDATE registrations SET status='completed' WHERE id=?",(key,))
+                        self.audit_change(db,user,action,kind,key,{'status':r['status']},{'status':'completed'},request)
+                        return {'id':key,'message':'操作成功'}
                     else:
                         require(r['status']=='registered' and data.get('evidence'), '须提供未签到者的缺席证据')
                         self.violation(db,r['user_id'],'absence',key,a['end'],data['evidence'],'pending')
@@ -1356,7 +1448,7 @@ class Platform:
             self.eligible(db,user)
             start,end=parse(data.get('start')),parse(data.get('end'))
             current=now()
-            require(stamp(current)<=stamp(start) and start<end and stamp(start)<stamp(end), '取用时间须在未来且早于归还时间')
+            require(current.replace(microsecond=0)<=start and stamp(start)<stamp(end), '取用时间须在未来且早于归还时间')
             ids=data.get('equipment_ids')
             require(isinstance(ids,list) and ids and all(type(item) is int for item in ids) and len(set(ids))==len(ids),'请选择不重复的装备实例')
             registration=data.get('registration_id')
@@ -1396,6 +1488,7 @@ class Platform:
         elif action=='review_violation':
             self.admin(user)
             v=row(db,'violations',key)
+            require(user['id']!=v['user_id'],'不能核定涉及本人的违规','FORBIDDEN',403)
             require(v['status']=='pending' and str(data.get('reason','')).strip(),'仅可核定待处理违规，须填写理由')
             approved=data.get('approve') is True
             if approved and v['kind']=='absence':
@@ -1409,7 +1502,8 @@ class Platform:
             if approved:
                 self.restrict(db,v['user_id'])
             self.notify(db,v['user_id'],f'违规 #{key} 核定为 {state}：'+data['reason'])
-            summary=data['reason']; kind='violations'
+            self.audit_change(db,user,action,'violations',key,{'status':v['status']},{'status':state},request,reason=data['reason'])
+            return {'id':key,'message':'操作成功'}
         elif action=='violation_detail':
             v=row(db,'violations',key)
             require(v['user_id']==user['id'],'只能查看本人违规详情','FORBIDDEN',403)
@@ -1430,21 +1524,26 @@ class Platform:
         elif action=='review_appeal':
             self.admin(user,data)
             a=row(db,'appeals',key)
+            require(user['id']!=a['user_id'],'不能裁定本人提交的申诉','FORBIDDEN',403)
             require(a['status']=='pending' and str(data.get('reason','')).strip(),'须填写待处理申诉的裁定理由')
             supported=data.get('approve') is True
-            db.execute('UPDATE appeals SET status=?,decision=? WHERE id=?',('supported' if supported else 'rejected',data['reason'],key))
+            decision = 'supported' if supported else 'rejected'
+            db.execute('UPDATE appeals SET status=?,decision=? WHERE id=?',(decision,data['reason'],key))
             self.note_review_close(db,'appeals',key)
             if supported:
                 self.revoke_violation(db,row(db,'violations',a['violation_id']))
             self.notify(db,a['user_id'],f'申诉 #{key} '+('已支持' if supported else '已驳回')+'：'+data['reason'])
-            summary=data['reason']; kind='appeals'
+            self.audit_change(db,user,action,'appeals',key,{'status':a['status']},{'status':decision},request,reason=data['reason'])
+            return {'id':key,'message':'操作成功'}
         elif action=='classify_violation':
             self.admin(user)
             v=row(db,'violations',key)
             severity=data.get('severity')
             require(severity in ('minor','major') and (not v['severity'] or str(data.get('reason','')).strip()),'请选择严重程度，更改分类须填写理由')
             db.execute('UPDATE violations SET severity=? WHERE id=?',(severity,key))
-            summary=json.dumps({'before':v['severity'],'after':severity}); kind='violations'
+            self.audit_change(db,user,action,'violations',key,{'severity':v['severity']},{'severity':severity},
+                              request,reason=data.get('reason'))
+            return {'id':key,'message':'操作成功'}
         elif action=='report_damage':
             booking = row(db,'reservations',key)
             equipment = row(db,'equipment',booking['equipment_id'])
@@ -1457,6 +1556,7 @@ class Platform:
             self.reservation_event(db,user,'report_damage',request,key,data['reason'])
             self.notify(db,equipment['owner_id'],f'预约 #{key}：装备已报损，请核查')
             kind='reservations'
+            summary='提交报损'
         elif action=='add_evidence':
             kind = data.get('type')
             require(kind in ('appeals','cancellation_requests','reservations'),'证据类型无效')
@@ -1469,6 +1569,7 @@ class Platform:
             reason = str(data.get('reason','')).strip()
             require(reason or data.get('images'),'请输入补充说明或上传图片')
             self.save_evidence(db,user,kind,key,data.get('images'))
+            summary='补充证据'
         elif action=='reminder_preference':
             enabled = data.get('enabled')
             require(type(enabled) is bool,'无效的提醒设置')
@@ -1532,8 +1633,6 @@ class Platform:
 
 
     def audits(self, user, filters):
-        with self.database.read() as db: user=row(db,'users',user['id'])
-        self.admin(user)
         clauses=[]; values=[]
         for param,column in [('actor_id','actor_id'),('type','object_type'),('id','object_id')]:
             if filters.get(param): clauses.append(column+'=?'); values.append(filters[param])
@@ -1541,11 +1640,12 @@ class Platform:
             if filters.get(param): clauses.append('created'+operator+'?'); values.append(stamp(parse(filters[param])))
         offset=int(filters.get('offset',0));require(offset>=0,'分页位置无效')
         with self.database.read() as db:
+            self.admin(row(db,'users',user['id']))
             return [dict(r) for r in db.execute('SELECT * FROM audit'+(' WHERE '+' AND '.join(clauses) if clauses else '')+' ORDER BY id DESC LIMIT 100 OFFSET ?',(*values,offset))]
 
     def statistics(self, user, start, end):
-        with self.database.read() as db: user=row(db,'users',user['id'])
-        self.admin(user); start,end=stamp(parse(start)),stamp(parse(end)); require(start<end,'统计区间无效')
         with self.database.read() as db:
+            self.admin(row(db,'users',user['id']))
+            start,end=stamp(parse(start)),stamp(parse(end)); require(start<end,'统计区间无效')
             definitions={'首次发布活动':('activities','first_published',''), '成功报名人次':('registrations','created',''), '其中已取消报名':('registrations','created'," AND status='cancelled'"), '完成借还':('reservations','returned'," AND status='completed'"), '有效违规':('violations','event_time'," AND status='effective'"), '新增用户':('users','created','')}
             return {name:db.execute(f'SELECT COUNT(*) FROM {table} WHERE {field}>=? AND {field}<?'+extra,(start,end)).fetchone()[0] for name,(table,field,extra) in definitions.items()}

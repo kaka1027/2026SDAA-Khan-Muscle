@@ -1,4 +1,5 @@
 import json
+import sqlite3
 import unittest
 from datetime import timedelta
 from unittest.mock import patch
@@ -14,6 +15,132 @@ class SRSDraftBoundaries(unittest.TestCase):
     cmd = test_platform.PlatformTests.cmd
     reserve = test_platform.PlatformTests.reserve
     fetch = test_platform.PlatformTests.fetch
+
+    def test_activity_actions_use_registration_history_and_server_clock(self):
+        activity = self.activity['id']
+        details = lambda: next(a for a in self.model.snapshot(self.leader)['activities'] if a['id']==activity)
+        self.assertTrue(details()['can_unpublish'])
+        self.assertTrue(self.model.activity_detail(self.leader,activity)['can_unpublish'])
+        registration = self.cmd('register',{'id':activity})['id']
+        self.cmd('cancel_registration',{'id':registration})
+        self.assertEqual(details()['enrolled'],0)
+        self.assertFalse(details()['can_unpublish'])
+        self.assertFalse(self.model.activity_detail(self.leader,activity)['can_unpublish'])
+        with self.assertRaises(DomainError):
+            self.cmd('unpublish_activity',{'id':activity},self.leader)
+
+        start = now().replace(microsecond=0)
+        end = start+timedelta(hours=1)
+        registration = self.cmd('register',{'id':activity})['id']
+        with self.database.transaction() as db:
+            db.execute('UPDATE activities SET start=?,end=? WHERE id=?',(stamp(start),stamp(end),activity))
+        with patch('models.platform.now',return_value=start):
+            self.cmd('checkin',{'id':registration,'reason':'Checked attendee in person'},self.leader)
+        with patch('models.platform.now',return_value=end):
+            self.cmd('checkin',{'id':registration,'reason':'Corrected using the signed attendance sheet','status':'registered'},self.leader)
+        audit = json.loads(self.fetch('audit')[-1]['summary'])
+        self.assertEqual(audit['before']['checkin'],stamp(start))
+        self.assertIsNone(audit['after']['checkin'])
+        self.assertEqual(audit['evidence'],'Corrected using the signed attendance sheet')
+
+    def test_activity_uses_start_as_default_deadline_and_checks_safety_on_submit(self):
+        fields = ('title','description','route','place','start','end','difficulty','capacity','safety')
+        activity = self.cmd('save_activity',{field:self.activity[field] for field in fields},self.leader)['id']
+        with self.database.transaction() as db:
+            self.assertEqual(row(db,'activities',activity)['deadline'],self.activity['start'])
+            db.execute("UPDATE activities SET safety='' WHERE id=?",(activity,))
+        with self.assertRaisesRegex(DomainError,'缺少活动字段：safety'):
+            self.cmd('submit_activity',{'id':activity},self.leader)
+        self.assertEqual(self.fetch('activities')[-1]['status'],'draft')
+
+    def test_admin_cannot_decide_own_cancellation_violation_or_appeal(self):
+        current = now().replace(microsecond=0)
+        activity = self.activity['id']
+        password = 'TrailDemo2026!'
+        with self.database.transaction() as db:
+            db.execute('UPDATE activities SET start=?,deadline=? WHERE id=?',
+                       (stamp(current+timedelta(hours=12)),stamp(current+timedelta(hours=10)),activity))
+        registration = self.cmd('register',{'id':activity},self.admin)['id']
+        cancellation = self.cmd('request_cancellation',{'id':registration,'reason':'Unavailable'},self.admin)['id']
+        booking = self.reserve(user=self.admin)['ids'][0]
+        with self.database.transaction() as db:
+            violation = self.model.violation(db,1,'overdue',booking,stamp(current),'Evidence','effective')
+            damage = self.model.violation(db,1,'damage',booking,stamp(current),'Evidence','pending')
+        self.cmd('violation_detail',{'id':violation},self.admin)
+        appeal = self.cmd('appeal',{'id':violation,'reason':'Review receipt'},self.admin)['id']
+        for action,key in [('review_cancellation',cancellation),('review_violation',damage),('review_appeal',appeal)]:
+            with self.subTest(action=action), self.assertRaises(DomainError) as denied:
+                self.cmd(action,{'id':key,'approve':True,'reason':'Accepted','password':password},self.admin)
+            self.assertEqual(denied.exception.status,403)
+        self.assertEqual(self.fetch('cancellation_requests')[0]['status'],'pending')
+        self.assertEqual(self.fetch('appeals')[0]['status'],'pending')
+
+    def test_binding_does_not_mark_unverified_primary_as_verified(self):
+        sent = {}
+        self.model.send_code = lambda account, code: sent.update({account:code})
+        admin_email, backup = 'new-admin@example.test', 'verified-backup@example.test'
+        password = 'TrailDemo2026!'
+        created = self.cmd('create_admin',{'account':admin_email,'name':'New administrator',
+                                          'new_password':password,'password':password},self.admin)['id']
+        with self.database.read() as db:
+            account = row(db,'users',created)
+        challenge = self.model.issue_code({'account':backup,'password':password},'test',False,'contact',account)
+        self.model.update_contact(account,{'account':backup,'password':password,'code':sent[backup],**challenge},'bind-backup')
+        with self.assertRaises(DomainError) as denied:
+            self.model.issue_code({'account':admin_email},'test',False,'reset')
+        self.assertEqual(denied.exception.code,'UNAVAILABLE')
+        with patch('models.platform.now',return_value=now()+timedelta(minutes=1)):
+            self.model.issue_code({'account':backup},'test',False,'reset')
+        self.assertEqual(set(sent),{backup})
+
+    def test_reservation_events_share_one_operation_and_preserve_rejections(self):
+        values = {'equipment_ids':[1], 'start':self.activity['start'],'end':self.activity['end'],
+                  'operation_id':'srs-booking'}
+        first = self.model.command(self.user,'reserve',values,'first-reservation-request')
+        self.assertEqual(self.cmd('reserve',values),first)
+        events = self.fetch('reservation_events')
+        self.assertEqual([(r['action'],r['request_id'],r['reservation_id']) for r in events],
+                         [('submit','first-reservation-request',0),('success','first-reservation-request',first['ids'][0])])
+        with self.database.transaction() as db:
+            db.execute('UPDATE users SET active=0 WHERE id=?',(self.user['id'],))
+        for request in ('first-disabled-request','retry-disabled-request'):
+            with self.assertRaises(DomainError):
+                self.model.command(self.user,'reserve',{**values,'operation_id':'srs-disabled'},request)
+        result = self.model.operation(self.user,'srs-disabled')
+        self.assertEqual(result['error'][0],'FORBIDDEN')
+        self.assertEqual([(r['action'],r['request_id']) for r in self.fetch('reservation_events')[2:]],
+                         [('submit','first-disabled-request')])
+
+    def test_scheduler_failure_records_object_and_recovery(self):
+        current = now().replace(microsecond=0)
+        booking = self.reserve()['ids'][0]
+        with self.database.transaction() as db:
+            db.execute('UPDATE reservations SET start=?,end=? WHERE id=?',
+                       (stamp(current-timedelta(hours=3)),stamp(current+timedelta(hours=1)),booking))
+        with patch.object(self.model,'notify',side_effect=sqlite3.OperationalError('temporary storage failure')):
+            with self.assertLogs(level='ERROR'):
+                self.assertFalse(self.model.run_scheduler())
+        failed = self.model.snapshot(self.admin)['scheduled_failures'][0]
+        self.assertEqual((failed['object_type'],failed['object_id'],failed['reason']),('reservations',booking,'OperationalError'))
+        self.assertEqual(self.fetch('reservations')[0]['status'],'reserved')
+        self.assertTrue(self.cmd('retry_task',{},self.admin)['success'])
+        self.assertEqual(self.model.snapshot(self.admin)['scheduled_failures'],[])
+        self.assertEqual(self.fetch('reservations')[0]['status'],'cancelled')
+        self.assertTrue(any(audit['request_id']==failed['request_id'] and audit['result']=='failure' for audit in self.fetch('audit')))
+
+    def test_approval_and_revoked_violation_notices_survive_bulk_read(self):
+        self.cmd('change_capacity',{'id':1,'capacity':10},self.leader)
+        proposal = self.fetch('capacity_requests')[0]
+        self.cmd('review_capacity',{'id':proposal['id'],'approve':True,'reason':'Reviewed'},self.admin)
+        with self.database.transaction() as db:
+            db.execute("INSERT INTO notifications(user_id,message,created,message_key) VALUES(2,?,?,'legacy.text')",
+                       ('违规 #1 已撤销：核实按时交回',stamp()))
+        Database(self.database.path)
+        self.model.deliver_notifications()
+        self.cmd('read_other_notifications',{},self.leader)
+        state = self.model.snapshot(self.leader)
+        self.assertEqual({n['message_key'] for n in state['notifications'] if n['important'] and not n['read']},
+                         {'capacity.reviewed','violation.revoked'})
 
     def test_early_return_correction_revokes_penalty_and_closes_appeal(self):
         later = self.reserve()['ids'][0]

@@ -1,22 +1,36 @@
 // Bilingual attendance/contact/handover, picker keyboard and live date regression.
 const {chromium}=require('../.tmp/node_modules/playwright');
 const {spawn,execFileSync}=require('node:child_process');
+const {mkdtempSync}=require('node:fs');
+const {join}=require('node:path');
 const assert=require('node:assert/strict');
 
 (async()=>{
- const port=19500+Math.floor(Math.random()*300),database=`.tmp/acceptance-ui-${port}.sqlite3`;
- const server=spawn('python',['src/app.py','--demo','--no-walkthrough','--port',String(port),'--database',database],{windowsHide:true});let browser;
+ const database=join(mkdtempSync(join('.tmp','browser-acceptance-')),'demo.sqlite3');
+ const server=spawn('python',['-u','src/app.py','--demo','--no-walkthrough','--port','0','--database',database],{windowsHide:true});let browser;
  try{
-  await new Promise((ok,fail)=>{const timer=setTimeout(()=>fail(Error('startup timeout')),15000);server.stdout.on('data',data=>{if(data.toString().includes('TrailTogether:')){clearTimeout(timer);ok();}});server.on('error',fail);});
+  const base=await new Promise((resolve,reject)=>{
+   let stdout='',stderr='';
+   const fail=message=>{clearTimeout(timer);reject(new Error(message+(stderr?'\n'+stderr:'')));};
+   const timer=setTimeout(()=>fail('Fixture startup timed out'),15000);
+   server.stderr.on('data',chunk=>{stderr+=chunk;});
+   server.stdout.on('data',chunk=>{
+    stdout+=chunk;
+    const match=stdout.match(/TrailTogether: (http:\/\/127\.0\.0\.1:\d+)/);
+    if(match){clearTimeout(timer);resolve(match[1]);}
+   });
+   server.once('error',error=>fail(error.message));
+   server.once('exit',code=>fail('Fixture exited with '+code));
+  });
   browser=await chromium.launch({channel:'msedge',headless:true});
   for(const english of [false,true]){
    const context=await browser.newContext({viewport:{width:1440,height:1000}}),page=await context.newPage();const errors=[];page.on('pageerror',error=>errors.push(error.message));
-   await page.goto(`http://127.0.0.1:${port}`);
+   await page.goto(base);
    if(english)await page.locator('.auth-tabs [data-language]').click();
    async function login(role){await page.locator(`[data-demo=${role}]`).click();await page.locator('#auth-form button').click();await page.locator('nav').waitFor();}
-   async function post(path,data){const response=await context.request.post(`http://127.0.0.1:${port}/api/${path}`,{data,headers:{'X-Requested-With':'TrailTogether'}});assert.equal(response.status(),200,await response.text());return (await response.json()).data;}
+   async function post(path,data){const response=await context.request.post(`${base}/api/${path}`,{data,headers:{'X-Requested-With':'TrailTogether'}});assert.equal(response.status(),200,await response.text());return (await response.json()).data;}
    await login('user');
-   const state=(await (await context.request.get(`http://127.0.0.1:${port}/api/state`)).json()).data;
+   const state=(await (await context.request.get(base+'/api/state')).json()).data;
    // Each language iteration gets a separate activity/asset, so no artificial cleanup.
    const aid=english?2:1,eid=english?2:1,activity=state.activities.find(a=>a.id===aid);
    const registration=await post('commands/register',{id:aid});

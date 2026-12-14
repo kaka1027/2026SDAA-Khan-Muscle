@@ -192,8 +192,9 @@ async function verifyMessages(page,size){
         const {page,context,errors}=await open(browser,url,item,size);
         try{
           if(item.id==='audit'){
-            await page.locator('[data-action=weekly]').click();
-            await page.locator('#report .stat').first().waitFor();
+            const weekly = page.locator('[data-action=weekly]');
+            if (await weekly.getAttribute('aria-pressed')!=='true') await weekly.click();
+            await page.locator('#report .stat, #report .audit-plot canvas').first().waitFor();
           }
           await page.screenshot({path:join(output,`${item.id}-${size}-before.png`)});
           assert.deepEqual(errors,[]);

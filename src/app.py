@@ -92,7 +92,7 @@ def main():
             try: model.run_scheduler()
             except Exception: logging.exception('Scheduler failed')
     worker=threading.Thread(target=scheduler,daemon=True); worker.start()
-    print(f'TrailTogether: http://{args.host}:{args.port}',flush=True)
+    print(f'TrailTogether: http://{args.host}:{server.server_port}',flush=True)
     try: server.serve_forever()
     except KeyboardInterrupt: pass
     finally: stopped.set(); server.server_close()

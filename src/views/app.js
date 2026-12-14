@@ -1310,9 +1310,9 @@ const notificationTitles = {
   'booking.timeout':'预约取用超时', 'booking.cancelled':'预约已取消', 'booking.borrowed':'器材已借出',
   'booking.returned':'器材已归还', 'loan.overdue':'器材逾期未还', 'booking.risk':'器材预约提醒',
   'booking.link_cancelled':'关联预约已取消', 'booking.link_return':'关联器材归还提醒',
-  'violation.created':'违规记录', 'violation.reviewed':'违规核定', 'activity.approved':'活动审核通过',
+  'violation.created':'违规记录', 'violation.reviewed':'违规核定', 'violation.revoked':'违规已撤销', 'activity.approved':'活动审核通过',
   'activity.rejected':'活动审核驳回', 'activity.cancelled':'活动取消或中止',
-  'registration.cancelled':'报名已取消', 'cancellation.reviewed':'例外取消处理结果',
+  'registration.cancelled':'报名已取消', 'cancellation.reviewed':'例外取消处理结果', 'capacity.reviewed':'名额调整结果',
   'equipment.changed':'器材状态更新', 'appeal.reviewed':'申诉处理结果',
   'responsibility.transferred':'责任移交', 'credit.restricted':'信用限制', 'account.changed':'账号状态更新'
 };
@@ -1327,7 +1327,7 @@ function notificationText(message){
 
 function notificationCreditLink(message){
   if(message.message_key==='credit.restricted')return button('message_credit','','查看信用状态');
-  if(!['violation.created','violation.reviewed','appeal.reviewed'].includes(message.message_key))return '';
+  if(!['violation.created','violation.reviewed','violation.revoked','appeal.reviewed'].includes(message.message_key))return '';
   let id;
   try{id=Number(JSON.parse(message.message_params)?.id);}catch{return '';}
   if(message.message_key==='appeal.reviewed'){
@@ -1530,7 +1530,7 @@ function leaderView(){
       <div class="actions">${button('roster',a.id,'名单 / 签到','primary')}
         ${a.status==='draft'?button('edit_activity',a.id,'编辑')+button('submit_activity',a.id,'提交审核'):''}
         ${a.status==='published'?button('change_capacity',a.id,'调整名额'):''}
-        ${a.status==='published'&&!a.enrolled?button('unpublish_activity',a.id,'下架修改'):''}
+        ${a.can_unpublish?button('unpublish_activity',a.id,'下架修改'):''}
         ${!['ended','cancelled'].includes(a.status)?button('cancel_activity',a.id,'取消 / 中止','danger'):''}
         ${button('copy_activity',a.id,'复制为新草稿')}</div></div>
       ${state.cancellation_requests.filter(r=>r.activity_id===a.id&&r.status==='pending')
@@ -1608,16 +1608,16 @@ function adminView(){
   const exceptions = [
     ...state.cancellation_requests.filter(item=>item.status==='pending').map(item=>makeTask('review_cancellation',item,
       `<span>例外取消申请</span> #${item.id}`,`<span>待处理</span> · ${date(item.created)}`,
-      `<p>${userText(item.reason)}</p>${evidenceLinks(item)}`,'处理申请')),
+      `<p>${userText(item.reason)}</p>${evidenceLinks(item)}`,'处理申请','',item.user_id!==state.user.id)),
     ...state.violations.filter(item=>item.status==='pending').map(item=>makeTask('review_violation',item,
       `<span>违规核定</span> · <span>${label(item.kind)}</span>`,`<span>用户</span> #${item.user_id} · ${date(item.event_time)}`,
-      `<p>${userText(item.evidence)}</p>`,'核定',button('classify_violation',item.id,'违规分类','subtle'))),
+      `<p>${userText(item.evidence)}</p>`,'核定',button('classify_violation',item.id,'违规分类','subtle'),item.user_id!==state.user.id)),
     ...state.appeals.filter(item=>item.status==='pending').map(item=>makeTask('review_appeal',item,
       `<span>申诉处理</span> #${item.id}`,`<span>违规记录</span> #${item.violation_id}`,
-      `<p>${userText(item.reason)}</p>${evidenceLinks(item)}`,'裁定')),
+      `<p>${userText(item.reason)}</p>${evidenceLinks(item)}`,'裁定','',item.user_id!==state.user.id)),
     ...state.capacity_requests.filter(item=>item.status==='pending').map(item=>makeTask('review_capacity',item,
       `<span>调整活动名额</span> #${item.activity_id}`,`<span>申请人数</span> ${item.capacity}`,
-      `<p>${userText(item.reason||'')}</p>`,'处理名额申请')),
+      `<p>${userText(item.reason||'')}</p>`,'处理名额申请','',item.submitted_by!==state.user.id)),
     ...state.reservations.filter(item=>item.risk&&item.status==='reserved').map(item=>makeTask('propose_replacement',item,
       userText(item.equipment_name),`<span>预约交付异常</span> #${item.id}`,`<p>${userText(item.risk)}</p>`,
       '提议换装',button('cancel_reservation',item.id,'取消异常预约','subtle'))),
@@ -1811,8 +1811,8 @@ function editActivity(id,copy=false){
   const a=state.activities.find(a=>a.id===id)||{};
   const start=a.start||new Date(Date.now()+3*86400000).toISOString();
   const end=a.end||new Date(Date.now()+3*86400000+5*3600000).toISOString();
-  dialog(copy?'复制为新活动草稿':id?'编辑活动草稿':'创建活动草稿',field('title','活动标题','text',a.title)+area('description','活动说明',a.description)+area('route','路线',a.route)+field('place','集合地点','text',a.place)+`<div class="form-grid">${field('start','开始时间 · 北京时间','datetime-local',local(start))}${field('end','结束时间 · 北京时间','datetime-local',local(end))}${field('deadline','报名截止 · 北京时间','datetime-local',local(a.deadline||start))}${field('capacity','人数上限','number',a.capacity||12)}</div>`+select('difficulty','难度',[['入门','入门'],['轻松','轻松'],['进阶','进阶']],a.difficulty)+select('sport_type','运动类型（选填）',[['','未指定'],...sportOptions],a.sport_type)+area('safety','安全提示',a.safety),async data=>{
-    const saved = await command('save_activity',{...data,id:copy?undefined:id,capacity:Number(data.capacity),start:zoned(data.start),end:zoned(data.end),deadline:zoned(data.deadline)});
+  dialog(copy?'复制为新活动草稿':id?'编辑活动草稿':'创建活动草稿',field('title','活动标题','text',a.title)+area('description','活动说明',a.description)+area('route','路线',a.route)+field('place','集合地点','text',a.place)+`<div class="form-grid">${field('start','开始时间 · 北京时间','datetime-local',local(start))}${field('end','结束时间 · 北京时间','datetime-local',local(end))}${field('deadline','报名截止 · 北京时间','datetime-local',local(a.deadline||start),false)}${field('capacity','人数上限','number',a.capacity||12)}</div>`+select('difficulty','难度',[['入门','入门'],['轻松','轻松'],['进阶','进阶']],a.difficulty)+select('sport_type','运动类型（选填）',[['','未指定'],...sportOptions],a.sport_type)+area('safety','安全提示',a.safety),async data=>{
+    const saved = await command('save_activity',{...data,id:copy?undefined:id,capacity:Number(data.capacity),start:zoned(data.start),end:zoned(data.end),deadline:data.deadline?zoned(data.deadline):undefined});
     if (page==='leader') Object.assign(workspaces.leader,{section:'activities',selected:'activity-'+saved.id,detail:true});
   },'保存草稿');
 }

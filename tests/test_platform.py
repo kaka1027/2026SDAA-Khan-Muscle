@@ -188,6 +188,10 @@ class PlatformTests(unittest.TestCase):
         with self.assertRaises(DomainError):
             self.model.evidence_file(self.second,attachment)
         self.assertEqual(self.model.evidence_file(self.user,attachment)[0],png)
+        self.assertEqual(self.model.evidence_file(self.admin,attachment,'admin-evidence')[0],png)
+        access = self.fetch('audit')[-1]
+        self.assertEqual((access['action'],access['object_type'],access['object_id'],access['request_id']),
+                         ('view_evidence','reservations',purchase,'admin-evidence'))
         with patch('models.platform.now',return_value=t+timedelta(days=91)):
             self.assertEqual(self.cmd('cleanup_evidence',{'password':'TrailDemo2026!'},self.admin)['removed'],[])
             self.cmd('violation_detail',{'id':violation})

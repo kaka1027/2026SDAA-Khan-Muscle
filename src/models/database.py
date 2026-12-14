@@ -59,10 +59,12 @@ ADDED_COLUMNS = {
     'equipment': {'opens': 'TEXT', 'closes': 'TEXT', 'locked': 'INTEGER NOT NULL DEFAULT 0',
                   'revision_id': 'INTEGER', 'submitted_by': 'INTEGER', 'review_token': 'TEXT'},
     'equipment_revisions': {'submitted_by': 'INTEGER'},
+    'capacity_requests': {'submitted_by': 'INTEGER'},
     'reservations': {'received': 'TEXT', 'received_logged': 'TEXT', 'terms': 'TEXT', 'batch': 'TEXT', 'term_issue': 'TEXT'},
     'violations': {'read_at': 'TEXT', 'severity': 'TEXT'},
     'restrictions': {'settled': 'INTEGER NOT NULL DEFAULT 0'},
     'operations': {'request_id': 'TEXT'},
+    'scheduled_failures': {'object_type': 'TEXT', 'object_id': 'INTEGER'},
     'notification_outbox': {'attempts': 'INTEGER NOT NULL DEFAULT 0', 'retry_at': 'TEXT', 'failure': 'TEXT'},
 }
 
@@ -87,7 +89,8 @@ class Database:
                 columns={r['name'] for r in db.execute(f'PRAGMA table_info({table})')}
                 if 'message_key' not in columns:db.execute(f'ALTER TABLE {table} ADD COLUMN message_key TEXT')
                 if 'message_params' not in columns:db.execute(f'ALTER TABLE {table} ADD COLUMN message_params TEXT')
-                for record in db.execute(f'SELECT id,message FROM {table} WHERE message_key IS NULL').fetchall():
+                for record in db.execute(f"""SELECT id,message FROM {table} WHERE message_key IS NULL OR
+                    (message_key='legacy.text' AND (message LIKE '违规 #% 已撤销：%' OR message LIKE '活动 #% 名额调整已处理：%'))""").fetchall():
                     key,params=payload(record['message'])
                     db.execute(f'UPDATE {table} SET message_key=?,message_params=? WHERE id=?',(key,json.dumps(params,ensure_ascii=False),record['id']))
             db.commit()
@@ -110,6 +113,12 @@ class Database:
         db.execute("UPDATE sessions SET last_seen=strftime('%Y-%m-%dT%H:%M:%S+00:00',expires,'-12 hours') WHERE last_seen IS NULL")
         db.execute("UPDATE activities SET submitted_by=owner_id WHERE status='pending' AND submitted_by IS NULL")
         db.execute("UPDATE equipment SET submitted_by=owner_id WHERE status='pending' AND submitted_by IS NULL")
+        db.execute("""UPDATE capacity_requests SET submitted_by=(SELECT actor_id FROM audit
+                      WHERE action='change_capacity' AND object_type='activities'
+                      AND object_id=capacity_requests.activity_id AND created=capacity_requests.created
+                      AND json_extract(CASE WHEN json_valid(summary) THEN summary END,'$.requested')=capacity_requests.capacity
+                      AND result='success' ORDER BY id DESC LIMIT 1)
+                      WHERE submitted_by IS NULL AND status='pending' AND created IS NOT NULL""")
 
     def connect(self):
         db = sqlite3.connect(self.path, timeout=20)
