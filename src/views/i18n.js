@@ -5,6 +5,26 @@ const I18n = (() => {
   try { language = localStorage.getItem('trail-language') === 'en' ? 'en' : 'zh-CN'; } catch {}
   const catalog = new Map();
   const pairs = `
+准备好，下一次出发。|Ready for your next outing.
+选好时间，再到交接点领取装备。|Choose your times, then collect your equipment at the handover point.
+安排取还时间|Choose pickup and return times
+北京时间 UTC+8|Beijing time UTC+8
+取用时间|Pickup time
+归还时间|Return time
+检查时段冲突|Check time conflicts
+选择时间后可检查装备是否可用。|Choose times to check equipment availability.
+交接与预约须知|Handover and booking notes
+装备介绍与使用提醒|Equipment details and usage tips
+无需支付或押金|No payment or deposit
+到现场由负责人核验预约并交接装备。|The equipment owner will verify your booking and hand over the equipment in person.
+按时取用与归还|Collect and return on time
+取用截止、应还时间及后续状态以预约记录为准。逾期未还的装备暂停新增预约。|Check your booking record for the pickup cutoff, return deadline and status. Equipment with an overdue return cannot accept new bookings.
+多件装备一起确认|Multiple items are booked together
+任一件冲突，整单不提交，不会产生部分占用。不同预约可首尾衔接。|If any item conflicts, no items are booked. Consecutive bookings may meet at their endpoints.
+时间已更新，请重新检查可用性。|Times changed. Please check availability again.
+归还时间需要晚于取用时间。|Return time must be later than pickup time.
+正在检查所选时段…|Checking the selected times…
+确认预约|Confirm booking
 浏览正在招募的活动|Browse open activities
 探索在役共享装备|Explore equipment in service
 查看我的有效报名|View my active registrations
@@ -1003,9 +1023,12 @@ TRAIL TOGETHER · 让热爱自然的人同行|TRAIL TOGETHER · Bringing nature 
       }
     }
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {acceptNode(node) {
-      return node.parentElement?.closest('script,style,textarea,time[data-date],[data-notification]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+      return node.parentElement?.closest('script,style,textarea,time[data-date],[data-notification],[data-content-key]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
     }});
     while (walker.nextNode()) translateNode(walker.currentNode);
+    for (const element of root.querySelectorAll('[data-content-key]')) {
+      element.textContent=content(element.dataset.contentKey)+(element.dataset.contentSuffix||'');
+    }
     for(const element of root.querySelectorAll('[data-i18n-key]'))element.textContent=t(element.dataset.i18nKey);
     for(const element of root.querySelectorAll('[data-notification]')){
       try{element.textContent=notification(element.dataset.notification,JSON.parse(element.dataset.params||'{}'),element.dataset.fallback);}catch{}

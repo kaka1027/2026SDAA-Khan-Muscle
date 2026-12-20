@@ -97,6 +97,7 @@ async function formData(form) {
 }
 function select(name,title,options,value='') {return `<label>${title}<select name="${name}">${options.map(([v,l])=>`<option value="${text(v)}" ${String(v)===String(value)?'selected':''}>${text(l)}</option>`).join('')}</select></label>`;}
 function dialog(title,body,onSubmit,submitLabel='确认提交') {
+  modal.classList.remove('booking-dialog');
   document.querySelector('#modal-title').textContent=title;
   document.querySelector('#modal-body').innerHTML=body;
   document.querySelector('#modal-error').textContent='';
@@ -1833,32 +1834,49 @@ function reserve(equipmentId,registrationId){
   function chooseTime(ids){
     const start=a?.start||new Date(Date.now()+3600000).toISOString(),end=a?new Date(Math.ceil(new Date(a.end).getTime()/60000)*60000).toISOString():new Date(Date.now()+5*3600000).toISOString();
     const selected = ids.map(id=>equipment.find(item=>item.id===id));
-    const details = selected.map(item=>`<div class="booking-item">
-      <strong>${userText(item.name)}</strong>
-      <div>${userText(item.place)}</div>
-      <div><span>负责人：</span> ${userText(item.owner_name)}</div>
-      ${item.description?`<div>${userText(item.description)}</div>`:''}
-    </div>`).join('');
-    dialog(a?'为活动预约装备':'预约共享装备',`${details}${a?'<p>关联活动：'+userText(a.title)+'</p>':''}${field('start','取用时间 · 北京时间','datetime-local',local(start))}${field('end','应还时间 · 北京时间','datetime-local',local(end))}<p class="notice">装备采用线下交接，无支付和押金。不同预约可首尾衔接；逾期未还的装备暂停新增预约。</p><p class="small muted">可多选；任一装备冲突时全部失败，不产生部分占用。</p>`,data=>{
+    const details = selected.map(item=>{
+      const photo = equipmentPhoto(item);
+      return `<div class="booking-gear">${photo?`<img src="${photo[0]}" alt="装备参考图">`:''}<div><h3>${userText(item.name)}</h3><span class="muted">${userText(item.asset)} · ${userText(item.type)}</span></div></div>`;
+    }).join('');
+    const handovers = selected.map(item=>`<section class="booking-location"><h3>${userText(item.name)}</h3><p>${userText(item.place)}</p><p class="muted"><span>负责人：</span> ${userText(item.owner_name)}</p>${item.description?`<details class="booking-description"><summary>装备介绍与使用提醒</summary><p>${userText(item.description)}</p></details>`:''}</section>`).join('');
+    dialog(a?'为活动预约装备':'预约共享装备',`<div class="booking-columns"><div class="booking-main"><div class="booking-intro"><span class="booking-kicker">准备好，下一次出发。</span><p>选好时间，再到交接点领取装备。</p></div>${details}${a?`<p><span>关联活动：</span>${userText(a.title)}</p>`:''}<section class="booking-time"><div class="booking-section-heading"><h3>安排取还时间</h3><span>北京时间 UTC+8</span></div><div class="booking-fields">${field('start','取用时间','datetime-local',local(start))}${field('end','应还时间','datetime-local',local(end))}</div><div class="booking-availability"><button type="button" class="booking-check">检查时段冲突</button><p class="booking-feedback" role="status">选择时间后可检查装备是否可用。</p></div></section></div><section class="booking-side" aria-label="交接与预约须知"><span class="booking-kicker">交接与预约须知</span>${handovers}<div class="booking-rule"><strong>无需支付或押金</strong><p>到现场由负责人核验预约并交接装备。</p></div><div class="booking-rule"><strong>按时取用与归还</strong><p>取用截止、应还时间及后续状态以预约记录为准。逾期未还的装备暂停新增预约。</p></div><div class="booking-rule"><strong>多件装备一起确认</strong><p>任一件冲突，整单不提交，不会产生部分占用。不同预约可首尾衔接。</p></div></section></div>`,data=>{
       let selectedStart=zoned(data.start), selectedEnd=zoned(data.end);
       if(a && data.start===local(a.start)) selectedStart=a.start;
       if(a && data.end===local(end)) selectedEnd=a.end;
       return command('reserve',{start:selectedStart,end:selectedEnd,registration_id:registrationId,equipment_ids:ids});
-    });
-    const notice=document.createElement('p');notice.className='notice';notice.setAttribute('aria-live','polite');
-    const check=document.createElement('button');check.type='button';check.textContent=I18n.t('检查所选器械可用性');
-    check.onclick=async()=>{
-      check.disabled=true;
-      try{
-        const start=zoned(modal.querySelector('[name=start]').value),end=zoned(modal.querySelector('[name=end]').value);
-        const available=await api('availability?'+new URLSearchParams({start,end}));
-        notice.textContent=I18n.t(ids.every(id=>available.some(e=>e.id===id))?'所选器械当前可预约；提交时仍会重新校验。':'所选器械有冲突或不在服务时段，请调整时间或更换器械。');
-      }catch(error){notice.textContent=error.message;}finally{check.disabled=false;}
+    },'确认预约');
+    modal.classList.add('booking-dialog');
+    const form = modal.querySelector('#modal-form');
+    const notice = modal.querySelector('.booking-feedback');
+    const check = modal.querySelector('.booking-check');
+    const setNotice = message=>{
+      notice.dataset.i18nKey=message;
+      notice.textContent=I18n.t(message);
     };
-    modal.querySelector('#modal-body').append(check,notice);
+    let checkVersion = 0;
+    form.querySelectorAll('input').forEach(input=>input.addEventListener('input',()=>{
+      checkVersion++;
+      setNotice('时间已更新，请重新检查可用性。');
+    }));
+    check.onclick=async()=>{
+      if (!form.reportValidity()) return;
+      const selectedStart=zoned(form.elements.start.value),selectedEnd=zoned(form.elements.end.value);
+      if (new Date(selectedEnd)<=new Date(selectedStart)) {
+        setNotice('归还时间需要晚于取用时间。');
+        return;
+      }
+      const version = ++checkVersion;
+      check.disabled=true;
+      setNotice('正在检查所选时段…');
+      try{
+        const available=await api('availability?'+new URLSearchParams({start:selectedStart,end:selectedEnd}));
+        if (version!==checkVersion) return;
+        setNotice(ids.every(id=>available.some(e=>e.id===id))?'所选器械当前可预约；提交时仍会重新校验。':'所选器械有冲突或不在服务时段，请调整时间或更换器械。');
+      }catch(error){if (version===checkVersion) {delete notice.dataset.i18nKey;notice.textContent=error.message;}}finally{check.disabled=false;}
+    };
   }
   if(equipmentId && equipment.some(e=>e.id===equipmentId))return chooseTime([equipmentId]);
-  dialog('先选择器械',`${select('equipment_choice','健身器材',equipment.map(e=>[e.id,e.name+' · '+e.asset]))}<details><summary>其他器械（可选）</summary>${equipment.map(e=>`<label class="check-row"><input type="checkbox" name="extra_equipment" value="${e.id}"><span>${userText(e.name)}</span></label>`).join('')}</details><p class="small muted">选择器械后，再选择取还时间。</p>`,async data=>{const ids=[...new Set([Number(data.equipment_choice),...Array.from(document.querySelectorAll('[name=extra_equipment]:checked'),el=>Number(el.value))])];return {afterRefresh:()=>chooseTime(ids)};},'下一步：选择时间');
+  dialog('先选择器械',`<label>健身器材<select name="equipment_choice">${equipment.map(item=>`<option value="${item.id}" data-content-key="${text(item.name)}" data-content-suffix="${text(' · '+item.asset)}">${text(item.name+' · '+item.asset)}</option>`).join('')}</select></label><details><summary>其他器械（可选）</summary>${equipment.map(e=>`<label class="check-row"><input type="checkbox" name="extra_equipment" value="${e.id}"><span>${userText(e.name)}</span></label>`).join('')}</details><p class="small muted">选择器械后，再选择取还时间。</p>`,async data=>{const ids=[...new Set([Number(data.equipment_choice),...Array.from(document.querySelectorAll('[name=extra_equipment]:checked'),el=>Number(el.value))])];return {afterRefresh:()=>chooseTime(ids)};},'下一步：选择时间');
 }
 
 function roster(id){
@@ -2383,13 +2401,22 @@ function setupCoachPickers(root=document.querySelector('#content')){
     const title=native.parentElement.parentElement.firstChild.textContent;
     trigger.setAttribute('aria-label',title);
     wrapper.append(trigger,menu);
+    function optionCaption(option){
+      const caption=document.createElement('span');
+      caption.textContent=option?.textContent || '';
+      if (option?.hasAttribute('data-content-key')) {
+        caption.dataset.contentKey=option.dataset.contentKey;
+        caption.dataset.contentSuffix=option.dataset.contentSuffix || '';
+      }
+      return caption;
+    }
     function sync(){
-      trigger.replaceChildren();const caption=document.createElement('span');caption.textContent=native.selectedOptions[0].textContent;trigger.append(caption);
+      trigger.replaceChildren();trigger.append(optionCaption(native.selectedOptions[0]));
       const chevron=document.createElement('span');chevron.className='picker-chevron';chevron.textContent='⌄';chevron.setAttribute('aria-hidden','true');trigger.append(chevron);
       menu.replaceChildren();
       [...native.options].forEach(option=>{
         const choice=document.createElement('button');choice.type='button';choice.setAttribute('role','option');choice.setAttribute('aria-selected',String(option.selected));choice.className='picker-option';choice.tabIndex=-1;
-        const name=document.createElement('span');name.textContent=option.textContent;choice.append(name);
+        choice.append(optionCaption(option));
         const check=document.createElement('span');check.textContent=option.selected?'✓':'';check.setAttribute('aria-hidden','true');choice.append(check);
         choice.onclick=()=>{native.value=option.value;native.dispatchEvent(new Event('change',{bubbles:true}));close(true);};menu.append(choice);
       });
